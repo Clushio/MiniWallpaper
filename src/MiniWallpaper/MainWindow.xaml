@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MiniWallpaper"
         Title="MiniWallpaper"
+        Icon="Assets/MiniWallpaper.ico"
         Width="940" Height="730" MinWidth="620" MinHeight="510"
         WindowStartupLocation="CenterScreen"
         Background="#11131C" Foreground="#F2F3FB"
