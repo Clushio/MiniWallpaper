@@ -3,11 +3,16 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Release',
     [string] $DotnetPath = 'dotnet',
-    [switch] $Publish
+    [switch] $Publish,
+    [string] $InnoSetupPath
 )
 
 $ErrorActionPreference = 'Stop'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+
+if ($InnoSetupPath -and -not $Publish) {
+    throw '-InnoSetupPath requires -Publish.'
+}
 
 $vsLocationTool = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 if (-not (Test-Path -LiteralPath $vsLocationTool)) {
@@ -45,6 +50,14 @@ try {
         & $DotnetPath publish $appProject -c $Configuration -r win-x64 --self-contained true -p:CopyOutputSymbolsToPublishDirectory=false -o $staging.FullName
         if ($LASTEXITCODE -ne 0) {
             throw 'WPF application publish failed.'
+        }
+
+        if ($InnoSetupPath) {
+            $appVersion = ([xml](Get-Content -LiteralPath $appProject -Raw)).Project.PropertyGroup.Version
+            & $InnoSetupPath /Qp "/DAppVersion=$appVersion" "/DPublishDir=$($staging.FullName)" "/O$artifactPath" 'installer\MiniWallpaper.iss'
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Installer build failed.'
+            }
         }
 
         [IO.Compression.ZipFile]::CreateFromDirectory(
