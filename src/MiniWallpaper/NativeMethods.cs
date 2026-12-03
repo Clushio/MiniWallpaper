@@ -31,6 +31,15 @@ internal static partial class NativeMethods
     [LibraryImport(PlayerDll, EntryPoint = "MW_Close")]
     internal static partial void Close(nint player);
 
+    [LibraryImport(PlayerDll, EntryPoint = "MW_CreateDesktopHost")]
+    internal static partial int CreateDesktopHost(out nint window);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_PositionDesktopHost")]
+    internal static partial int PositionDesktopHost(nint window, [MarshalAs(UnmanagedType.Bool)] bool show);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_DestroyDesktopHost")]
+    internal static partial void DestroyDesktopHost(nint window);
+
     [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", SetLastError = true,
         StringMarshalling = StringMarshalling.Utf16)]
     internal static partial nint CreateWindowEx(

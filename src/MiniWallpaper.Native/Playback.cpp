@@ -486,7 +486,10 @@ HRESULT Player::Update(PlaybackState* state) noexcept
     if (client.right <= 0 || client.bottom <= 0)
         return S_OK;
 
-    return DrawFrame(static_cast<UINT>(client.right), static_cast<UINT>(client.bottom));
+    const auto result = DrawFrame(static_cast<UINT>(client.right), static_cast<UINT>(client.bottom));
+    if (!frameView_ && *state != PlaybackState::Ended)
+        *state = PlaybackState::Opening;
+    return result;
 }
 
 HRESULT WINAPI MW_Open(HWND target, PCWSTR path, Player** player) noexcept

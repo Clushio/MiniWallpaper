@@ -73,8 +73,8 @@
                 Background="#1C1E2A" BorderBrush="#33364B" BorderThickness="1">
             <Grid Background="#090B13" ClipToBounds="True">
                 <StackPanel x:Name="Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="视频预览" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    <TextBlock Text="打开本地 MP4 文件" FontSize="14" Foreground="#B4BAD2"
+                    <TextBlock x:Name="PlaceholderTitle" Text="视频预览" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="PlaceholderDetails" Text="打开本地 MP4 文件" FontSize="14" Foreground="#B4BAD2"
                                Margin="0,7,0,0" HorizontalAlignment="Center" />
                 </StackPanel>
                 <local:PreviewHost x:Name="Preview" Visibility="Hidden" Focusable="False" />
@@ -93,9 +93,14 @@
                            TextWrapping="Wrap" Margin="0,5,0,0"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
-            <Button x:Name="PlaybackButton" Grid.Column="1" Style="{StaticResource ActionButton}"
-                    Content="播放" IsEnabled="False" MinWidth="94" VerticalAlignment="Center"
-                    Click="TogglePlayback" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="PlaybackButton" Style="{StaticResource ActionButton}"
+                        Content="播放" IsEnabled="False" MinWidth="76"
+                        Click="TogglePlayback" />
+                <Button x:Name="WallpaperButton" Style="{StaticResource ActionButton}"
+                        Content="设为壁纸" IsEnabled="False" MinWidth="106" Margin="10,0,0,0"
+                        Background="#5345BF" BorderBrush="#7668DF" Click="ToggleWallpaper" />
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>
