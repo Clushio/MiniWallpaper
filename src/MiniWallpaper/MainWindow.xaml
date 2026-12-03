@@ -4,74 +4,251 @@
         xmlns:local="clr-namespace:MiniWallpaper"
         Title="MiniWallpaper"
         Icon="Assets/MiniWallpaper.ico"
-        Width="940" Height="730" MinWidth="620" MinHeight="510"
+        Width="1240" Height="820" MinWidth="950" MinHeight="650"
         WindowStartupLocation="CenterScreen"
-        Background="#11131C" Foreground="#F2F3FB"
-        FontFamily="Segoe UI, Microsoft YaHei UI"
+        Background="#14131B" Foreground="#F0EDF8"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="WhenTrue" />
+        <local:ThumbnailConverter x:Key="Thumbnail" />
+        <SolidColorBrush x:Key="Panel" Color="#1D1B27" />
+        <SolidColorBrush x:Key="Line" Color="#363143" />
+        <SolidColorBrush x:Key="Muted" Color="#B8AEC9" />
+        <SolidColorBrush x:Key="Accent" Color="#AA91F5" />
+
         <Style x:Key="ActionButton" TargetType="Button">
-            <Setter Property="Background" Value="#272A3C" />
-            <Setter Property="Foreground" Value="#F3F4FF" />
-            <Setter Property="BorderBrush" Value="#41455D" />
+            <Setter Property="Background" Value="#2A2637" />
+            <Setter Property="Foreground" Value="#F5F1FC" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="16,8" />
-            <Setter Property="MinHeight" Value="40" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="13,7" />
+            <Setter Property="MinHeight" Value="35" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonSurface" CornerRadius="8"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              RecognizesAccessKey="True" />
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}" CornerRadius="7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.86" />
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#A992EE" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.72" />
+                                <Setter TargetName="Surface" Property="Opacity" Value=".72" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#E1DCFF" />
-                                <Setter TargetName="ButtonSurface" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#D8C9FF" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.45" />
+                                <Setter TargetName="Surface" Property="Opacity" Value=".43" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="ModeOption" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#C1C5D9" />
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="Background" Value="#6B4DC0" />
+            <Setter Property="BorderBrush" Value="#9275DD" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Background" Value="#191722" />
+            <Setter Property="Foreground" Value="#F0EDF8" />
+            <Setter Property="BorderBrush" Value="#494058" />
+            <Setter Property="CaretBrush" Value="#F0EDF8" />
+            <Setter Property="Padding" Value="9,6" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="MinHeight" Value="33" />
+        </Style>
+        <Style x:Key="DarkCheck" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#E9DFF5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal">
+                            <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" Margin="0,0,7,0"
+                                    Background="#171420" BorderBrush="#746582" BorderThickness="1">
+                                <TextBlock x:Name="Tick" Text="✓" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="#FFFFFF" Visibility="Collapsed" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="#674AB5" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#A18ACD" />
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#D8C9FF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Box" Property="Opacity" Value=".45" />
+                                <Setter Property="Foreground" Value="#8C8299" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FolderPicker" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#F0EDF8" />
+            <Setter Property="MaxDropDownHeight" Value="230" />
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Foreground" Value="#F0EDF8" />
+                        <Setter Property="Padding" Value="8,6" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ComboBoxItem">
+                                    <Border x:Name="Option" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsHighlighted" Value="True">
+                                            <Setter TargetName="Option" Property="Background" Value="#453461" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Option" Property="Background" Value="#3C2F55" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="PickerFrame" Background="#191722" BorderBrush="#494058"
+                                    CornerRadius="5" BorderThickness="1" />
+                            <ToggleButton Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="Transparent" />
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter Margin="9,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
+                            <TextBlock Text="▾" Foreground="#C0A6ED" Margin="0,0,10,0" IsHitTestVisible="False"
+                                       VerticalAlignment="Center" HorizontalAlignment="Right" />
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                                <Border Background="#24202F" BorderBrush="#665378" BorderThickness="1"
+                                        CornerRadius="5" Padding="3" Margin="0,4,0,0"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <ScrollViewer>
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="PickerFrame" Property="BorderBrush" Value="#B79DDE" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PickerFrame" Property="BorderBrush" Value="#886DB2" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SectionLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,13,0,5" />
+        </Style>
+        <Style x:Key="ModeOption" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#E4DAF3" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="OptionSurface" Background="Transparent" CornerRadius="7"
-                                BorderBrush="Transparent" BorderThickness="1" Padding="12,6" MinWidth="56">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="Option" MinWidth="68" Padding="10,6" CornerRadius="6"
+                                BorderThickness="1" BorderBrush="Transparent" Background="#24202F">
+                            <ContentPresenter HorizontalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Option" Property="Background" Value="#46346B" />
+                                <Setter TargetName="Option" Property="BorderBrush" Value="#826AB4" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Option" Property="BorderBrush" Value="#D8C9FF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="NavigationItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="#DBD2EA" />
+            <Setter Property="Padding" Value="9,8" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="6"
+                                Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="OptionSurface" Property="Background" Value="#292C42" />
+                                <Setter TargetName="Row" Property="Background" Value="#2A2637" />
                             </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="OptionSurface" Property="Background" Value="#3C3472" />
-                                <Setter Property="Foreground" Value="#F3F1FF" />
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#3C2F55" />
+                                <Setter TargetName="Row" Property="BorderBrush" Value="#635082" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="OptionSurface" Property="BorderBrush" Value="#D9D2FA" />
+                                <Setter TargetName="Row" Property="BorderBrush" Value="#B5A0F8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="WallpaperCard" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="#EDE6F6" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Card"
+                                Background="#211E2C" BorderBrush="#393144" BorderThickness="1" Padding="5" CornerRadius="10">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#846EAA" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#AF95FF" />
+                                <Setter TargetName="Card" Property="Background" Value="#382C50" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#D8C9FF" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -80,110 +257,228 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="26,22,26,22">
+    <Grid Margin="22,18,22,13">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-
-        <Grid Margin="0,0,0,18">
+        <Grid Grid.Row="0" Margin="0,0,0,18">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="248" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="MiniWallpaper" FontSize="27" FontWeight="SemiBold" VerticalAlignment="Center"
-                       AutomationProperties.HeadingLevel="Level1" />
-            <Button Grid.Column="1" Style="{StaticResource ActionButton}" Content="选择视频"
-                    Background="#5345BF" BorderBrush="#7668DF" Click="ChooseVideo" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Source="Assets/MiniWallpaper.ico" Width="31" Height="31" Margin="0,0,10,0" />
+                <TextBlock Text="MiniWallpaper" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"
+                           AutomationProperties.HeadingLevel="Level1" />
+            </StackPanel>
+            <Grid Grid.Column="1">
+                <TextBox x:Name="SearchBox" Style="{StaticResource Field}" TextChanged="SearchChanged"
+                         AutomationProperties.Name="搜索壁纸" MaxLength="120" />
+                <TextBlock Text="搜索壁纸" Foreground="{StaticResource Muted}" Margin="10,0,0,0"
+                           IsHitTestVisible="False" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+            <Button x:Name="ImportButton" Grid.Column="2" Margin="12,0,0,0" Style="{StaticResource PrimaryButton}"
+                    Content="＋ 导入 MP4" IsEnabled="False" Click="ChooseVideos" />
         </Grid>
 
-        <Border x:Name="PreviewFrame" Grid.Row="1" Padding="4" CornerRadius="11"
-                Background="#1C1E2A" BorderBrush="#33364B" BorderThickness="1">
-            <Grid Background="#090B13" ClipToBounds="True">
-                <StackPanel x:Name="Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock x:Name="PlaceholderTitle" Text="视频预览" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="PlaceholderDetails" Text="打开本地 MP4 文件" FontSize="14" Foreground="#B4BAD2"
-                               Margin="0,7,0,0" HorizontalAlignment="Center" />
-                </StackPanel>
-                <local:PreviewHost x:Name="Preview" Visibility="Hidden" Focusable="False" />
-            </Grid>
-        </Border>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="165" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="314" />
+            </Grid.ColumnDefinitions>
 
-        <Border Grid.Row="2" Margin="0,14,0,0" Padding="12,8" CornerRadius="9"
-                Background="#171925" BorderBrush="#303449" BorderThickness="1">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Padding="10" CornerRadius="11" Background="{StaticResource Panel}"
+                    BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Top" Text="壁纸库" FontSize="16" FontWeight="SemiBold" Margin="8,6,8,10" />
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <Button x:Name="NewFolderButton" Style="{StaticResource ActionButton}" Content="＋ 新建文件夹"
+                                ToolTip="选中文件夹时建立子文件夹" IsEnabled="False" Click="CreateFolder" />
+                        <UniformGrid Columns="2" Margin="0,6,0,0">
+                            <Button x:Name="RenameFolderButton" Style="{StaticResource ActionButton}" Content="重命名"
+                                    Margin="0,0,3,0" Padding="5,5" IsEnabled="False" Click="RenameFolder" />
+                            <Button x:Name="DeleteFolderButton" Style="{StaticResource ActionButton}" Content="删除"
+                                    Margin="3,0,0,0" Padding="5,5" IsEnabled="False" Click="DeleteFolder" />
+                        </UniformGrid>
+                    </StackPanel>
+                    <ListBox x:Name="Navigation" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ItemContainerStyle="{StaticResource NavigationItem}" SelectionChanged="NavigationChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="{Binding Indent}">
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Width="23" Foreground="#BAA0ED" />
+                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Grid x:Name="LibrarySurface" Grid.Column="1" Margin="18,0,15,0" AllowDrop="True"
+                  PreviewDragOver="OnLibraryDragOver" PreviewDrop="OnLibraryDrop" Background="Transparent">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="显示模式" Foreground="#C1C5D9" Margin="0,0,10,0"
-                               VerticalAlignment="Center" />
-                    <Border Background="#212334" Padding="2" CornerRadius="8">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="FitMode" GroupName="Scaling" Content="适应"
-                                         Style="{StaticResource ModeOption}" IsChecked="True"
-                                         ToolTip="保留完整画面并保持比例" Checked="PlaybackOptionsChanged" />
-                            <RadioButton x:Name="FillMode" GroupName="Scaling" Content="填充"
-                                         Style="{StaticResource ModeOption}"
-                                         ToolTip="保持比例并居中裁切" Checked="PlaybackOptionsChanged" />
-                        </StackPanel>
-                    </Border>
+                <DockPanel Margin="0,4,0,12">
+                    <TextBlock x:Name="CollectionCount" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"
+                               Margin="8,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="CollectionTitle" Text="全部壁纸" FontSize="20" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <ListBox x:Name="Cards" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource WallpaperCard}"
+                         SelectionChanged="CardChanged">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="166">
+                                <Grid Height="94" Background="#181420" ClipToBounds="True">
+                                    <TextBlock Text="MP4" Foreground="#A896BB"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Image Source="{Binding ThumbnailPath, Converter={StaticResource Thumbnail}}"
+                                           Stretch="UniformToFill" />
+                                    <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Padding="5,2"
+                                            CornerRadius="4" Background="#2D645C"
+                                            Visibility="{Binding IsApplied, Converter={StaticResource WhenTrue}}">
+                                        <TextBlock Text="使用中" FontSize="11" Foreground="#ECFFF8" />
+                                    </Border>
+                                </Grid>
+                                <DockPanel Margin="4,7,3,3">
+                                    <TextBlock DockPanel.Dock="Right" Text="♥" Foreground="#D9A6D8" Margin="5,0,0,0"
+                                               Visibility="{Binding Item.IsFavorite, Converter={StaticResource WhenTrue}}" />
+                                    <TextBlock Text="{Binding Item.Title}" TextTrimming="CharacterEllipsis"
+                                               FontWeight="SemiBold" ToolTip="{Binding Item.Title}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Border x:Name="EmptyCollection" Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                        Background="#191722" CornerRadius="10" Padding="16" IsHitTestVisible="False">
+                    <TextBlock x:Name="EmptyText" Text="正在读取壁纸库…" Foreground="{StaticResource Muted}"
+                               TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                </Border>
+                <StackPanel x:Name="Pagination" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center"
+                            Margin="0,8,0,0" Visibility="Collapsed">
+                    <Button x:Name="PreviousPageButton" Style="{StaticResource ActionButton}" Content="上一页" Click="PreviousPage" />
+                    <TextBlock x:Name="PageNumber" Foreground="{StaticResource Muted}" Margin="12,0" VerticalAlignment="Center" />
+                    <Button x:Name="NextPageButton" Style="{StaticResource ActionButton}" Content="下一页" Click="NextPage" />
                 </StackPanel>
-                <Grid Grid.Column="1" Margin="12,0,0,0" HorizontalAlignment="Right" Width="202">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="43" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="音量" Foreground="#C1C5D9" VerticalAlignment="Center" />
-                    <Slider x:Name="VolumeSlider" Grid.Column="1" Margin="12,0"
-                            Minimum="0" Maximum="100" Value="0" TickFrequency="1"
-                            IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
-                            SmallChange="1" LargeChange="10" VerticalAlignment="Center"
-                            ValueChanged="PlaybackOptionsChanged" AutomationProperties.Name="音量" />
-                    <TextBlock x:Name="VolumeValue" Grid.Column="2" Text="静音"
-                               Foreground="#E1DCFF" TextAlignment="Right" VerticalAlignment="Center" />
-                </Grid>
-                <CheckBox x:Name="StartupCheckBox" Grid.Column="2" Content="开机启动"
-                          Foreground="#E1DCFF" VerticalContentAlignment="Center"
-                          VerticalAlignment="Center" Margin="20,0,4,0" Padding="6,0,0,0"
-                          ToolTip="登录 Windows 后在托盘运行" Click="StartupSettingChanged" />
-                <TextBlock x:Name="StartupNotice" Grid.Row="1" Grid.ColumnSpan="3"
-                           Margin="0,6,0,0" Foreground="#FFA8B4" FontSize="13"
-                           TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
             </Grid>
-        </Border>
 
-        <Grid Grid.Row="3" Margin="0,15,0,0">
+            <Border Grid.Column="2" Padding="14" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+                    BorderThickness="1" CornerRadius="11">
+                <Grid>
+                    <StackPanel x:Name="NoSelection" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="壁纸属性" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="选择一张壁纸查看详情" Foreground="{StaticResource Muted}" Margin="0,6,0,0" />
+                    </StackPanel>
+                    <Grid x:Name="PropertiesPanel" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,3,8">
+                                <TextBlock Text="壁纸属性" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                <Grid x:Name="PreviewFrame" Height="151" Background="#131019" ClipToBounds="True">
+                                    <TextBlock Text="MP4" Foreground="#A896BB"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Image x:Name="PreviewImage" Stretch="UniformToFill" />
+                                    <local:PreviewHost x:Name="Preview" Visibility="Hidden" Focusable="False" />
+                                </Grid>
+                                <DockPanel Margin="0,9,0,0">
+                                    <Button x:Name="PlaybackButton" DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Padding="9,5"
+                                            Content="播放预览" Click="TogglePreview" />
+                                    <CheckBox x:Name="FavoriteCheck" Style="{StaticResource DarkCheck}" Content="收藏" VerticalAlignment="Center"
+                                              Foreground="#E9D9F6" Click="PropertiesChanged" />
+                                </DockPanel>
+                                <TextBlock x:Name="VideoMetadata" Foreground="{StaticResource Muted}" Margin="0,7,0,0"
+                                           TextWrapping="Wrap" />
+
+                                <TextBlock Style="{StaticResource SectionLabel}" Text="名称" />
+                                <TextBox x:Name="TitleBox" Style="{StaticResource Field}" MaxLength="120"
+                                         AutomationProperties.Name="壁纸名称" TextChanged="PropertiesChanged" />
+
+                                <TextBlock Style="{StaticResource SectionLabel}" Text="文件夹" />
+                                <ComboBox x:Name="FolderBox" Style="{StaticResource FolderPicker}" MinHeight="32" DisplayMemberPath="Label"
+                                          AutomationProperties.Name="壁纸所在文件夹" SelectionChanged="PropertiesChanged" />
+                                <TextBlock Style="{StaticResource SectionLabel}" Text="显示模式" />
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="FitMode" Style="{StaticResource ModeOption}" GroupName="Scale"
+                                                 Content="适应" ToolTip="保留完整画面并保持比例" Checked="PropertiesChanged" />
+                                    <RadioButton x:Name="FillMode" Style="{StaticResource ModeOption}" GroupName="Scale"
+                                                 Content="填充" Margin="6,0,0,0" ToolTip="保持比例并居中裁切" Checked="PropertiesChanged" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource SectionLabel}" Text="音量" />
+                                <DockPanel>
+                                    <TextBlock x:Name="VolumeValue" DockPanel.Dock="Right" Width="38" HorizontalAlignment="Right"
+                                               TextAlignment="Right" Foreground="{StaticResource Accent}" />
+                                    <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            SmallChange="1" LargeChange="10" ValueChanged="PropertiesChanged" AutomationProperties.Name="音量" />
+                                </DockPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                            <UniformGrid Columns="2">
+                                <Button x:Name="SavePropertiesButton" Style="{StaticResource ActionButton}" Content="保存属性"
+                                        Margin="0,0,3,0" Click="SaveProperties" />
+                                <Button x:Name="RemoveWallpaperButton" Style="{StaticResource ActionButton}" Content="移出壁纸库"
+                                        Margin="3,0,0,0" Click="RemoveWallpaper" />
+                            </UniformGrid>
+                            <Button x:Name="WallpaperButton" Style="{StaticResource PrimaryButton}" Height="41" Margin="0,7,0,0"
+                                    Content="应用到桌面" Click="ApplyWallpaper" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                <TextBlock x:Name="VideoName" Text="未选择视频" FontSize="15" FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="Status" Foreground="#B4BAD2" FontSize="13"
-                           TextWrapping="Wrap" Margin="0,5,0,0"
+            <StackPanel Margin="0,0,14,0" VerticalAlignment="Center">
+                <TextBlock x:Name="DesktopStatus" Foreground="#D7CDEA" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="Status" Foreground="#C1B5D4" FontSize="12" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" />
-                <TextBlock x:Name="SettingsNotice" Foreground="#FFA8B4" FontSize="13"
-                           TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"
-                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="SettingsNotice" Foreground="#FFA8B4" FontSize="12" TextWrapping="Wrap"
+                           Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="StartupNotice" Foreground="#FFA8B4" FontSize="12" TextWrapping="Wrap"
+                           Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="PlaybackButton" Style="{StaticResource ActionButton}"
-                        Content="播放" IsEnabled="False" MinWidth="76"
-                        Click="TogglePlayback" />
-                <Button x:Name="WallpaperButton" Style="{StaticResource ActionButton}"
-                        Content="设为壁纸" IsEnabled="False" MinWidth="106" Margin="10,0,0,0"
-                        Background="#5345BF" BorderBrush="#7668DF" Click="ToggleWallpaper" />
+                <CheckBox x:Name="StartupCheckBox" Style="{StaticResource DarkCheck}" Content="开机启动" Foreground="#E1D8F2" VerticalAlignment="Center"
+                          VerticalContentAlignment="Center" Margin="0,0,14,0" ToolTip="登录 Windows 后在托盘运行"
+                          Click="StartupSettingChanged" />
+                <Button x:Name="DesktopPauseButton" Style="{StaticResource ActionButton}" Content="暂停壁纸"
+                        Margin="0,0,7,0" IsEnabled="False" Click="ToggleDesktopPause" />
+                <Button x:Name="StopButton" Style="{StaticResource ActionButton}" Content="停止壁纸" IsEnabled="False"
+                        Click="StopWallpaperClicked" />
             </StackPanel>
         </Grid>
     </Grid>

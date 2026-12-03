@@ -63,7 +63,7 @@ public partial class MainWindow
                 ShowControls();
                 break;
             case ContextMenuMessage:
-                ExecuteTrayCommand(NativeMethods.ShowTrayMenu(hwnd, desktopRequested));
+                ExecuteTrayCommand(NativeMethods.ShowTrayMenu(hwnd, DesktopRequested));
                 break;
         }
     }
@@ -75,7 +75,7 @@ public partial class MainWindow
             case TrayCommand.Open:
                 ShowControls();
                 break;
-            case TrayCommand.Stop when desktopRequested:
+            case TrayCommand.Stop when DesktopRequested:
                 StopWallpaperFromControls();
                 break;
             case TrayCommand.Exit:
@@ -136,11 +136,7 @@ public partial class MainWindow
             return;
 
         e.Cancel = true;
-        if (!desktopRequested && player.IsOpen)
-        {
-            ReleasePlayback();
-            ShowIdle("已结束预览");
-        }
+        StopPreview();
         Hide();
     }
 }

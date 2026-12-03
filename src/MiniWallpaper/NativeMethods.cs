@@ -25,9 +25,22 @@ internal enum TrayCommand
     Exit = 3,
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct ThumbnailInfo
+{
+    internal int Width;
+    internal int Height;
+    internal int VideoWidth;
+    internal int VideoHeight;
+    internal long Duration;
+}
+
 internal static partial class NativeMethods
 {
     private const string PlayerDll = "MiniWallpaper.Native.dll";
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_ReadThumbnail", StringMarshalling = StringMarshalling.Utf16)]
+    internal static unsafe partial int ReadThumbnail(string path, byte* pixels, int limit, out ThumbnailInfo info);
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_Open", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int Open(nint target, string path, out nint player);

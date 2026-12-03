@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
@@ -11,17 +12,23 @@ public partial class MainWindow
     private const int DpiChangedMessage = 0x02E0;
     private const int DesktopHostDestroyedMessage = 0x8051;
     private const int MaximumRecoveryAttempts = 5;
-    private static readonly TimeSpan InitialRetryDelay = TimeSpan.FromMilliseconds(250);
 
+    private readonly PlaybackSession desktopPlayer = new();
+    private readonly DispatcherTimer desktopTimer = new(DispatcherPriority.Render)
+    {
+        Interval = TimeSpan.FromMilliseconds(16),
+    };
     private readonly DispatcherTimer recoveryTimer = new(DispatcherPriority.Background);
+    private WallpaperSettings? desktopRequest;
+    private PlaybackState? desktopState;
     private nint desktopWindow;
     private int taskbarCreatedMessage;
     private int recoveryAttempts;
-    private bool desktopRequested;
     private bool desktopVisible;
     private bool desktopCheckScheduled;
     private bool pauseAfterAttach;
 
+    private bool DesktopRequested => desktopRequest is not null;
     private bool OnDesktop => desktopWindow != nint.Zero;
 
     private nint HandleWindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
@@ -45,19 +52,89 @@ public partial class MainWindow
             if (!trayRegistered && !IsVisible)
                 Dispatcher.InvokeAsync(ShowControls);
         }
-        if (!desktopRequested)
+        if (!DesktopRequested)
             return nint.Zero;
 
-        if (message == DesktopHostDestroyedMessage && wParam == desktopWindow && OnDesktop)
-        {
+        if ((message == DesktopHostDestroyedMessage && wParam == desktopWindow && OnDesktop)
+            || message == DisplayChangedMessage || message == DpiChangedMessage || taskbarCreated)
             QueueDesktopCheck();
-        }
-        else if (message == DisplayChangedMessage || message == DpiChangedMessage
-                 || taskbarCreated)
-        {
-            QueueDesktopCheck();
-        }
+
         return nint.Zero;
+    }
+
+    private void RestoreWallpaper()
+    {
+        if (!settings.WallpaperEnabled || settings.VideoPath is null)
+        {
+            UpdateDesktopControls();
+            return;
+        }
+
+        desktopRequest = settings;
+        TryRecoverDesktop();
+    }
+
+    private void ApplyWallpaper(object sender, RoutedEventArgs e)
+    {
+        if (!TrySaveProperties(out var item))
+            return;
+
+        try
+        {
+            var path = LocalVideoPath.Validate(library.VideoPath(item.Id));
+            var requested = new WallpaperSettings
+            {
+                VideoPath = path,
+                WallpaperEnabled = true,
+                Volume = item.Volume,
+                Scale = item.Scale,
+            };
+
+            if (desktopVisible && IsRequestedWallpaper(item.Id))
+            {
+                desktopPlayer.Configure(item.Volume, item.Scale);
+                desktopRequest = requested;
+                StopPreview();
+                UpdateDesktopFrame();
+                if (desktopVisible)
+                    ChangeSettings(requested);
+                return;
+            }
+
+            Marshal.ThrowExceptionForHR(NativeMethods.CreateDesktopHost(mainWindowSource?.Handle ?? nint.Zero, out var target));
+            recoveryTimer.Stop();
+            pauseAfterAttach = false;
+            recoveryAttempts = 0;
+            desktopRequest = requested;
+            StopPreview();
+            AttachDesktop(target);
+        }
+        catch (Exception ex) when (IsPlaybackError(ex))
+        {
+            ShowStatus($"无法应用壁纸。{PlaybackError(ex)}", isError: true);
+        }
+    }
+
+    private bool IsRequestedWallpaper(Guid id) => desktopRequest?.VideoPath is string path
+        && string.Equals(path, library.VideoPath(id), StringComparison.OrdinalIgnoreCase);
+
+    private void AttachDesktop(nint target)
+    {
+        ReleaseDesktopPlayback();
+        desktopWindow = target;
+        try
+        {
+            var requested = desktopRequest!;
+            desktopPlayer.Open(target, requested.VideoPath!);
+            desktopPlayer.Configure(requested.Volume, requested.Scale);
+            desktopState = PlaybackState.Opening;
+            desktopTimer.Start();
+            DesktopSelectionChanged();
+        }
+        catch (Exception ex) when (IsPlaybackError(ex))
+        {
+            HandleDesktopError(ex);
+        }
     }
 
     private void QueueDesktopCheck()
@@ -66,133 +143,73 @@ public partial class MainWindow
             return;
 
         desktopCheckScheduled = true;
-        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+        Dispatcher.InvokeAsync(() =>
         {
             desktopCheckScheduled = false;
-            CheckDesktop();
-        }));
-    }
-
-    private void CheckDesktop()
-    {
-        if (!desktopRequested)
-            return;
-
-        if (!OnDesktop)
-        {
-            if (recoveryTimer.IsEnabled)
-                TryRecoverDesktop();
-            return;
-        }
-
-        if (!TryPositionDesktop())
-        {
-            BeginDesktopRecovery();
-            return;
-        }
-        UpdateFrame();
+            if (!DesktopRequested)
+                return;
+            if (!OnDesktop)
+            {
+                if (recoveryTimer.IsEnabled)
+                    TryRecoverDesktop();
+                return;
+            }
+            if (!TryPositionDesktop())
+            {
+                BeginDesktopRecovery();
+                return;
+            }
+            UpdateDesktopFrame();
+        }, DispatcherPriority.ContextIdle);
     }
 
     private bool TryPositionDesktop() =>
         OnDesktop && NativeMethods.PositionDesktopHost(desktopWindow, desktopVisible) >= 0;
 
-    private void ToggleWallpaper(object sender, RoutedEventArgs e)
-    {
-        if (desktopRequested)
-        {
-            StopWallpaperFromControls();
-            return;
-        }
-        if (videoPath is null)
-            return;
-
-        try
-        {
-            Marshal.ThrowExceptionForHR(NativeMethods.CreateDesktopHost(mainWindowSource?.Handle ?? nint.Zero, out var target));
-            desktopRequested = true;
-            AttachDesktop(target);
-        }
-        catch (Exception ex) when (IsPlaybackError(ex))
-        {
-            ShowStatus($"无法连接到桌面壁纸层（0x{ex.HResult:X8}）。", isError: true);
-        }
-    }
-
-    private void AttachDesktop(nint target)
-    {
-        ReleasePlayback();
-        desktopWindow = target;
-        Preview.Visibility = Visibility.Hidden;
-        PlaceholderTitle.Text = "主屏壁纸";
-        PlaceholderDetails.Text = "视频已切换到桌面";
-        Placeholder.Visibility = Visibility.Visible;
-
-        try
-        {
-            OpenPlayback(desktopWindow, videoPath!);
-        }
-        catch (Exception ex) when (IsPlaybackError(ex))
-        {
-            HandlePlaybackFailure(ex);
-        }
-    }
-
     private void BeginDesktopRecovery()
     {
-        if (!desktopRequested)
-            return;
-
-        pauseAfterAttach |= playbackState == PlaybackState.Paused;
-        recoveryTimer.Stop();
-        ReleasePlayback();
-        Preview.Visibility = Visibility.Hidden;
-        PlaceholderTitle.Text = "主屏壁纸";
-        PlaceholderDetails.Text = "等待桌面就绪";
-        Placeholder.Visibility = Visibility.Visible;
-        PlaybackButton.IsEnabled = false;
-        WallpaperButton.IsEnabled = true;
-        WallpaperButton.Content = "停止壁纸";
-        ShowStatus("正在恢复桌面壁纸…");
-
+        pauseAfterAttach |= desktopState == PlaybackState.Paused;
+        ReleaseDesktopPlayback();
         ScheduleRecovery();
+        UpdateDesktopControls();
     }
 
     private void OnRecoveryTick(object? sender, EventArgs e) => TryRecoverDesktop();
+    private void OnDesktopTick(object? sender, EventArgs e) => UpdateDesktopFrame();
 
     private void TryRecoverDesktop()
     {
         recoveryTimer.Stop();
-        if (!desktopRequested || OnDesktop)
+        if (desktopRequest is not { VideoPath: string path } || OnDesktop)
             return;
 
-        if (!TrySetVideoPath(videoPath))
+        try
         {
-            SetSelectedVideo(null);
+            LocalVideoPath.Validate(path);
+        }
+        catch (Exception ex) when (IsPlaybackError(ex))
+        {
             StopWallpaper();
-            ShowIdle("上次的壁纸视频已移动或无法读取，请重新选择。", isError: true);
+            ShowStatus("上次的壁纸视频无法读取，请从壁纸库重新选择。", isError: true);
             return;
         }
 
         ++recoveryAttempts;
-        int result;
-        nint target;
         try
         {
-            result = NativeMethods.CreateDesktopHost(mainWindowSource?.Handle ?? nint.Zero, out target);
+            var result = NativeMethods.CreateDesktopHost(mainWindowSource?.Handle ?? nint.Zero, out var target);
+            if (result >= 0)
+            {
+                AttachDesktop(target);
+                return;
+            }
+            ScheduleRecovery();
+            UpdateDesktopControls();
         }
         catch (Exception ex) when (IsPlaybackError(ex))
         {
-            ShowPlaybackError(ex);
-            return;
+            HandleDesktopError(ex);
         }
-
-        if (result >= 0)
-        {
-            AttachDesktop(target);
-            return;
-        }
-
-        ScheduleRecovery();
     }
 
     private void ScheduleRecovery()
@@ -200,51 +217,124 @@ public partial class MainWindow
         if (recoveryAttempts >= MaximumRecoveryAttempts)
         {
             StopWallpaper();
-            ShowIdle("暂时无法恢复桌面壁纸，可重新应用。", isError: true);
+            ShowStatus("暂时无法恢复桌面壁纸，可重新应用。", isError: true);
             return;
         }
-
-        recoveryTimer.Interval = TimeSpan.FromMilliseconds(InitialRetryDelay.TotalMilliseconds * (1 << recoveryAttempts));
+        recoveryTimer.Interval = TimeSpan.FromMilliseconds(250 * (1 << recoveryAttempts));
         recoveryTimer.Start();
     }
 
-    private void ShowDesktopFirstFrame()
+    private void UpdateDesktopFrame()
     {
-        Marshal.ThrowExceptionForHR(NativeMethods.PositionDesktopHost(desktopWindow, show: true));
-        desktopVisible = true;
-        recoveryAttempts = 0;
-        ChangeSettings(settings with { VideoPath = videoPath, WallpaperEnabled = true }, immediate: true);
-        if (pauseAfterAttach)
+        if (!desktopPlayer.IsOpen)
+            return;
+
+        try
         {
-            pauseAfterAttach = false;
-            player.Pause();
+            var state = desktopPlayer.UpdateFrame();
+            if (!desktopVisible && state == PlaybackState.Playing)
+            {
+                Marshal.ThrowExceptionForHR(NativeMethods.PositionDesktopHost(desktopWindow, show: true));
+                desktopVisible = true;
+                recoveryAttempts = 0;
+                ChangeSettings(desktopRequest!);
+                if (pauseAfterAttach)
+                {
+                    pauseAfterAttach = false;
+                    desktopPlayer.Pause();
+                    state = desktopPlayer.UpdateFrame();
+                }
+                DesktopSelectionChanged();
+            }
+
+            if (state is PlaybackState.Paused or PlaybackState.Ended)
+                desktopTimer.Stop();
+            if (desktopState != state)
+            {
+                desktopState = state;
+                UpdateDesktopControls();
+            }
+        }
+        catch (Exception ex) when (IsPlaybackError(ex))
+        {
+            HandleDesktopError(ex);
         }
     }
 
-    private void HandlePlaybackFailure(Exception ex)
+    private void ToggleDesktopPause(object sender, RoutedEventArgs e)
     {
-        if (desktopRequested && OnDesktop && !TryPositionDesktop())
+        if (!desktopVisible)
+            return;
+        try
+        {
+            if (desktopState == PlaybackState.Playing)
+                desktopPlayer.Pause();
+            else
+                desktopPlayer.Play();
+            desktopTimer.Start();
+            UpdateDesktopFrame();
+        }
+        catch (Exception ex) when (IsPlaybackError(ex))
+        {
+            HandleDesktopError(ex);
+        }
+    }
+
+    private void HandleDesktopError(Exception ex)
+    {
+        if (OnDesktop && !TryPositionDesktop())
         {
             BeginDesktopRecovery();
             return;
         }
-
-        ShowPlaybackError(ex);
+        StopWallpaper();
+        ShowStatus(PlaybackError(ex), isError: true);
     }
+
+    private void StopWallpaperClicked(object sender, RoutedEventArgs e) => StopWallpaperFromControls();
 
     private void StopWallpaperFromControls()
     {
         StopWallpaper();
-        ShowIdle("已停止壁纸");
+        ShowStatus("已停止桌面壁纸");
     }
 
     private void StopWallpaper()
     {
-        desktopRequested = false;
+        desktopRequest = null;
         pauseAfterAttach = false;
         recoveryAttempts = 0;
         recoveryTimer.Stop();
-        ReleasePlayback();
-        ChangeSettings(settings with { WallpaperEnabled = false }, immediate: true);
+        ReleaseDesktopPlayback();
+        ChangeSettings(settings with { WallpaperEnabled = false });
+        DesktopSelectionChanged();
+    }
+
+    private void ReleaseDesktopPlayback()
+    {
+        desktopTimer.Stop();
+        desktopPlayer.Dispose();
+        var window = desktopWindow;
+        desktopWindow = nint.Zero;
+        if (window != nint.Zero)
+            NativeMethods.DestroyDesktopHost(window);
+        desktopVisible = false;
+        desktopState = null;
+    }
+
+    private void UpdateDesktopControls()
+    {
+        StopButton.IsEnabled = DesktopRequested;
+        DesktopPauseButton.IsEnabled = desktopVisible;
+        DesktopPauseButton.Content = desktopState == PlaybackState.Paused ? "继续壁纸" : "暂停壁纸";
+        if (desktopRequest?.VideoPath is not string path)
+        {
+            DesktopStatus.Text = "桌面壁纸未启用";
+            return;
+        }
+
+        var title = wallpapers.FirstOrDefault(item => IsRequestedWallpaper(item.Id))?.Title ?? Path.GetFileNameWithoutExtension(path);
+        var status = !desktopVisible ? "正在准备" : desktopState == PlaybackState.Paused ? "已暂停" : "播放中";
+        DesktopStatus.Text = $"主屏 · {title} · {status}";
     }
 }
