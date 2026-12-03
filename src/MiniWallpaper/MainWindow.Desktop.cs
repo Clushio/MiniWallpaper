@@ -6,6 +6,7 @@ namespace MiniWallpaper;
 
 public partial class MainWindow
 {
+    private const int DestroyMessage = 0x0002;
     private const int DisplayChangedMessage = 0x007E;
     private const int DpiChangedMessage = 0x02E0;
     private const int DesktopHostDestroyedMessage = 0x8051;
@@ -25,6 +26,25 @@ public partial class MainWindow
 
     private nint HandleWindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
+        if (message == DestroyMessage && trayRegistered)
+        {
+            NativeMethods.RemoveTrayIcon(hwnd);
+            trayRegistered = false;
+        }
+        if (message == TrayCallbackMessage)
+        {
+            HandleTrayMessage(hwnd, lParam);
+            handled = true;
+            return nint.Zero;
+        }
+
+        var taskbarCreated = taskbarCreatedMessage != 0 && message == taskbarCreatedMessage;
+        if (taskbarCreated)
+        {
+            RefreshTrayIcon();
+            if (!trayRegistered && !IsVisible)
+                Dispatcher.InvokeAsync(ShowControls);
+        }
         if (!desktopRequested)
             return nint.Zero;
 
@@ -33,7 +53,7 @@ public partial class MainWindow
             QueueDesktopCheck();
         }
         else if (message == DisplayChangedMessage || message == DpiChangedMessage
-                 || (taskbarCreatedMessage != 0 && message == taskbarCreatedMessage))
+                 || taskbarCreated)
         {
             QueueDesktopCheck();
         }
@@ -80,8 +100,7 @@ public partial class MainWindow
     {
         if (desktopRequested)
         {
-            StopWallpaper();
-            ShowIdle("已停止壁纸");
+            StopWallpaperFromControls();
             return;
         }
         if (videoPath is null)
@@ -211,6 +230,12 @@ public partial class MainWindow
         }
 
         ShowPlaybackError(ex);
+    }
+
+    private void StopWallpaperFromControls()
+    {
+        StopWallpaper();
+        ShowIdle("已停止壁纸");
     }
 
     private void StopWallpaper()

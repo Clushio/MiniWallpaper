@@ -18,6 +18,13 @@ internal enum ScaleMode
     Fill,
 }
 
+internal enum TrayCommand
+{
+    Open = 1,
+    Stop = 2,
+    Exit = 3,
+}
+
 internal static partial class NativeMethods
 {
     private const string PlayerDll = "MiniWallpaper.Native.dll";
@@ -48,6 +55,16 @@ internal static partial class NativeMethods
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_DestroyDesktopHost")]
     internal static partial void DestroyDesktopHost(nint window);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_RegisterTrayIcon")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool RegisterTrayIcon(nint owner, int message);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_RemoveTrayIcon")]
+    internal static partial void RemoveTrayIcon(nint owner);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_ShowTrayMenu")]
+    internal static partial TrayCommand ShowTrayMenu(nint owner, [MarshalAs(UnmanagedType.Bool)] bool allowStop);
 
     [LibraryImport("user32.dll", EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int RegisterWindowMessage(string name);

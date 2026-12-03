@@ -1,0 +1,146 @@
+using System.ComponentModel;
+using System.IO;
+using System.Security;
+using System.Windows;
+using System.Windows.Interop;
+
+namespace MiniWallpaper;
+
+public partial class MainWindow
+{
+    private const int TrayCallbackMessage = 0x8052;
+    private const int TrayMouseSelect = 0x0400;
+    private const int TrayKeyboardSelect = 0x0401;
+    private const int ContextMenuMessage = 0x007B;
+
+    private readonly StartupRegistration startupRegistration = new(Path.Combine(AppContext.BaseDirectory, "MiniWallpaper.exe"));
+    private StartupState startupState;
+    private bool trayRegistered;
+    private bool exitRequested;
+    private bool closed;
+
+    internal void Launch(bool background)
+    {
+        _ = new WindowInteropHelper(this).EnsureHandle();
+        if (!background || !trayRegistered)
+            ShowControls();
+    }
+
+    internal void ShowControls()
+    {
+        if (closed || exitRequested)
+            return;
+
+        Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void RefreshTrayIcon()
+    {
+        try
+        {
+            trayRegistered = mainWindowSource is not null
+                && NativeMethods.RegisterTrayIcon(mainWindowSource.Handle, TrayCallbackMessage);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+        {
+            trayRegistered = false;
+        }
+    }
+
+    private void HandleTrayMessage(nint hwnd, nint lParam)
+    {
+        const int iconId = 1;
+        if (!trayRegistered || ((lParam >> 16) & 0xffff) != iconId)
+            return;
+
+        switch ((int)(lParam & 0xffff))
+        {
+            case TrayMouseSelect:
+            case TrayKeyboardSelect:
+                ShowControls();
+                break;
+            case ContextMenuMessage:
+                ExecuteTrayCommand(NativeMethods.ShowTrayMenu(hwnd, desktopRequested));
+                break;
+        }
+    }
+
+    private void ExecuteTrayCommand(TrayCommand command)
+    {
+        switch (command)
+        {
+            case TrayCommand.Open:
+                ShowControls();
+                break;
+            case TrayCommand.Stop when desktopRequested:
+                StopWallpaperFromControls();
+                break;
+            case TrayCommand.Exit:
+                exitRequested = true;
+                Close();
+                break;
+        }
+    }
+
+    private void InitializeStartupSetting()
+    {
+        try
+        {
+            startupState = startupRegistration.GetState();
+            UpdateStartupControl();
+        }
+        catch (Exception ex) when (IsStartupAccessError(ex))
+        {
+            StartupCheckBox.IsEnabled = false;
+            ShowStartupNotice("无法读取当前用户的开机启动设置。");
+        }
+    }
+
+    private void StartupSettingChanged(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            startupRegistration.SetEnabled(StartupCheckBox.IsChecked == true);
+            startupState = StartupCheckBox.IsChecked == true ? StartupState.Enabled : StartupState.Disabled;
+            UpdateStartupControl();
+        }
+        catch (Exception ex) when (IsStartupAccessError(ex) || ex is InvalidOperationException)
+        {
+            StartupCheckBox.IsChecked = startupState != StartupState.Disabled;
+            ShowStartupNotice(ex is InvalidOperationException ? ex.Message : "无法修改当前用户的开机启动设置。");
+        }
+    }
+
+    private void UpdateStartupControl()
+    {
+        StartupCheckBox.IsChecked = startupState != StartupState.Disabled;
+        ShowStartupNotice(startupState == StartupState.Moved ? "开机启动指向旧位置。关闭后重新勾选可更新路径。" : null);
+    }
+
+    private void ShowStartupNotice(string? notice)
+    {
+        StartupNotice.Text = notice ?? string.Empty;
+        StartupNotice.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static bool IsStartupAccessError(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or SecurityException;
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || exitRequested || !trayRegistered)
+            return;
+
+        e.Cancel = true;
+        if (!desktopRequested && player.IsOpen)
+        {
+            ReleasePlayback();
+            ShowIdle("已结束预览");
+        }
+        Hide();
+    }
+}

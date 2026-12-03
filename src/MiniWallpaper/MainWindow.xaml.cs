@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -49,7 +48,7 @@ public partial class MainWindow : Window
         UpdateVolumeLabel();
         ShowSettingsNotice(settingsNotice);
 
-        Loaded += RestoreLastWallpaper;
+        InitializeStartupSetting();
         Preview.SurfaceResized += ResizePreview;
         desktopTimer.Tick += OnDesktopTick;
         recoveryTimer.Tick += OnRecoveryTick;
@@ -66,11 +65,12 @@ public partial class MainWindow : Window
         mainWindowSource = HwndSource.FromHwnd(handle);
         taskbarCreatedMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
         mainWindowSource?.AddHook(HandleWindowMessage);
+        RefreshTrayIcon();
+        RestoreLastWallpaper();
     }
 
-    private void RestoreLastWallpaper(object sender, RoutedEventArgs e)
+    private void RestoreLastWallpaper()
     {
-        Loaded -= RestoreLastWallpaper;
         if (settings.VideoPath is null)
             return;
 
@@ -402,20 +402,18 @@ public partial class MainWindow : Window
         playbackState = null;
     }
 
-    protected override void OnClosing(CancelEventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
-        base.OnClosing(e);
-        if (e.Cancel)
-            return;
+        closed = true;
 
         desktopRequested = false;
         recoveryTimer.Stop();
         ReleasePlayback();
         SaveSettings();
-        mainWindowSource?.RemoveHook(HandleWindowMessage);
         Preview.SurfaceResized -= ResizePreview;
         desktopTimer.Tick -= OnDesktopTick;
         recoveryTimer.Tick -= OnRecoveryTick;
         settingsTimer.Tick -= OnSettingsTick;
+        base.OnClosed(e);
     }
 }

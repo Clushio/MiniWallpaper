@@ -26,14 +26,42 @@ try {
     }
 
     $appProject = 'src\MiniWallpaper\MiniWallpaper.csproj'
-    if ($Publish) {
-        & $DotnetPath publish $appProject -c $Configuration -r win-x64 --self-contained true -o 'artifacts\preview'
-    }
-    else {
+    if (-not $Publish) {
         & $DotnetPath build $appProject -c $Configuration
+        if ($LASTEXITCODE -ne 0) {
+            throw 'WPF application build failed.'
+        }
+        return
     }
-    if ($LASTEXITCODE -ne 0) {
-        throw 'WPF application build failed.'
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $artifactPath = (Get-Item -LiteralPath 'artifacts').FullName
+    $previewPath = Join-Path $artifactPath 'preview'
+    $zipPath = Join-Path $artifactPath 'MiniWallpaper-win-x64.zip'
+    $stagingPath = Join-Path $artifactPath ('.publish-' + [Guid]::NewGuid().ToString('N'))
+    $temporaryZip = "$stagingPath.zip"
+    $staging = New-Item -Path $stagingPath -ItemType Directory
+    try {
+        & $DotnetPath publish $appProject -c $Configuration -r win-x64 --self-contained true -p:CopyOutputSymbolsToPublishDirectory=false -o $staging.FullName
+        if ($LASTEXITCODE -ne 0) {
+            throw 'WPF application publish failed.'
+        }
+
+        [IO.Compression.ZipFile]::CreateFromDirectory(
+            $staging.FullName, $temporaryZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+        New-Item -Path $previewPath -ItemType Directory -Force | Out-Null
+        Get-ChildItem -LiteralPath $staging.FullName -Force |
+            Copy-Item -Destination $previewPath -Recurse -Force
+        Move-Item -LiteralPath $temporaryZip -Destination $zipPath -Force
+        Write-Output "Packaged $zipPath"
+    }
+    finally {
+        if (Test-Path -LiteralPath $temporaryZip) {
+            Remove-Item -LiteralPath $temporaryZip -Force
+        }
+        if ($staging.Parent.FullName -eq $artifactPath -and $staging.Name.StartsWith('.publish-')) {
+            Remove-Item -LiteralPath $staging.FullName -Recurse -Force
+        }
     }
 }
 finally {
