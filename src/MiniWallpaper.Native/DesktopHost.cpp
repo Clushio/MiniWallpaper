@@ -6,6 +6,7 @@ constexpr wchar_t hostClass[] = L"MiniWallpaper.DesktopHost";
 constexpr wchar_t iconClass[] = L"SHELLDLL_DefView";
 constexpr wchar_t workerClass[] = L"WorkerW";
 constexpr UINT createWorkerMessage = 0x052C;
+constexpr UINT hostDestroyedMessage = WM_APP + 0x51;
 
 struct DesktopLayer
 {
@@ -74,6 +75,17 @@ DesktopLayer FindDesktopLayer(HWND progman) noexcept
 
 LRESULT CALLBACK HostProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) noexcept
 {
+    if (message == WM_NCCREATE)
+    {
+        const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lParam);
+        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+    }
+    if (message == WM_NCDESTROY)
+    {
+        const auto listener = reinterpret_cast<HWND>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        if (listener)
+            PostMessageW(listener, hostDestroyedMessage, reinterpret_cast<WPARAM>(window), 0);
+    }
     if (message == WM_NCHITTEST)
         return HTTRANSPARENT;
     if (message == WM_MOUSEACTIVATE)
@@ -101,7 +113,7 @@ HRESULT PositionHost(HWND window, HWND parent, HWND iconsAbove, UINT flags) noex
 }
 }
 
-extern "C" __declspec(dllexport) HRESULT WINAPI MW_CreateDesktopHost(HWND* target) noexcept
+static HRESULT CreateDesktopHost(HWND listener, HWND* target) noexcept
 {
     if (!target)
         return E_POINTER;
@@ -137,7 +149,7 @@ extern "C" __declspec(dllexport) HRESULT WINAPI MW_CreateDesktopHost(HWND* targe
     // Match the shell parent's coordinate space while creating and positioning the child.
     const auto previousDpi = SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(layer.parent));
     const HWND window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-        hostClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1, layer.parent, nullptr, windowClass.hInstance, nullptr);
+        hostClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1, layer.parent, nullptr, windowClass.hInstance, listener);
     HRESULT result = window ? S_OK : HRESULT_FROM_WIN32(GetLastError());
     if (window && !SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA))
         result = HRESULT_FROM_WIN32(GetLastError());
@@ -156,17 +168,32 @@ extern "C" __declspec(dllexport) HRESULT WINAPI MW_CreateDesktopHost(HWND* targe
     return S_OK;
 }
 
+extern "C" __declspec(dllexport) HRESULT WINAPI MW_CreateDesktopHost(HWND* target) noexcept
+{
+    return CreateDesktopHost(nullptr, target);
+}
+
+extern "C" __declspec(dllexport) HRESULT WINAPI MW_CreateObservedDesktopHost(HWND listener, HWND* target) noexcept
+{
+    return CreateDesktopHost(listener, target);
+}
+
 extern "C" __declspec(dllexport) HRESULT WINAPI MW_PositionDesktopHost(HWND window, BOOL show) noexcept
 {
     if (!IsOurHost(window))
         return HRESULT_FROM_WIN32(ERROR_INVALID_WINDOW_HANDLE);
     const HWND parent = GetParent(window);
-    if (!parent)
+    const HWND progman = FindWindowW(L"Progman", nullptr);
+    const HWND shell = GetShellWindow();
+    if (!parent || !progman || !shell || WindowProcess(progman) != WindowProcess(shell))
         return HRESULT_FROM_WIN32(ERROR_INVALID_WINDOW_HANDLE);
 
-    const HWND icons = FindWindowExW(parent, nullptr, iconClass, nullptr);
+    const auto layer = FindDesktopLayer(progman);
+    if (layer.parent != parent)
+        return HRESULT_FROM_WIN32(ERROR_INVALID_WINDOW_HANDLE);
+
     const auto previousDpi = SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(parent));
-    const auto result = PositionHost(window, parent, icons, show ? SWP_SHOWWINDOW : 0);
+    const auto result = PositionHost(window, parent, layer.iconsAbove, show ? SWP_SHOWWINDOW : 0);
     if (previousDpi)
         SetThreadDpiAwarenessContext(previousDpi);
     return result;

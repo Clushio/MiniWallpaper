@@ -161,6 +161,9 @@
                 <TextBlock x:Name="Status" Foreground="#B4BAD2" FontSize="13"
                            TextWrapping="Wrap" Margin="0,5,0,0"
                            AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="SettingsNotice" Foreground="#FFA8B4" FontSize="13"
+                           TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="PlaybackButton" Style="{StaticResource ActionButton}"

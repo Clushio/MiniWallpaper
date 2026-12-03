@@ -11,7 +11,6 @@ namespace MiniWallpaper;
 
 public partial class MainWindow : Window
 {
-    private const int DisplayChangedMessage = 0x007E;
     private static readonly Brush StatusColor = new SolidColorBrush(Color.FromRgb(180, 186, 210));
     private static readonly Brush ErrorColor = new SolidColorBrush(Color.FromRgb(255, 168, 180));
     private readonly PlaybackSession player = new();
@@ -19,23 +18,42 @@ public partial class MainWindow : Window
     {
         Interval = TimeSpan.FromMilliseconds(16),
     };
+    private readonly DispatcherTimer settingsTimer = new(DispatcherPriority.Background)
+    {
+        Interval = TimeSpan.FromMilliseconds(350),
+    };
+    private readonly SettingsStore settingsStore;
+    private WallpaperSettings settings;
     private HwndSource? mainWindowSource;
     private string? videoPath;
     private PlaybackState? playbackState;
-    private nint desktopWindow;
-    private bool desktopVisible;
+    private bool settingsDirty;
     private bool rendering;
     private bool resizeScheduled;
 
-    private bool OnDesktop => desktopWindow != nint.Zero;
     private int SelectedVolume => (int)VolumeSlider.Value;
     private ScaleMode SelectedScale => FillMode.IsChecked == true ? ScaleMode.Fill : ScaleMode.Fit;
 
-    public MainWindow()
+    public MainWindow() : this(new SettingsStore(SettingsStore.LocalPath))
     {
+    }
+
+    internal MainWindow(SettingsStore store)
+    {
+        settingsStore = store;
+        settings = store.Load(out var settingsNotice);
         InitializeComponent();
+        VolumeSlider.Value = settings.Volume;
+        FitMode.IsChecked = settings.Scale == ScaleMode.Fit;
+        FillMode.IsChecked = settings.Scale == ScaleMode.Fill;
+        UpdateVolumeLabel();
+        ShowSettingsNotice(settingsNotice);
+
+        Loaded += RestoreLastWallpaper;
         Preview.SurfaceResized += ResizePreview;
         desktopTimer.Tick += OnDesktopTick;
+        recoveryTimer.Tick += OnRecoveryTick;
+        settingsTimer.Tick += OnSettingsTick;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -46,15 +64,60 @@ public partial class MainWindow : Window
         int enabled = 1;
         _ = NativeMethods.DwmSetWindowAttribute(handle, useImmersiveDarkMode, in enabled, sizeof(int));
         mainWindowSource = HwndSource.FromHwnd(handle);
+        taskbarCreatedMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
         mainWindowSource?.AddHook(HandleWindowMessage);
     }
 
-    private nint HandleWindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
+    private void RestoreLastWallpaper(object sender, RoutedEventArgs e)
     {
-        if (message == DisplayChangedMessage && OnDesktop)
-            Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(ResizeDesktop));
-        return nint.Zero;
+        Loaded -= RestoreLastWallpaper;
+        if (settings.VideoPath is null)
+            return;
+
+        if (!TrySetVideoPath(settings.VideoPath))
+        {
+            StopWallpaper();
+            ShowIdle("上次的壁纸视频已移动或无法读取，请重新选择。", isError: true);
+            return;
+        }
+
+        if (settings.WallpaperEnabled)
+        {
+            desktopRequested = true;
+            BeginDesktopRecovery();
+            TryRecoverDesktop();
+        }
+        else
+        {
+            ShowIdle("已记住上次使用的视频");
+        }
     }
+
+    private void SetSelectedVideo(string? path)
+    {
+        videoPath = path;
+        VideoName.Text = path is null ? "未选择视频" : Path.GetFileName(path);
+        VideoName.ToolTip = path;
+    }
+
+    private bool TrySetVideoPath(string? candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate))
+            return false;
+
+        try
+        {
+            SetSelectedVideo(LocalVideoPath.Validate(candidate));
+            return true;
+        }
+        catch (Exception ex) when (IsLocalFileError(ex))
+        {
+            return false;
+        }
+    }
+
+    private static bool IsLocalFileError(Exception ex) =>
+        ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException;
 
     private void ChooseVideo(object sender, RoutedEventArgs e)
     {
@@ -70,17 +133,15 @@ public partial class MainWindow : Window
 
         try
         {
-            videoPath = LocalVideoPath.Validate(picker.FileName);
+            SetSelectedVideo(LocalVideoPath.Validate(picker.FileName));
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (IsLocalFileError(ex))
         {
             ShowStatus(ex is InvalidDataException ? ex.Message : "无法读取此视频，请确认文件仍可访问。",
                 isError: true);
             return;
         }
 
-        VideoName.Text = Path.GetFileName(videoPath);
-        VideoName.ToolTip = videoPath;
         StartPreview();
     }
 
@@ -89,7 +150,10 @@ public partial class MainWindow : Window
         if (videoPath is null)
             return;
 
-        ReleasePlayback();
+        if (desktopRequested)
+            StopWallpaper();
+        else
+            ReleasePlayback();
         Preview.Visibility = Visibility.Visible;
         Placeholder.Visibility = Visibility.Collapsed;
         PreviewFrame.UpdateLayout();
@@ -97,45 +161,6 @@ public partial class MainWindow : Window
         try
         {
             OpenPlayback(Preview.Handle, videoPath);
-        }
-        catch (Exception ex) when (IsPlaybackError(ex))
-        {
-            ShowPlaybackError(ex);
-        }
-    }
-
-    private void ToggleWallpaper(object sender, RoutedEventArgs e)
-    {
-        if (OnDesktop)
-        {
-            ReleasePlayback();
-            ShowIdle("已停止壁纸");
-            return;
-        }
-        if (videoPath is null)
-            return;
-
-        nint target;
-        try
-        {
-            Marshal.ThrowExceptionForHR(NativeMethods.CreateDesktopHost(out target));
-        }
-        catch (Exception ex) when (IsPlaybackError(ex))
-        {
-            ShowStatus($"无法连接到桌面壁纸层（0x{ex.HResult:X8}）。", isError: true);
-            return;
-        }
-
-        ReleasePlayback();
-        desktopWindow = target;
-        Preview.Visibility = Visibility.Hidden;
-        PlaceholderTitle.Text = "主屏壁纸";
-        PlaceholderDetails.Text = "视频已切换到桌面";
-        Placeholder.Visibility = Visibility.Visible;
-
-        try
-        {
-            OpenPlayback(desktopWindow, videoPath);
         }
         catch (Exception ex) when (IsPlaybackError(ex))
         {
@@ -156,7 +181,8 @@ public partial class MainWindow : Window
         if (!IsLoaded)
             return;
 
-        VolumeValue.Text = SelectedVolume == 0 ? "静音" : $"{SelectedVolume}%";
+        UpdateVolumeLabel();
+        ChangeSettings(settings with { Volume = SelectedVolume, Scale = SelectedScale });
         if (!player.IsOpen)
             return;
 
@@ -170,6 +196,52 @@ public partial class MainWindow : Window
         {
             ShowPlaybackError(ex);
         }
+    }
+
+    private void UpdateVolumeLabel() =>
+        VolumeValue.Text = SelectedVolume == 0 ? "静音" : $"{SelectedVolume}%";
+
+    private void ChangeSettings(WallpaperSettings updated, bool immediate = false)
+    {
+        if (settings != updated)
+        {
+            settings = updated;
+            settingsDirty = true;
+        }
+        if (!settingsDirty)
+            return;
+
+        settingsTimer.Stop();
+        if (immediate)
+            SaveSettings();
+        else
+            settingsTimer.Start();
+    }
+
+    private void OnSettingsTick(object? sender, EventArgs e) => SaveSettings();
+
+    private void SaveSettings()
+    {
+        settingsTimer.Stop();
+        if (!settingsDirty)
+            return;
+
+        try
+        {
+            settingsStore.Save(settings);
+            settingsDirty = false;
+            ShowSettingsNotice(null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowSettingsNotice("无法写入配置。这次的设置可能无法保存。");
+        }
+    }
+
+    private void ShowSettingsNotice(string? notice)
+    {
+        SettingsNotice.Text = notice ?? string.Empty;
+        SettingsNotice.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void TogglePlayback(object sender, RoutedEventArgs e)
@@ -210,22 +282,6 @@ public partial class MainWindow : Window
         }));
     }
 
-    private void ResizeDesktop()
-    {
-        if (!OnDesktop)
-            return;
-
-        try
-        {
-            Marshal.ThrowExceptionForHR(NativeMethods.PositionDesktopHost(desktopWindow, desktopVisible));
-            UpdateFrame();
-        }
-        catch (Exception ex) when (IsPlaybackError(ex))
-        {
-            ShowPlaybackError(ex);
-        }
-    }
-
     private void OnRendering(object? sender, EventArgs e) => UpdateFrame();
 
     private void OnDesktopTick(object? sender, EventArgs e) => UpdateFrame();
@@ -239,15 +295,12 @@ public partial class MainWindow : Window
         {
             var state = player.UpdateFrame();
             if (OnDesktop && !desktopVisible && state == PlaybackState.Playing)
-            {
-                Marshal.ThrowExceptionForHR(NativeMethods.PositionDesktopHost(desktopWindow, show: true));
-                desktopVisible = true;
-            }
+                ShowDesktopFirstFrame();
             SetPlaybackState(state);
         }
         catch (Exception ex) when (IsPlaybackError(ex))
         {
-            ShowPlaybackError(ex);
+            HandlePlaybackFailure(ex);
         }
     }
 
@@ -294,7 +347,10 @@ public partial class MainWindow : Window
 
     private void ShowPlaybackError(Exception ex)
     {
-        ReleasePlayback();
+        if (desktopRequested)
+            StopWallpaper();
+        else
+            ReleasePlayback();
         var message = ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException
             ? "无法加载播放器组件，请检查程序目录。"
             : $"无法播放这个 MP4，请确认文件完整且编码受 Windows 支持（0x{ex.HResult:X8}）。";
@@ -338,9 +394,10 @@ public partial class MainWindow : Window
     {
         StopRendering();
         player.Dispose();
-        if (OnDesktop)
-            NativeMethods.DestroyDesktopHost(desktopWindow);
+        var oldDesktopWindow = desktopWindow;
         desktopWindow = nint.Zero;
+        if (oldDesktopWindow != nint.Zero)
+            NativeMethods.DestroyDesktopHost(oldDesktopWindow);
         desktopVisible = false;
         playbackState = null;
     }
@@ -351,9 +408,14 @@ public partial class MainWindow : Window
         if (e.Cancel)
             return;
 
+        desktopRequested = false;
+        recoveryTimer.Stop();
         ReleasePlayback();
+        SaveSettings();
         mainWindowSource?.RemoveHook(HandleWindowMessage);
         Preview.SurfaceResized -= ResizePreview;
         desktopTimer.Tick -= OnDesktopTick;
+        recoveryTimer.Tick -= OnRecoveryTick;
+        settingsTimer.Tick -= OnSettingsTick;
     }
 }
