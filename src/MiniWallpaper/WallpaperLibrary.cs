@@ -8,7 +8,7 @@ using Microsoft.VisualBasic.FileIO;
 
 namespace MiniWallpaper;
 
-internal sealed class WallpaperLibrary(string root)
+internal sealed partial class WallpaperLibrary(string root)
 {
     private const int ThumbnailEdge = 384;
     private const string VideoFile = "video.mp4";
@@ -17,7 +17,9 @@ internal sealed class WallpaperLibrary(string root)
     private string MediaRoot => Path.Combine(root, "wallpapers");
     private string FolderIndex => Path.Combine(root, "folders.json");
 
-    internal static string LocalPath => Path.Combine(
+    internal string Root => root;
+    internal static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "Library");
+    internal static string LegacyPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "MiniWallpaper", "Library");
 

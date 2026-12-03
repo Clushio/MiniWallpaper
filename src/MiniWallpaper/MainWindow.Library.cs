@@ -38,6 +38,10 @@ public partial class MainWindow
     private async void LoadLibrary(object sender, RoutedEventArgs e)
     {
         Loaded -= LoadLibrary;
+        if (settings.LibraryDirectory is null && WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.LegacyPath))
+            await ChangeLibraryAsync(WallpaperLibrary.DefaultPath, automatic: true);
+        if (closed)
+            return;
         var content = await Task.Run(library.Load);
         if (closed)
             return;
@@ -238,6 +242,7 @@ public partial class MainWindow
 
     private void UpdateLibraryCommands()
     {
+        UpdatePreferencesControls();
         ImportButton.IsEnabled = libraryReady && !importing;
         NewFolderButton.IsEnabled = libraryReady && !importing;
         RenameFolderButton.IsEnabled = DeleteFolderButton.IsEnabled = libraryReady && !importing && SelectedFolder is not null;
@@ -406,9 +411,8 @@ public partial class MainWindow
         if (selectedWallpaper is not { } item || importing || IsRequestedWallpaper(item.Id))
             return;
 
-        var confirmed = MessageBox.Show(this, $"将「{item.Title}」的库内副本移入回收站？原始视频会保留。",
-            "移出壁纸库", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-        if (confirmed != MessageBoxResult.Yes || IsRequestedWallpaper(item.Id))
+        var skipNext = settings.SkipRemovalConfirmation;
+        if ((!skipNext && !ConfirmRemoval(item.Title, out skipNext)) || IsRequestedWallpaper(item.Id))
             return;
 
         try
@@ -416,8 +420,11 @@ public partial class MainWindow
             StopPreview();
             library.Remove(item);
             wallpapers.Remove(item);
-            if (string.Equals(settings.VideoPath, library.VideoPath(item.Id), StringComparison.OrdinalIgnoreCase))
-                ChangeSettings(settings with { VideoPath = null, WallpaperEnabled = false });
+            var updated = settings with { SkipRemovalConfirmation = skipNext };
+            if (library.FindVideoId(settings.VideoPath) == item.Id)
+                updated = updated with { VideoPath = null, ManagedWallpaperId = null, WallpaperEnabled = false };
+            ChangeSettings(updated);
+            UpdatePreferencesControls();
             RefreshCards();
             ShowStatus("已移出壁纸库");
         }

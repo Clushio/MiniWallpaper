@@ -82,8 +82,9 @@ public partial class MainWindow
         try
         {
             var path = LocalVideoPath.Validate(library.VideoPath(item.Id));
-            var requested = new WallpaperSettings
+            var requested = settings with
             {
+                ManagedWallpaperId = item.Id,
                 VideoPath = path,
                 WallpaperEnabled = true,
                 Volume = item.Volume,
@@ -237,7 +238,14 @@ public partial class MainWindow
                 Marshal.ThrowExceptionForHR(NativeMethods.PositionDesktopHost(desktopWindow, show: true));
                 desktopVisible = true;
                 recoveryAttempts = 0;
-                ChangeSettings(desktopRequest!);
+                ChangeSettings(settings with
+                {
+                    VideoPath = desktopRequest!.VideoPath,
+                    ManagedWallpaperId = desktopRequest.ManagedWallpaperId,
+                    WallpaperEnabled = true,
+                    Volume = desktopRequest.Volume,
+                    Scale = desktopRequest.Scale,
+                });
                 if (pauseAfterAttach)
                 {
                     pauseAfterAttach = false;

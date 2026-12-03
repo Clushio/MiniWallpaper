@@ -6,6 +6,9 @@ namespace MiniWallpaper;
 internal sealed record WallpaperSettings
 {
     public string? VideoPath { get; init; }
+    public Guid? ManagedWallpaperId { get; init; }
+    public string? LibraryDirectory { get; init; }
+    public bool SkipRemovalConfirmation { get; init; }
     public int Volume { get; init; }
     public ScaleMode Scale { get; init; }
     public bool WallpaperEnabled { get; init; }
@@ -29,7 +32,7 @@ internal sealed class SettingsStore(string path)
             return saved with
             {
                 Volume = Math.Clamp(saved.Volume, 0, 100),
-                WallpaperEnabled = saved.WallpaperEnabled && !string.IsNullOrWhiteSpace(saved.VideoPath),
+                WallpaperEnabled = saved.WallpaperEnabled && (saved.ManagedWallpaperId is not null || !string.IsNullOrWhiteSpace(saved.VideoPath)),
             };
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)

@@ -12,24 +12,43 @@ public partial class MainWindow : Window
     private static readonly Brush StatusColor = new SolidColorBrush(Color.FromRgb(193, 181, 212));
     private static readonly Brush ErrorColor = new SolidColorBrush(Color.FromRgb(255, 168, 180));
     private readonly SettingsStore settingsStore;
-    private readonly WallpaperLibrary library;
+    private WallpaperLibrary library;
     private readonly CancellationTokenSource windowLifetime = new();
     private WallpaperSettings settings;
     private HwndSource? mainWindowSource;
     private bool settingsDirty;
 
-    public MainWindow() : this(new SettingsStore(SettingsStore.LocalPath), new WallpaperLibrary(WallpaperLibrary.LocalPath))
+    public MainWindow() : this(new SettingsStore(SettingsStore.LocalPath), null)
     {
     }
 
-    internal MainWindow(SettingsStore store, WallpaperLibrary library)
+    internal MainWindow(SettingsStore store, WallpaperLibrary? overrideLibrary)
     {
         settingsStore = store;
-        this.library = library;
         settings = store.Load(out var settingsNotice);
+        try
+        {
+            library = overrideLibrary ?? WallpaperLibrary.Resolve(settings.LibraryDirectory);
+        }
+        catch (Exception ex) when (WallpaperLibrary.IsStorageError(ex) || ex is ArgumentException)
+        {
+            library = new WallpaperLibrary(WallpaperLibrary.DefaultPath);
+            settingsNotice = "无法访问所选壁纸库。可以在设置中更换保存位置。";
+        }
+        var id = settings.ManagedWallpaperId ?? library.FindVideoId(settings.VideoPath);
+        if (id is null && WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath))
+        {
+            var previous = new WallpaperLibrary(WallpaperLibrary.LegacyPath);
+            var legacyId = previous.FindVideoId(settings.VideoPath);
+            if (legacyId is Guid managed && File.Exists(library.VideoPath(managed)))
+                id = managed;
+        }
+        if (id is Guid wallpaperId)
+            settings = settings with { ManagedWallpaperId = wallpaperId, VideoPath = library.VideoPath(wallpaperId) };
         InitializeComponent();
         ShowSettingsNotice(settingsNotice);
         InitializeStartupSetting();
+        UpdatePreferencesControls();
         Loaded += LoadLibrary;
         Preview.SurfaceResized += ResizePreview;
         desktopTimer.Tick += OnDesktopTick;
