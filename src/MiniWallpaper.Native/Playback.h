@@ -12,11 +12,18 @@ enum class PlaybackState : int
     Ended,
 };
 
+enum class ScaleMode : int
+{
+    Fit,
+    Fill,
+};
+
 extern "C"
 {
     __declspec(dllexport) HRESULT WINAPI MW_Open(HWND target, PCWSTR path, Player** player) noexcept;
     __declspec(dllexport) HRESULT WINAPI MW_Play(Player* player) noexcept;
     __declspec(dllexport) HRESULT WINAPI MW_Pause(Player* player) noexcept;
+    __declspec(dllexport) HRESULT WINAPI MW_Configure(Player* player, int volume, ScaleMode scale) noexcept;
     __declspec(dllexport) HRESULT WINAPI MW_Update(Player* player, PlaybackState* state) noexcept;
     __declspec(dllexport) void WINAPI MW_Close(Player* player) noexcept;
 }

@@ -12,6 +12,12 @@ internal enum PlaybackState
     Ended,
 }
 
+internal enum ScaleMode
+{
+    Fit,
+    Fill,
+}
+
 internal static partial class NativeMethods
 {
     private const string PlayerDll = "MiniWallpaper.Native.dll";
@@ -24,6 +30,9 @@ internal static partial class NativeMethods
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_Pause")]
     internal static partial int Pause(nint player);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_Configure")]
+    internal static partial int Configure(nint player, int volume, ScaleMode scale);
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_Update")]
     internal static partial int Update(nint player, out PlaybackState state);

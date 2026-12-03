@@ -36,10 +36,14 @@ Vertex FrameVertex(uint index : SV_VertexID)
 
 Texture2D videoFrame : register(t0);
 SamplerState linearSampler : register(s0);
+cbuffer FrameLayout : register(b0)
+{
+    float4 textureRect;
+};
 
 float4 FramePixel(Vertex vertex) : SV_Target
 {
-    return videoFrame.Sample(linearSampler, vertex.uv);
+    return videoFrame.Sample(linearSampler, textureRect.xy + vertex.uv * textureRect.zw);
 }
 )";
 
@@ -119,6 +123,7 @@ struct Player final
         swapChain_.Reset();
         frameView_.Reset();
         frameTexture_.Reset();
+        layoutBuffer_.Reset();
         sampler_.Reset();
         pixelShader_.Reset();
         vertexShader_.Reset();
@@ -132,6 +137,7 @@ struct Player final
     HRESULT Open(PCWSTR path) noexcept;
     HRESULT Play() noexcept;
     HRESULT Pause() noexcept;
+    HRESULT Configure(int volume, ScaleMode scale) noexcept;
     HRESULT Update(PlaybackState* state) noexcept;
 
 private:
@@ -146,6 +152,8 @@ private:
     bool foundationStarted_ = false;
     bool playRequested_ = true;
     bool replayRequested_ = false;
+    bool layoutChanged_ = false;
+    ScaleMode scale_ = ScaleMode::Fit;
     UINT width_ = 0;
     UINT height_ = 0;
     UINT frameWidth_ = 0;
@@ -162,6 +170,7 @@ private:
     ComPtr<ID3D11VertexShader> vertexShader_;
     ComPtr<ID3D11PixelShader> pixelShader_;
     ComPtr<ID3D11SamplerState> sampler_;
+    ComPtr<ID3D11Buffer> layoutBuffer_;
     ComPtr<MediaNotifications> notifications_;
     ComPtr<IMFMediaEngine> engine_;
 };
@@ -222,7 +231,15 @@ HRESULT Player::CreateFrameRenderer() noexcept
     sampling.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     sampling.ComparisonFunc = D3D11_COMPARISON_NEVER;
     sampling.MaxLOD = D3D11_FLOAT32_MAX;
-    return device_->CreateSamplerState(&sampling, sampler_.GetAddressOf());
+    sampling.MaxAnisotropy = 1;
+    result = device_->CreateSamplerState(&sampling, sampler_.GetAddressOf());
+    if (FAILED(result))
+        return result;
+
+    D3D11_BUFFER_DESC layout{};
+    layout.ByteWidth = 4 * sizeof(float);
+    layout.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    return device_->CreateBuffer(&layout, nullptr, layoutBuffer_.GetAddressOf());
 }
 
 HRESULT Player::Open(PCWSTR path) noexcept
@@ -263,6 +280,9 @@ HRESULT Player::Open(PCWSTR path) noexcept
     if (FAILED(result))
         return result;
     result = engine_->SetMuted(TRUE);
+    if (FAILED(result))
+        return result;
+    result = engine_->SetLoop(TRUE);
     if (FAILED(result))
         return result;
     result = engine_->SetAutoPlay(TRUE);
@@ -331,9 +351,13 @@ HRESULT Player::CacheFrame(UINT width, UINT height) noexcept
     auto result = engine_->GetNativeVideoSize(&videoWidth_, &videoHeight_);
     if (FAILED(result))
         return result;
-    const auto fit = FitRect(width, height, videoWidth_, videoHeight_);
-    const auto frameWidth = static_cast<UINT>(std::max(1L, fit.right - fit.left));
-    const auto frameHeight = static_cast<UINT>(std::max(1L, fit.bottom - fit.top));
+    if (!videoWidth_ || !videoHeight_)
+        return MF_E_INVALIDMEDIATYPE;
+    const auto xScale = static_cast<double>(width) / videoWidth_;
+    const auto yScale = static_cast<double>(height) / videoHeight_;
+    const auto factor = std::min(1.0, scale_ == ScaleMode::Fill ? std::max(xScale, yScale) : std::min(xScale, yScale));
+    const auto frameWidth = static_cast<UINT>(std::max(1L, std::lround(videoWidth_ * factor)));
+    const auto frameHeight = static_cast<UINT>(std::max(1L, std::lround(videoHeight_ * factor)));
     if (!frameTexture_ || frameWidth != frameWidth_ || frameHeight != frameHeight_)
     {
         D3D11_TEXTURE2D_DESC description{};
@@ -372,14 +396,28 @@ HRESULT Player::PresentFrame(UINT width, UINT height) noexcept
             return result;
     }
 
-    const auto fit = FitRect(width, height, videoWidth_, videoHeight_);
-    if (fit.right <= fit.left || fit.bottom <= fit.top)
+    RECT bounds = FitRect(width, height, videoWidth_, videoHeight_);
+    float textureRect[]{ 0.0f, 0.0f, 1.0f, 1.0f };
+    if (scale_ == ScaleMode::Fill)
+    {
+        // Crop the full cached image at presentation time so a paused frame can change modes.
+        bounds = { 0, 0, static_cast<LONG>(width), static_cast<LONG>(height) };
+        const float sourceAspect = static_cast<float>(videoWidth_) / videoHeight_;
+        const float targetAspect = static_cast<float>(width) / height;
+        if (sourceAspect > targetAspect)
+            textureRect[2] = targetAspect / sourceAspect;
+        else
+            textureRect[3] = sourceAspect / targetAspect;
+        textureRect[0] = (1.0f - textureRect[2]) / 2.0f;
+        textureRect[1] = (1.0f - textureRect[3]) / 2.0f;
+    }
+    if (bounds.right <= bounds.left || bounds.bottom <= bounds.top)
         return S_OK;
     D3D11_VIEWPORT viewport{};
-    viewport.TopLeftX = static_cast<float>(fit.left);
-    viewport.TopLeftY = static_cast<float>(fit.top);
-    viewport.Width = static_cast<float>(fit.right - fit.left);
-    viewport.Height = static_cast<float>(fit.bottom - fit.top);
+    viewport.TopLeftX = static_cast<float>(bounds.left);
+    viewport.TopLeftY = static_cast<float>(bounds.top);
+    viewport.Width = static_cast<float>(bounds.right - bounds.left);
+    viewport.Height = static_cast<float>(bounds.bottom - bounds.top);
     viewport.MaxDepth = 1.0f;
     constexpr FLOAT background[]{ 9.0f / 255.0f, 11.0f / 255.0f, 19.0f / 255.0f, 1.0f };
     context_->ClearRenderTargetView(renderTarget_.Get(), background);
@@ -388,6 +426,8 @@ HRESULT Player::PresentFrame(UINT width, UINT height) noexcept
     context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     context_->VSSetShader(vertexShader_.Get(), nullptr, 0);
     context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
+    context_->UpdateSubresource(layoutBuffer_.Get(), 0, nullptr, textureRect, 0, 0);
+    context_->PSSetConstantBuffers(0, 1, layoutBuffer_.GetAddressOf());
     context_->PSSetSamplers(0, 1, sampler_.GetAddressOf());
     context_->PSSetShaderResources(0, 1, frameView_.GetAddressOf());
     context_->Draw(3, 0);
@@ -412,7 +452,7 @@ HRESULT Player::DrawFrame(UINT width, UINT height) noexcept
         if (FAILED(result))
             return result;
     }
-    if (!frameView_ || (tick == S_FALSE && !resized))
+    if (!frameView_ || (tick == S_FALSE && !resized && !layoutChanged_))
         return S_OK;
 
     // The last frame is independent of the swap chain and survives paused resizes.
@@ -424,7 +464,10 @@ HRESULT Player::DrawFrame(UINT width, UINT height) noexcept
         width_ = width;
         height_ = height;
     }
-    return PresentFrame(width, height);
+    const auto result = PresentFrame(width, height);
+    if (SUCCEEDED(result))
+        layoutChanged_ = false;
+    return result;
 }
 
 HRESULT Player::Play() noexcept
@@ -451,6 +494,23 @@ HRESULT Player::Pause() noexcept
     if (SUCCEEDED(result))
         playRequested_ = false;
     return result;
+}
+
+HRESULT Player::Configure(int volume, ScaleMode scale) noexcept
+{
+    if (volume < 0 || volume > 100 || (scale != ScaleMode::Fit && scale != ScaleMode::Fill))
+        return E_INVALIDARG;
+
+    auto result = engine_->SetVolume(static_cast<double>(volume) / 100.0);
+    if (FAILED(result))
+        return result;
+    result = engine_->SetMuted(volume == 0);
+    if (FAILED(result))
+        return result;
+
+    layoutChanged_ = layoutChanged_ || scale_ != scale;
+    scale_ = scale;
+    return S_OK;
 }
 
 HRESULT Player::Update(PlaybackState* state) noexcept
@@ -517,6 +577,11 @@ HRESULT WINAPI MW_Play(Player* player) noexcept
 HRESULT WINAPI MW_Pause(Player* player) noexcept
 {
     return player ? player->Pause() : E_POINTER;
+}
+
+HRESULT WINAPI MW_Configure(Player* player, int volume, ScaleMode scale) noexcept
+{
+    return player ? player->Configure(volume, scale) : E_POINTER;
 }
 
 HRESULT WINAPI MW_Update(Player* player, PlaybackState* state) noexcept

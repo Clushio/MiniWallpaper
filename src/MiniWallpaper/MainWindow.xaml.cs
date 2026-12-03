@@ -28,6 +28,8 @@ public partial class MainWindow : Window
     private bool resizeScheduled;
 
     private bool OnDesktop => desktopWindow != nint.Zero;
+    private int SelectedVolume => (int)VolumeSlider.Value;
+    private ScaleMode SelectedScale => FillMode.IsChecked == true ? ScaleMode.Fill : ScaleMode.Fit;
 
     public MainWindow()
     {
@@ -94,9 +96,7 @@ public partial class MainWindow : Window
 
         try
         {
-            player.Open(Preview.Handle, videoPath);
-            SetPlaybackState(PlaybackState.Opening);
-            StartRendering();
+            OpenPlayback(Preview.Handle, videoPath);
         }
         catch (Exception ex) when (IsPlaybackError(ex))
         {
@@ -135,9 +135,36 @@ public partial class MainWindow : Window
 
         try
         {
-            player.Open(desktopWindow, videoPath);
-            SetPlaybackState(PlaybackState.Opening);
-            StartRendering();
+            OpenPlayback(desktopWindow, videoPath);
+        }
+        catch (Exception ex) when (IsPlaybackError(ex))
+        {
+            ShowPlaybackError(ex);
+        }
+    }
+
+    private void OpenPlayback(nint window, string path)
+    {
+        player.Open(window, path);
+        player.Configure(SelectedVolume, SelectedScale);
+        SetPlaybackState(PlaybackState.Opening);
+        StartRendering();
+    }
+
+    private void PlaybackOptionsChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        VolumeValue.Text = SelectedVolume == 0 ? "静音" : $"{SelectedVolume}%";
+        if (!player.IsOpen)
+            return;
+
+        try
+        {
+            player.Configure(SelectedVolume, SelectedScale);
+            if (!rendering)
+                UpdateFrame();
         }
         catch (Exception ex) when (IsPlaybackError(ex))
         {
@@ -245,7 +272,7 @@ public partial class MainWindow : Window
         ShowStatus(state switch
         {
             PlaybackState.Opening => OnDesktop ? "正在准备桌面壁纸…" : "正在打开视频…",
-            PlaybackState.Playing => OnDesktop ? "主屏壁纸播放中 · 静音" : "正在预览 · 静音",
+            PlaybackState.Playing => OnDesktop ? "主屏壁纸播放中" : "正在预览",
             PlaybackState.Paused => "已暂停",
             PlaybackState.Ended => "播放完毕",
             _ => string.Empty,

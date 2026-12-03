@@ -17,6 +17,9 @@ internal sealed class PlaybackSession : IDisposable
         Marshal.ThrowExceptionForHR(NativeMethods.Open(target, path, out player));
     }
 
+    internal void Configure(int volume, ScaleMode scale) =>
+        Marshal.ThrowExceptionForHR(NativeMethods.Configure(player, volume, scale));
+
     internal PlaybackState UpdateFrame()
     {
         Marshal.ThrowExceptionForHR(NativeMethods.Update(player, out var state));

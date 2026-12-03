@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MiniWallpaper"
         Title="MiniWallpaper"
-        Width="940" Height="674" MinWidth="620" MinHeight="458"
+        Width="940" Height="730" MinWidth="620" MinHeight="510"
         WindowStartupLocation="CenterScreen"
         Background="#11131C" Foreground="#F2F3FB"
         FontFamily="Segoe UI, Microsoft YaHei UI"
@@ -49,12 +49,41 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="ModeOption" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#C1C5D9" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="OptionSurface" Background="Transparent" CornerRadius="7"
+                                BorderBrush="Transparent" BorderThickness="1" Padding="12,6" MinWidth="56">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="OptionSurface" Property="Background" Value="#292C42" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="OptionSurface" Property="Background" Value="#3C3472" />
+                                <Setter Property="Foreground" Value="#F3F1FF" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="OptionSurface" Property="BorderBrush" Value="#D9D2FA" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="26,22,26,22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -81,7 +110,46 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="2" Margin="0,16,0,0">
+        <Border Grid.Row="2" Margin="0,14,0,0" Padding="12,8" CornerRadius="9"
+                Background="#171925" BorderBrush="#303449" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="显示模式" Foreground="#C1C5D9" Margin="0,0,10,0"
+                               VerticalAlignment="Center" />
+                    <Border Background="#212334" Padding="2" CornerRadius="8">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="FitMode" GroupName="Scaling" Content="适应"
+                                         Style="{StaticResource ModeOption}" IsChecked="True"
+                                         ToolTip="保留完整画面并保持比例" Checked="PlaybackOptionsChanged" />
+                            <RadioButton x:Name="FillMode" GroupName="Scaling" Content="填充"
+                                         Style="{StaticResource ModeOption}"
+                                         ToolTip="保持比例并居中裁切" Checked="PlaybackOptionsChanged" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <Grid Grid.Column="1" Margin="24,0,0,0" HorizontalAlignment="Right" Width="235">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="43" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="音量" Foreground="#C1C5D9" VerticalAlignment="Center" />
+                    <Slider x:Name="VolumeSlider" Grid.Column="1" Margin="12,0"
+                            Minimum="0" Maximum="100" Value="0" TickFrequency="1"
+                            IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+                            SmallChange="1" LargeChange="10" VerticalAlignment="Center"
+                            ValueChanged="PlaybackOptionsChanged" AutomationProperties.Name="音量" />
+                    <TextBlock x:Name="VolumeValue" Grid.Column="2" Text="静音"
+                               Foreground="#E1DCFF" TextAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="3" Margin="0,15,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
