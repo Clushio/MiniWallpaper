@@ -1,0 +1,11 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+artifacts/
+.vs/
+*.user
+*.suo
+
+# Local media and temporary files
+*.mp4
+*.tmp

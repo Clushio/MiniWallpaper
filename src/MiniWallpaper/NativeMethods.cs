@@ -1,0 +1,46 @@
+using System.Runtime.InteropServices;
+
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory | DllImportSearchPath.System32)]
+
+namespace MiniWallpaper;
+
+internal enum PlaybackState
+{
+    Opening,
+    Playing,
+    Paused,
+    Ended,
+}
+
+internal static partial class NativeMethods
+{
+    private const string PlayerDll = "MiniWallpaper.Native.dll";
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_Open", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int Open(nint target, string path, out nint player);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_Play")]
+    internal static partial int Play(nint player);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_Pause")]
+    internal static partial int Pause(nint player);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_Update")]
+    internal static partial int Update(nint player, out PlaybackState state);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_Close")]
+    internal static partial void Close(nint player);
+
+    [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", SetLastError = true,
+        StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial nint CreateWindowEx(
+        uint extendedStyle, string className, string? title, uint style,
+        int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DestroyWindow(nint window);
+
+    [LibraryImport("dwmapi.dll")]
+    internal static partial int DwmSetWindowAttribute(nint window, uint attribute, in int value, uint size);
+}
