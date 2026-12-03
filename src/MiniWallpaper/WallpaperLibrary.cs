@@ -27,6 +27,26 @@ internal sealed partial class WallpaperLibrary(string root)
     internal string VideoPath(Guid id) => Path.Combine(EntryDirectory(id), VideoFile);
     internal string ThumbnailPath(Guid id) => Path.Combine(EntryDirectory(id), ThumbnailFile);
 
+    internal bool HasEntry(Guid id) => File.Exists(VideoPath(id))
+        && File.Exists(Path.Combine(EntryDirectory(id), EntryFile));
+
+    internal static async Task<bool> MatchesOriginalAsync(string path, WallpaperItem item, CancellationToken cancel)
+    {
+        try
+        {
+            await using var source = new FileStream(LocalVideoPath.Validate(path), FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            if (source.Length != item.ByteLength)
+                return false;
+            var hash = await SHA256.HashDataAsync(source, cancel).ConfigureAwait(false);
+            return string.Equals(Convert.ToHexString(hash), item.Sha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (IsStorageError(ex) || ex is ArgumentException)
+        {
+            return false;
+        }
+    }
+
     internal LibraryContents Load()
     {
         if (!Directory.Exists(root))

@@ -27,8 +27,8 @@ public partial class MainWindow
     {
         LibraryPathBox.Text = library.Root;
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
-        ChooseLibraryButton.IsEnabled = libraryReady && !importing;
-        DefaultLibraryButton.IsEnabled = libraryReady && !importing
+        ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
+        DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
     }
 
@@ -49,9 +49,9 @@ public partial class MainWindow
 
     private async Task ChangeLibraryAsync(string path, bool automatic = false)
     {
-        if (importing)
+        if (libraryBusy)
             return;
-        importing = true;
+        libraryBusy = true;
         StopPreview();
         UpdateLibraryCommands();
         var cancel = windowLifetime.Token;
@@ -90,12 +90,17 @@ public partial class MainWindow
             settings = updated;
             settingsDirty = false;
             ShowSettingsNotice(null);
-            if (desktopRequest is { } request)
-                desktopRequest = RebaseVideo(request, original, destination) with { LibraryDirectory = updated.LibraryDirectory };
-
             library = destination;
             wallpapers = content.Wallpapers;
             folders = content.Folders;
+            if (desktopRequest is { } request)
+            {
+                var moved = RebaseVideo(request, original, destination);
+                if (moved.VideoPath is null)
+                    StopWallpaper(clearSelection: true);
+                else
+                    desktopRequest = moved with { LibraryDirectory = updated.LibraryDirectory };
+            }
             if (libraryReady)
             {
                 SelectWallpaper(null);
@@ -117,7 +122,7 @@ public partial class MainWindow
         }
         finally
         {
-            importing = false;
+            libraryBusy = false;
             if (!closed)
                 UpdateLibraryCommands();
         }
@@ -125,12 +130,12 @@ public partial class MainWindow
 
     private static WallpaperSettings RebaseVideo(WallpaperSettings state, WallpaperLibrary original, WallpaperLibrary target)
     {
-        if (original.FindVideoId(state.VideoPath) is not Guid id)
+        if ((state.ManagedWallpaperId ?? original.FindVideoId(state.VideoPath)) is not Guid id)
             return state;
         var newPath = target.VideoPath(id);
-        return File.Exists(newPath)
+        return target.HasEntry(id)
             ? state with { ManagedWallpaperId = id, VideoPath = newPath }
-            : state with { ManagedWallpaperId = null };
+            : state with { ManagedWallpaperId = null, VideoPath = null, WallpaperEnabled = false };
     }
 
     private bool ConfirmRemoval(string title, out bool skipNext)

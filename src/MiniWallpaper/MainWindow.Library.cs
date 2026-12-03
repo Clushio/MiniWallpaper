@@ -13,7 +13,7 @@ public partial class MainWindow
     private List<LibraryFolder> folders = [];
     private WallpaperItem? selectedWallpaper;
     private bool libraryReady;
-    private bool importing;
+    private bool libraryBusy;
     private bool refreshingLibrary;
     private bool fillingProperties;
     private int page;
@@ -243,14 +243,12 @@ public partial class MainWindow
     private void UpdateLibraryCommands()
     {
         UpdatePreferencesControls();
-        ImportButton.IsEnabled = libraryReady && !importing;
-        NewFolderButton.IsEnabled = libraryReady && !importing;
-        RenameFolderButton.IsEnabled = DeleteFolderButton.IsEnabled = libraryReady && !importing && SelectedFolder is not null;
-        WallpaperButton.IsEnabled = selectedWallpaper is not null && !importing;
-        SavePropertiesButton.IsEnabled = selectedWallpaper is { } current && !importing && ReadDraft(current) != current;
-        RemoveWallpaperButton.IsEnabled = selectedWallpaper is { } item && !importing && !IsRequestedWallpaper(item.Id);
-        RemoveWallpaperButton.ToolTip = selectedWallpaper is { } selected && IsRequestedWallpaper(selected.Id)
-            ? "请先停止当前壁纸" : null;
+        ImportButton.IsEnabled = libraryReady && !libraryBusy;
+        NewFolderButton.IsEnabled = libraryReady && !libraryBusy;
+        RenameFolderButton.IsEnabled = DeleteFolderButton.IsEnabled = libraryReady && !libraryBusy && SelectedFolder is not null;
+        WallpaperButton.IsEnabled = selectedWallpaper is not null && !libraryBusy;
+        SavePropertiesButton.IsEnabled = selectedWallpaper is { } current && !libraryBusy && ReadDraft(current) != current;
+        RemoveWallpaperButton.IsEnabled = selectedWallpaper is not null && !libraryBusy;
     }
 
     private void PropertiesChanged(object sender, RoutedEventArgs e)
@@ -279,7 +277,7 @@ public partial class MainWindow
     private bool TrySaveProperties(out WallpaperItem item)
     {
         item = selectedWallpaper!;
-        if (selectedWallpaper is not { } current || importing)
+        if (selectedWallpaper is not { } current || libraryBusy)
             return false;
 
         item = ReadDraft(current);
@@ -313,7 +311,7 @@ public partial class MainWindow
 
     private async void ChooseVideos(object sender, RoutedEventArgs e)
     {
-        if (!libraryReady || importing)
+        if (!libraryReady || libraryBusy)
             return;
 
         var picker = new OpenFileDialog
@@ -329,7 +327,7 @@ public partial class MainWindow
 
     private void OnLibraryDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = libraryReady && !importing && e.Data.GetDataPresent(DataFormats.FileDrop)
+        e.Effects = libraryReady && !libraryBusy && e.Data.GetDataPresent(DataFormats.FileDrop)
             ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
@@ -337,13 +335,13 @@ public partial class MainWindow
     private async void OnLibraryDrop(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (libraryReady && !importing && e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+        if (libraryReady && !libraryBusy && e.Data.GetData(DataFormats.FileDrop) is string[] paths)
             await ImportVideosAsync(paths);
     }
 
     private async Task ImportVideosAsync(string[] paths)
     {
-        importing = true;
+        libraryBusy = true;
         UpdateLibraryCommands();
         var folder = SelectedFolder;
         var cancel = windowLifetime.Token;
@@ -400,40 +398,89 @@ public partial class MainWindow
         }
         finally
         {
-            importing = false;
+            libraryBusy = false;
             if (!closed)
                 UpdateLibraryCommands();
         }
     }
 
-    private void RemoveWallpaper(object sender, RoutedEventArgs e)
+    private async void RemoveWallpaper(object sender, RoutedEventArgs e)
     {
-        if (selectedWallpaper is not { } item || importing || IsRequestedWallpaper(item.Id))
+        if (selectedWallpaper is not { } item || libraryBusy)
             return;
 
         var skipNext = settings.SkipRemovalConfirmation;
-        if ((!skipNext && !ConfirmRemoval(item.Title, out skipNext)) || IsRequestedWallpaper(item.Id))
+        if (!skipNext && !ConfirmRemoval(item.Title, out skipNext))
             return;
 
+        await RemoveWallpaperAsync(item, skipNext);
+    }
+
+    private async Task RemoveWallpaperAsync(WallpaperItem item, bool skipNext)
+    {
+        libraryBusy = true;
+        UpdateLibraryCommands();
+        var cancel = windowLifetime.Token;
+        WallpaperSettings? interrupted = null;
+        bool paused = false;
         try
         {
+            var requested = desktopRequest;
+            var matchesLegacy = requested is { ManagedWallpaperId: null, VideoPath: string path }
+                && !IsRequestedWallpaper(item.Id)
+                && await WallpaperLibrary.MatchesOriginalAsync(path, item, cancel);
+            if (closed)
+                return;
+
+            if (IsRequestedWallpaper(item.Id) || (matchesLegacy && requested == desktopRequest))
+            {
+                interrupted = desktopRequest;
+                paused = desktopState == PlaybackState.Paused || pauseAfterAttach;
+                StopWallpaper(clearSelection: true);
+            }
+
             StopPreview();
             library.Remove(item);
             wallpapers.Remove(item);
             var updated = settings with { SkipRemovalConfirmation = skipNext };
-            if (library.FindVideoId(settings.VideoPath) == item.Id)
+            if (settings.ManagedWallpaperId == item.Id || library.FindVideoId(settings.VideoPath) == item.Id)
                 updated = updated with { VideoPath = null, ManagedWallpaperId = null, WallpaperEnabled = false };
             ChangeSettings(updated);
-            UpdatePreferencesControls();
             RefreshCards();
-            ShowStatus("已移出壁纸库");
+            ShowStatus(interrupted is null ? "已移出壁纸库" : "已停止播放并移出壁纸库");
         }
         catch (OperationCanceledException)
         {
+            RestoreAfterFailedRemoval(item, interrupted, paused);
         }
         catch (Exception ex) when (IsPlaybackError(ex))
         {
+            RestoreAfterFailedRemoval(item, interrupted, paused);
             ShowStatus("无法移出壁纸库。请检查该文件是否正在使用。", isError: true);
         }
+        finally
+        {
+            libraryBusy = false;
+            if (!closed)
+                UpdateLibraryCommands();
+        }
+    }
+
+    private void RestoreAfterFailedRemoval(WallpaperItem item, WallpaperSettings? interrupted, bool paused)
+    {
+        if (closed)
+            return;
+        if (!library.HasEntry(item.Id))
+        {
+            wallpapers.Remove(item);
+            RefreshCards();
+            return;
+        }
+        if (interrupted is null)
+            return;
+
+        desktopRequest = interrupted;
+        pauseAfterAttach = paused;
+        TryRecoverDesktop();
     }
 }

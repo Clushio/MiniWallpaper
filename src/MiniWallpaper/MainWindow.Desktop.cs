@@ -19,6 +19,10 @@ public partial class MainWindow
         Interval = TimeSpan.FromMilliseconds(16),
     };
     private readonly DispatcherTimer recoveryTimer = new(DispatcherPriority.Background);
+    private readonly DispatcherTimer sourceTimer = new(DispatcherPriority.Background)
+    {
+        Interval = TimeSpan.FromSeconds(1),
+    };
     private WallpaperSettings? desktopRequest;
     private PlaybackState? desktopState;
     private nint desktopWindow;
@@ -130,6 +134,7 @@ public partial class MainWindow
             desktopPlayer.Configure(requested.Volume, requested.Scale);
             desktopState = PlaybackState.Opening;
             desktopTimer.Start();
+            sourceTimer.Start();
             DesktopSelectionChanged();
         }
         catch (Exception ex) when (IsPlaybackError(ex))
@@ -190,10 +195,11 @@ public partial class MainWindow
         }
         catch (Exception ex) when (IsPlaybackError(ex))
         {
-            StopWallpaper();
-            ShowStatus("上次的壁纸视频无法读取，请从壁纸库重新选择。", isError: true);
+            StopMissingWallpaper();
             return;
         }
+        if (!CheckWallpaperSource())
+            return;
 
         ++recoveryAttempts;
         try
@@ -307,14 +313,40 @@ public partial class MainWindow
         ShowStatus("已停止桌面壁纸");
     }
 
-    private void StopWallpaper()
+    private void OnSourceTick(object? sender, EventArgs e) => CheckWallpaperSource();
+
+    private bool CheckWallpaperSource()
+    {
+        if (desktopRequest is not { VideoPath: string path } request)
+            return false;
+
+        if (File.Exists(path) && (request.ManagedWallpaperId is not Guid id || library.HasEntry(id)))
+            return true;
+
+        StopMissingWallpaper();
+        return false;
+    }
+
+    private void StopMissingWallpaper()
+    {
+        var id = desktopRequest?.ManagedWallpaperId;
+        if (id is Guid itemId && !library.HasEntry(itemId))
+            wallpapers.RemoveAll(item => item.Id == itemId);
+        StopWallpaper(clearSelection: true);
+        ShowStatus("壁纸文件或库记录已不存在，已停止播放。", isError: true);
+    }
+
+    private void StopWallpaper(bool clearSelection = false)
     {
         desktopRequest = null;
         pauseAfterAttach = false;
         recoveryAttempts = 0;
         recoveryTimer.Stop();
+        sourceTimer.Stop();
         ReleaseDesktopPlayback();
-        ChangeSettings(settings with { WallpaperEnabled = false });
+        ChangeSettings(clearSelection
+            ? settings with { VideoPath = null, ManagedWallpaperId = null, WallpaperEnabled = false }
+            : settings with { WallpaperEnabled = false });
         DesktopSelectionChanged();
     }
 
@@ -341,7 +373,10 @@ public partial class MainWindow
             return;
         }
 
-        var title = wallpapers.FirstOrDefault(item => IsRequestedWallpaper(item.Id))?.Title ?? Path.GetFileNameWithoutExtension(path);
+        var item = wallpapers.FirstOrDefault(item => IsRequestedWallpaper(item.Id));
+        var title = item?.Title ?? Path.GetFileNameWithoutExtension(path);
+        if (item is null && desktopRequest.ManagedWallpaperId is null)
+            title += "（库外视频）";
         var status = !desktopVisible ? "正在准备" : desktopState == PlaybackState.Paused ? "已暂停" : "播放中";
         DesktopStatus.Text = $"主屏 · {title} · {status}";
     }

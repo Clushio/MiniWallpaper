@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         Preview.SurfaceResized += ResizePreview;
         desktopTimer.Tick += OnDesktopTick;
         recoveryTimer.Tick += OnRecoveryTick;
+        sourceTimer.Tick += OnSourceTick;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -129,10 +130,12 @@ public partial class MainWindow : Window
         StopPreview();
         ReleaseDesktopPlayback();
         recoveryTimer.Stop();
+        sourceTimer.Stop();
         SaveSettings();
         Preview.SurfaceResized -= ResizePreview;
         desktopTimer.Tick -= OnDesktopTick;
         recoveryTimer.Tick -= OnRecoveryTick;
+        sourceTimer.Tick -= OnSourceTick;
         base.OnClosed(e);
     }
 }
