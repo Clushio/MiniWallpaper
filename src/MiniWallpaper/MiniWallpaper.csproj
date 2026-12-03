@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\MiniWallpaper.ico" />
+    <Content Include="..\..\LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(NativePlayerPath)" Link="MiniWallpaper.Native.dll"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
