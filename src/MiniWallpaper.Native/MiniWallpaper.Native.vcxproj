@@ -34,12 +34,13 @@
       <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>d3d11.lib;d3dcompiler.lib;dxgi.lib;mfplat.lib;mfuuid.lib;ole32.lib;oleaut32.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d3d11.lib;d3dcompiler.lib;dxgi.lib;mfplat.lib;mfreadwrite.lib;mfuuid.lib;ole32.lib;oleaut32.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Playback.h" />
     <ClCompile Include="Playback.cpp" />
+    <ClCompile Include="Thumbnail.cpp" />
     <ClCompile Include="DesktopHost.cpp" />
     <ClCompile Include="TrayIcon.cpp" />
   </ItemGroup>
