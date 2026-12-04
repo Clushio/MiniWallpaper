@@ -475,6 +475,10 @@
                                        Foreground="{StaticResource Muted}" Margin="23,6,0,0" TextWrapping="Wrap" />
                             <TextBlock x:Name="DesktopRenderingInfo" Foreground="{StaticResource Muted}"
                                        Margin="23,8,0,0" TextWrapping="Wrap" />
+                            <CheckBox x:Name="PauseInFullscreenCheckBox" Style="{StaticResource DarkCheck}"
+                                      Content="全屏时暂停壁纸" Margin="0,12,0,0" Click="FullscreenPausePreferenceChanged" />
+                            <TextBlock Text="主屏被前台应用全屏覆盖时暂停。Windows 锁屏时也会暂停。"
+                                       Foreground="{StaticResource Muted}" Margin="23,6,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                     <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1"

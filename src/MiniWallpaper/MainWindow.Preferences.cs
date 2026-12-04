@@ -31,6 +31,7 @@ public partial class MainWindow
         LibraryPathBox.Text = library.Root;
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
+        PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
         ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
@@ -38,6 +39,12 @@ public partial class MainWindow
 
     private void RemovalPreferenceChanged(object sender, RoutedEventArgs e) =>
         ChangeSettings(settings with { SkipRemovalConfirmation = ConfirmRemovalCheckBox.IsChecked != true });
+
+    private void FullscreenPausePreferenceChanged(object sender, RoutedEventArgs e)
+    {
+        ChangeSettings(settings with { PauseInFullscreen = PauseInFullscreenCheckBox.IsChecked == true });
+        RefreshDesktopPauseReason();
+    }
 
     private async void ChooseLibrary(object sender, RoutedEventArgs e)
     {

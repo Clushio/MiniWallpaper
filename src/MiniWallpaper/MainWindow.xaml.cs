@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         mainWindowSource = HwndSource.FromHwnd(handle);
         taskbarCreatedMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
         mainWindowSource?.AddHook(HandleWindowMessage);
+        RegisterDesktopSessionNotifications();
         RefreshTrayIcon();
         RestoreWallpaper();
     }

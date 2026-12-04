@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.IO;
+using System.Security;
 using System.Threading;
 using System.Windows;
 
@@ -13,13 +16,26 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var background = e.Args.Contains("--startup", StringComparer.OrdinalIgnoreCase);
-        activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName, out var firstInstance);
-        if (!firstInstance)
+        try
         {
-            if (!background)
-                activationEvent.Set();
+            activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName, out var firstInstance);
+            if (!firstInstance)
+            {
+                if (!background)
+                    activationEvent.Set();
 
-            Shutdown();
+                Shutdown();
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or SecurityException
+            or WaitHandleCannotBeOpenedException)
+        {
+            Trace.TraceError("Could not initialize MiniWallpaper activation. {0}", ex);
+            if (!background)
+                MessageBox.Show($"无法初始化 MiniWallpaper 的单实例组件（0x{ex.HResult:X8}）。",
+                    "MiniWallpaper", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
             return;
         }
 

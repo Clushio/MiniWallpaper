@@ -30,18 +30,25 @@ public partial class MainWindow
     private int recoveryAttempts;
     private bool desktopVisible;
     private bool desktopCheckScheduled;
-    private bool pauseAfterAttach;
+    private bool desktopManuallyPaused;
+    private bool desktopPauseApplied;
 
     private bool DesktopRequested => desktopRequest is not null;
     private bool OnDesktop => desktopWindow != nint.Zero;
 
     private nint HandleWindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (message == DestroyMessage && trayRegistered)
+        if (message == DestroyMessage)
         {
-            NativeMethods.RemoveTrayIcon(hwnd);
-            trayRegistered = false;
+            UnregisterDesktopSessionNotifications(hwnd);
+            if (trayRegistered)
+            {
+                NativeMethods.RemoveTrayIcon(hwnd);
+                trayRegistered = false;
+            }
         }
+        if (message == SessionChangedMessage)
+            OnDesktopSessionChanged(wParam);
         if (message == TrayCallbackMessage)
         {
             HandleTrayMessage(hwnd, lParam);
@@ -108,7 +115,7 @@ public partial class MainWindow
 
             Marshal.ThrowExceptionForHR(NativeMethods.CreateDesktopHost(mainWindowSource?.Handle ?? nint.Zero, out var target));
             recoveryTimer.Stop();
-            pauseAfterAttach = false;
+            desktopManuallyPaused = false;
             recoveryAttempts = 0;
             desktopRequest = requested;
             StopPreview();
@@ -127,6 +134,7 @@ public partial class MainWindow
     {
         ReleaseDesktopPlayback();
         desktopWindow = target;
+        desktopPauseReason = GetDesktopPauseReason();
         try
         {
             var requested = desktopRequest!;
@@ -175,7 +183,6 @@ public partial class MainWindow
 
     private void BeginDesktopRecovery()
     {
-        pauseAfterAttach |= desktopState == PlaybackState.Paused;
         ReleaseDesktopPlayback();
         ScheduleRecovery();
         UpdateDesktopControls();
@@ -257,10 +264,9 @@ public partial class MainWindow
                     Volume = desktopRequest.Volume,
                     Scale = desktopRequest.Scale,
                 });
-                if (pauseAfterAttach)
+                if (ShouldPauseDesktop)
                 {
-                    pauseAfterAttach = false;
-                    desktopPlayer.Pause();
+                    SetDesktopPaused(true);
                     state = desktopPlayer.UpdateFrame();
                 }
                 DesktopSelectionChanged();
@@ -284,19 +290,36 @@ public partial class MainWindow
     {
         if (!desktopVisible)
             return;
-        try
+        desktopManuallyPaused = desktopState != PlaybackState.Ended && !desktopManuallyPaused;
+        SynchronizeDesktopPause();
+    }
+
+    private void SynchronizeDesktopPause()
+    {
+        var paused = ShouldPauseDesktop;
+        if (desktopVisible && (paused != desktopPauseApplied || (!paused && desktopState == PlaybackState.Ended)))
         {
-            if (desktopState == PlaybackState.Playing)
-                desktopPlayer.Pause();
-            else
-                desktopPlayer.Play();
-            desktopTimer.Start();
-            UpdateDesktopFrame();
+            try
+            {
+                SetDesktopPaused(paused);
+                desktopTimer.Start();
+                UpdateDesktopFrame();
+            }
+            catch (Exception ex) when (IsPlaybackError(ex))
+            {
+                HandleDesktopError(ex);
+            }
         }
-        catch (Exception ex) when (IsPlaybackError(ex))
-        {
-            HandleDesktopError(ex);
-        }
+        UpdateDesktopControls();
+    }
+
+    private void SetDesktopPaused(bool paused)
+    {
+        if (paused)
+            desktopPlayer.Pause();
+        else
+            desktopPlayer.Play();
+        desktopPauseApplied = paused;
     }
 
     private void HandleDesktopError(Exception ex)
@@ -320,8 +343,12 @@ public partial class MainWindow
 
     private void OnSourceTick(object? sender, EventArgs e)
     {
-        if (CheckWallpaperSource())
-            UpdateRenderingInfo();
+        if (!CheckWallpaperSource())
+            return;
+
+        RegisterDesktopSessionNotifications();
+        RefreshDesktopPauseReason();
+        UpdateRenderingInfo();
     }
 
     private bool CheckWallpaperSource()
@@ -348,7 +375,7 @@ public partial class MainWindow
     private void StopWallpaper(bool clearSelection = false)
     {
         desktopRequest = null;
-        pauseAfterAttach = false;
+        desktopManuallyPaused = false;
         recoveryAttempts = 0;
         recoveryTimer.Stop();
         sourceTimer.Stop();
@@ -368,6 +395,7 @@ public partial class MainWindow
         if (window != nint.Zero)
             NativeMethods.DestroyDesktopHost(window);
         desktopVisible = false;
+        desktopPauseApplied = false;
         desktopState = null;
         ResetRenderingSample();
         UpdateRenderingInfo();
@@ -377,7 +405,7 @@ public partial class MainWindow
     {
         StopButton.IsEnabled = DesktopRequested;
         DesktopPauseButton.IsEnabled = desktopVisible;
-        DesktopPauseButton.Content = desktopState == PlaybackState.Paused ? "继续壁纸" : "暂停壁纸";
+        DesktopPauseButton.Content = desktopManuallyPaused || desktopState == PlaybackState.Ended ? "继续壁纸" : "暂停壁纸";
         if (desktopRequest?.VideoPath is not string path)
         {
             DesktopStatus.Text = "桌面壁纸未启用";
@@ -388,7 +416,14 @@ public partial class MainWindow
         var title = item?.Title ?? Path.GetFileNameWithoutExtension(path);
         if (item is null && desktopRequest.ManagedWallpaperId is null)
             title += "（库外视频）";
-        var status = !desktopVisible ? "正在准备" : desktopState == PlaybackState.Paused ? "已暂停" : "播放中";
+        var status = (!desktopVisible, desktopManuallyPaused, desktopPauseReason) switch
+        {
+            (true, _, _) => "正在准备",
+            (_, true, _) => "已暂停",
+            (_, _, DesktopPauseReason.Locked) => "已暂停（锁屏）",
+            (_, _, DesktopPauseReason.Fullscreen) => "已暂停（全屏）",
+            _ => "播放中",
+        };
         DesktopStatus.Text = $"主屏 · {title} · {status}";
     }
 }
