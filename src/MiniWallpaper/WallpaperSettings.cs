@@ -12,6 +12,7 @@ internal sealed record WallpaperSettings
     public int Volume { get; init; }
     public ScaleMode Scale { get; init; }
     public bool WallpaperEnabled { get; init; }
+    public bool ReducedDesktopRendering { get; init; } = true;
 }
 
 internal sealed class SettingsStore(string path)

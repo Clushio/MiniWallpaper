@@ -94,6 +94,20 @@ private:
     std::atomic<ULONG> references_{ 1 };
 };
 
+void LimitDesktopSize(UINT& width, UINT& height) noexcept
+{
+    const bool portrait = height > width;
+    const auto widthLimit = portrait ? 1080u : 1920u;
+    const auto heightLimit = portrait ? 1920u : 1080u;
+    if (width <= widthLimit && height <= heightLimit)
+        return;
+
+    const double scale = std::min(static_cast<double>(widthLimit) / width,
+        static_cast<double>(heightLimit) / height);
+    width = static_cast<UINT>(std::max(1L, std::lround(width * scale)));
+    height = static_cast<UINT>(std::max(1L, std::lround(height * scale)));
+}
+
 RECT FitRect(UINT width, UINT height, DWORD videoWidth, DWORD videoHeight) noexcept
 {
     if (!videoWidth || !videoHeight)
@@ -139,6 +153,8 @@ struct Player final
     HRESULT Pause() noexcept;
     HRESULT Configure(int volume, ScaleMode scale) noexcept;
     HRESULT Update(PlaybackState* state) noexcept;
+    void SetDesktopLimit(bool enabled) noexcept;
+    RenderingStats Stats() const noexcept;
 
 private:
     HRESULT CreateGraphics() noexcept;
@@ -153,6 +169,9 @@ private:
     bool playRequested_ = true;
     bool replayRequested_ = false;
     bool layoutChanged_ = false;
+    bool limitDesktop_ = false;
+    bool usesWarp_ = false;
+    UINT64 presentedFrames_ = 0;
     ScaleMode scale_ = ScaleMode::Fit;
     UINT width_ = 0;
     UINT height_ = 0;
@@ -184,6 +203,7 @@ HRESULT Player::CreateGraphics() noexcept
     {
         result = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
             nullptr, 0, D3D11_SDK_VERSION, device_.ReleaseAndGetAddressOf(), nullptr, nullptr);
+        usesWarp_ = SUCCEEDED(result);
     }
     if (FAILED(result))
         return result;
@@ -335,6 +355,7 @@ HRESULT Player::PrepareSurface(UINT width, UINT height) noexcept
     description.Height = height;
     description.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     description.SampleDesc.Count = 1;
+    description.Scaling = DXGI_SCALING_STRETCH;
     description.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     description.BufferCount = 2;
     // The blt model also works with the layered child window used by the desktop host.
@@ -419,8 +440,12 @@ HRESULT Player::PresentFrame(UINT width, UINT height) noexcept
     viewport.Width = static_cast<float>(bounds.right - bounds.left);
     viewport.Height = static_cast<float>(bounds.bottom - bounds.top);
     viewport.MaxDepth = 1.0f;
-    constexpr FLOAT background[]{ 9.0f / 255.0f, 11.0f / 255.0f, 19.0f / 255.0f, 1.0f };
-    context_->ClearRenderTargetView(renderTarget_.Get(), background);
+    if (bounds.left != 0 || bounds.top != 0 || bounds.right != static_cast<LONG>(width)
+        || bounds.bottom != static_cast<LONG>(height))
+    {
+        constexpr FLOAT background[]{ 9.0f / 255.0f, 11.0f / 255.0f, 19.0f / 255.0f, 1.0f };
+        context_->ClearRenderTargetView(renderTarget_.Get(), background);
+    }
     context_->OMSetRenderTargets(1, renderTarget_.GetAddressOf(), nullptr);
     context_->RSSetViewports(1, &viewport);
     context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -436,7 +461,10 @@ HRESULT Player::PresentFrame(UINT width, UINT height) noexcept
     ID3D11ShaderResourceView* unbound = nullptr;
     context_->PSSetShaderResources(0, 1, &unbound);
     context_->OMSetRenderTargets(0, nullptr, nullptr);
-    return swapChain_->Present(0, 0);
+    const auto result = swapChain_->Present(0, 0);
+    if (result == S_OK)
+        ++presentedFrames_;
+    return result;
 }
 
 HRESULT Player::DrawFrame(UINT width, UINT height) noexcept
@@ -513,6 +541,16 @@ HRESULT Player::Configure(int volume, ScaleMode scale) noexcept
     return S_OK;
 }
 
+void Player::SetDesktopLimit(bool enabled) noexcept
+{
+    limitDesktop_ = enabled;
+}
+
+RenderingStats Player::Stats() const noexcept
+{
+    return { presentedFrames_, videoWidth_, videoHeight_, width_, height_, usesWarp_ ? 1u : 0u };
+}
+
 HRESULT Player::Update(PlaybackState* state) noexcept
 {
     const auto failure = notifications_->failure.load();
@@ -546,7 +584,11 @@ HRESULT Player::Update(PlaybackState* state) noexcept
     if (client.right <= 0 || client.bottom <= 0)
         return S_OK;
 
-    const auto result = DrawFrame(static_cast<UINT>(client.right), static_cast<UINT>(client.bottom));
+    auto width = static_cast<UINT>(client.right);
+    auto height = static_cast<UINT>(client.bottom);
+    if (limitDesktop_)
+        LimitDesktopSize(width, height);
+    const auto result = DrawFrame(width, height);
     if (!frameView_ && *state != PlaybackState::Ended)
         *state = PlaybackState::Opening;
     return result;
@@ -582,6 +624,22 @@ HRESULT WINAPI MW_Pause(Player* player) noexcept
 HRESULT WINAPI MW_Configure(Player* player, int volume, ScaleMode scale) noexcept
 {
     return player ? player->Configure(volume, scale) : E_POINTER;
+}
+
+HRESULT WINAPI MW_SetDesktopLimit(Player* player, BOOL enabled) noexcept
+{
+    if (!player)
+        return E_POINTER;
+    player->SetDesktopLimit(enabled != FALSE);
+    return S_OK;
+}
+
+HRESULT WINAPI MW_GetRenderingStats(Player* player, RenderingStats* stats) noexcept
+{
+    if (!player || !stats)
+        return E_POINTER;
+    *stats = player->Stats();
+    return S_OK;
 }
 
 HRESULT WINAPI MW_Update(Player* player, PlaybackState* state) noexcept

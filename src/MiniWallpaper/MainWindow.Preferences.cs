@@ -21,12 +21,16 @@ public partial class MainWindow
         SearchPanel.Visibility = opening ? Visibility.Hidden : Visibility.Visible;
         ImportButton.Visibility = opening ? Visibility.Hidden : Visibility.Visible;
         PreferencesButton.Content = opening ? "返回壁纸库" : "设置";
+        ResetRenderingSample();
+        if (opening)
+            UpdateRenderingInfo();
     }
 
     private void UpdatePreferencesControls()
     {
         LibraryPathBox.Text = library.Root;
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
+        ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);

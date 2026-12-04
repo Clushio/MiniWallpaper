@@ -466,6 +466,18 @@
                     <TextBlock Text="设置" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16"
                                AutomationProperties.HeadingLevel="Level2" />
                     <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                            CornerRadius="11" Padding="18" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="桌面播放性能" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,9" />
+                            <CheckBox x:Name="ReducedDesktopRenderingCheckBox" Style="{StaticResource DarkCheck}"
+                                      Content="均衡渲染" Click="DesktopRenderingPreferenceChanged" />
+                            <TextBlock Text="桌面输出最多 30 FPS 并限制在 1080p 范围内。关闭后按屏幕分辨率渲染。"
+                                       Foreground="{StaticResource Muted}" Margin="23,6,0,0" TextWrapping="Wrap" />
+                            <TextBlock x:Name="DesktopRenderingInfo" Foreground="{StaticResource Muted}"
+                                       Margin="23,8,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1"
                             CornerRadius="11" Padding="18">
                         <StackPanel>
                             <TextBlock Text="壁纸库保存位置" FontSize="16" FontWeight="SemiBold" />

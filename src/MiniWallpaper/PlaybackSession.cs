@@ -20,6 +20,12 @@ internal sealed class PlaybackSession : IDisposable
     internal void Configure(int volume, ScaleMode scale) =>
         Marshal.ThrowExceptionForHR(NativeMethods.Configure(player, volume, scale));
 
+    internal void SetDesktopLimit(bool enabled) =>
+        Marshal.ThrowExceptionForHR(NativeMethods.SetDesktopLimit(player, enabled));
+
+    internal bool TryGetRenderingStats(out RenderingStats stats) =>
+        NativeMethods.GetRenderingStats(player, out stats) >= 0;
+
     internal PlaybackState UpdateFrame()
     {
         Marshal.ThrowExceptionForHR(NativeMethods.Update(player, out var state));

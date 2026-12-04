@@ -132,6 +132,7 @@ public partial class MainWindow
             var requested = desktopRequest!;
             desktopPlayer.Open(target, requested.VideoPath!);
             desktopPlayer.Configure(requested.Volume, requested.Scale);
+            ConfigureDesktopRendering();
             desktopState = PlaybackState.Opening;
             desktopTimer.Start();
             sourceTimer.Start();
@@ -181,7 +182,11 @@ public partial class MainWindow
     }
 
     private void OnRecoveryTick(object? sender, EventArgs e) => TryRecoverDesktop();
-    private void OnDesktopTick(object? sender, EventArgs e) => UpdateDesktopFrame();
+    private void OnDesktopTick(object? sender, EventArgs e)
+    {
+        if (ShouldUpdateDesktop())
+            UpdateDesktopFrame();
+    }
 
     private void TryRecoverDesktop()
     {
@@ -313,7 +318,11 @@ public partial class MainWindow
         ShowStatus("已停止桌面壁纸");
     }
 
-    private void OnSourceTick(object? sender, EventArgs e) => CheckWallpaperSource();
+    private void OnSourceTick(object? sender, EventArgs e)
+    {
+        if (CheckWallpaperSource())
+            UpdateRenderingInfo();
+    }
 
     private bool CheckWallpaperSource()
     {
@@ -360,6 +369,8 @@ public partial class MainWindow
             NativeMethods.DestroyDesktopHost(window);
         desktopVisible = false;
         desktopState = null;
+        ResetRenderingSample();
+        UpdateRenderingInfo();
     }
 
     private void UpdateDesktopControls()

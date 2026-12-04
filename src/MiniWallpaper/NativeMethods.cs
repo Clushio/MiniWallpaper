@@ -35,6 +35,17 @@ internal struct ThumbnailInfo
     internal long Duration;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct RenderingStats
+{
+    internal ulong PresentedFrames;
+    internal uint VideoWidth;
+    internal uint VideoHeight;
+    internal uint RenderWidth;
+    internal uint RenderHeight;
+    internal uint UsesWarp;
+}
+
 internal static partial class NativeMethods
 {
     private const string PlayerDll = "MiniWallpaper.Native.dll";
@@ -53,6 +64,12 @@ internal static partial class NativeMethods
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_Configure")]
     internal static partial int Configure(nint player, int volume, ScaleMode scale);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_SetDesktopLimit")]
+    internal static partial int SetDesktopLimit(nint player, [MarshalAs(UnmanagedType.Bool)] bool enabled);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_GetRenderingStats")]
+    internal static partial int GetRenderingStats(nint player, out RenderingStats stats);
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_Update")]
     internal static partial int Update(nint player, out PlaybackState state);
