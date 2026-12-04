@@ -35,6 +35,45 @@ internal struct ThumbnailInfo
     internal long Duration;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct RenderingStats
+{
+    internal ulong PresentedFrames;
+    internal uint VideoWidth;
+    internal uint VideoHeight;
+    internal uint RenderWidth;
+    internal uint RenderHeight;
+    internal uint UsesWarp;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct WindowBounds
+{
+    internal int Left;
+    internal int Top;
+    internal int Right;
+    internal int Bottom;
+
+    internal readonly bool Covers(WindowBounds bounds) =>
+        Left <= bounds.Left && Top <= bounds.Top && Right >= bounds.Right && Bottom >= bounds.Bottom;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct ScreenPoint
+{
+    internal int X;
+    internal int Y;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct MonitorInfo
+{
+    internal uint Size;
+    internal WindowBounds Bounds;
+    internal WindowBounds WorkArea;
+    internal uint Flags;
+}
+
 internal static partial class NativeMethods
 {
     private const string PlayerDll = "MiniWallpaper.Native.dll";
@@ -53,6 +92,12 @@ internal static partial class NativeMethods
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_Configure")]
     internal static partial int Configure(nint player, int volume, ScaleMode scale);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_SetDesktopLimit")]
+    internal static partial int SetDesktopLimit(nint player, [MarshalAs(UnmanagedType.Bool)] bool enabled);
+
+    [LibraryImport(PlayerDll, EntryPoint = "MW_GetRenderingStats")]
+    internal static partial int GetRenderingStats(nint player, out RenderingStats stats);
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_Update")]
     internal static partial int Update(nint player, out PlaybackState state);
@@ -94,4 +139,31 @@ internal static partial class NativeMethods
 
     [LibraryImport("dwmapi.dll")]
     internal static partial int DwmSetWindowAttribute(nint window, uint attribute, in int value, uint size);
+
+    [LibraryImport("dwmapi.dll")]
+    internal static partial int DwmGetWindowAttribute(nint window, uint attribute, out WindowBounds bounds, uint size);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetShellWindow();
+
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    internal static unsafe partial int GetClassName(nint window, char* className, int capacity);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint MonitorFromPoint(ScreenPoint point, uint flags);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
+    [LibraryImport("wtsapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool WTSRegisterSessionNotification(nint window, uint flags);
+
+    [LibraryImport("wtsapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool WTSUnRegisterSessionNotification(nint window);
 }

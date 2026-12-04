@@ -435,7 +435,7 @@ public partial class MainWindow
             if (IsRequestedWallpaper(item.Id) || (matchesLegacy && requested == desktopRequest))
             {
                 interrupted = desktopRequest;
-                paused = desktopState == PlaybackState.Paused || pauseAfterAttach;
+                paused = desktopManuallyPaused;
                 StopWallpaper(clearSelection: true);
             }
 
@@ -480,7 +480,7 @@ public partial class MainWindow
             return;
 
         desktopRequest = interrupted;
-        pauseAfterAttach = paused;
+        desktopManuallyPaused = paused;
         TryRecoverDesktop();
     }
 }

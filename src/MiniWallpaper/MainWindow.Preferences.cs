@@ -21,12 +21,17 @@ public partial class MainWindow
         SearchPanel.Visibility = opening ? Visibility.Hidden : Visibility.Visible;
         ImportButton.Visibility = opening ? Visibility.Hidden : Visibility.Visible;
         PreferencesButton.Content = opening ? "返回壁纸库" : "设置";
+        ResetRenderingSample();
+        if (opening)
+            UpdateRenderingInfo();
     }
 
     private void UpdatePreferencesControls()
     {
         LibraryPathBox.Text = library.Root;
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
+        ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
+        PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
         ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
@@ -34,6 +39,12 @@ public partial class MainWindow
 
     private void RemovalPreferenceChanged(object sender, RoutedEventArgs e) =>
         ChangeSettings(settings with { SkipRemovalConfirmation = ConfirmRemovalCheckBox.IsChecked != true });
+
+    private void FullscreenPausePreferenceChanged(object sender, RoutedEventArgs e)
+    {
+        ChangeSettings(settings with { PauseInFullscreen = PauseInFullscreenCheckBox.IsChecked == true });
+        RefreshDesktopPauseReason();
+    }
 
     private async void ChooseLibrary(object sender, RoutedEventArgs e)
     {
