@@ -16,6 +16,7 @@ public partial class MainWindow
     private readonly StartupRegistration startupRegistration = new(Path.Combine(AppContext.BaseDirectory, "MiniWallpaper.exe"));
     private StartupState startupState;
     private bool trayRegistered;
+    private bool trayRecording;
     private bool exitRequested;
     private bool closed;
 
@@ -37,12 +38,21 @@ public partial class MainWindow
         Activate();
     }
 
+    private void UpdateTrayRecording()
+    {
+        if (trayRegistered && trayRecording != usage.IsRecording)
+            RefreshTrayIcon();
+    }
+
     private void RefreshTrayIcon()
     {
         try
         {
+            var recording = usage.IsRecording;
             trayRegistered = mainWindowSource is not null
-                && NativeMethods.RegisterTrayIcon(mainWindowSource.Handle, TrayCallbackMessage);
+                && NativeMethods.RegisterTrayIcon(mainWindowSource.Handle, TrayCallbackMessage, recording);
+            if (trayRegistered)
+                trayRecording = recording;
         }
         catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
         {

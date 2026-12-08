@@ -119,6 +119,7 @@ public partial class MainWindow
             _ => "暂停记录",
         };
         UpdateRailRecording(preference, action);
+        UpdateTrayRecording();
         UsageSettingsToggle.Content = action;
         UsageToggle.IsEnabled = UsageStartButton.IsEnabled = UsageSettingsToggle.IsEnabled = !usage.Busy;
         UsageError.Text = usage.Error ?? "";

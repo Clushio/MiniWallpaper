@@ -41,6 +41,7 @@ internal sealed class UsageService
     internal string? Error { get; private set; }
     internal string DataPath => store.PathOnDisk;
     internal bool IsSampling => sampler.IsEnabled;
+    internal bool IsRecording => sampler.IsEnabled && !waitingForInput;
     internal string State => Error is not null ? "记录出错" : Preferences.Recording switch
     {
         RecordingPreference.Off => "尚未记录",
