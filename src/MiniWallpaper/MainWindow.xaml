@@ -295,6 +295,47 @@
             </Grid>
         </DataTemplate>
 
+        <DataTemplate x:Key="UsageRankRow">
+            <Grid MinHeight="42" Typography.NumeralAlignment="Tabular">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="31" />
+                    <ColumnDefinition Width="39" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="120" />
+                    <ColumnDefinition Width="48" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" MinHeight="26" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.RowSpan="2" Text="{Binding Rank}" Foreground="{StaticResource SecondaryInkBrush}"
+                           VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,7,0" />
+                <ContentControl Grid.Column="1" Grid.RowSpan="2" Content="{Binding Application}"
+                                ContentTemplate="{StaticResource UsageAppIcon}" Focusable="False" />
+                <Grid Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,6,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Application.Name}" ToolTip="{Binding Application.Name}" FontSize="14" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Border Grid.Column="1" Background="{StaticResource RaisedBrush}" CornerRadius="10" Padding="7,3"
+                            MaxWidth="112" ToolTip="{Binding Application.CategoryName}" VerticalAlignment="Center">
+                        <DockPanel>
+                            <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Margin="0,0,5,0" Fill="#2196FF" />
+                            <TextBlock Text="{Binding Application.CategoryName}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource SecondaryInkBrush}" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+                <TextBlock Grid.Column="3" Text="{Binding Application.Time}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                           Foreground="{StaticResource InkBrush}" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="4" Text="{Binding Share}" ToolTip="{Binding ShareDetail}"
+                           Foreground="{StaticResource SecondaryInkBrush}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                <usage:UsageRankBar Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Ratio="{Binding Progress}" Height="4" Margin="0,3,0,3" />
+            </Grid>
+        </DataTemplate>
+
         <Style TargetType="ScrollBar">
             <Setter Property="Width" Value="9" />
             <Setter Property="Background" Value="#151920" />
@@ -491,20 +532,20 @@
                     <usage:UsageChart x:Name="WeeklyTrend" Height="139" Focusable="True" AutomationProperties.Name="近 7 天使用趋势" />
                 </StackPanel>
 
-                <StackPanel Margin="0,21,0,0">
+                <StackPanel x:Name="UsageRankingSection" Margin="0,21,0,0">
                     <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,14" />
                     <DockPanel Margin="0,0,0,8">
-                        <Button x:Name="AllUsageApps" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="查看全部"
-                                Visibility="Collapsed" Click="ToggleAllUsageApps" />
-                        <TextBlock Text="应用排行" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                        <Button x:Name="RankingToggle" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="收起"
+                                Visibility="Collapsed" Click="ToggleUsageRanking" />
+                        <TextBlock Text="常用软件" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
                     </DockPanel>
                     <TextBlock x:Name="RankingEmpty" Text="应用会按记录到的使用时长排列。"
                                Foreground="{StaticResource SecondaryInkBrush}" Margin="0,6,0,15" />
                     <ItemsControl x:Name="UsageRanking">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Style="{StaticResource UsageRowButton}" Content="{Binding}" ContentTemplate="{StaticResource UsageAppRow}"
-                                        AutomationProperties.Name="{Binding Name}" Click="ViewUsageApp" />
+                                <Button Style="{StaticResource UsageRowButton}" Content="{Binding}" ContentTemplate="{StaticResource UsageRankRow}"
+                                        AutomationProperties.Name="{Binding Application.Name}" Click="ViewUsageApp" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

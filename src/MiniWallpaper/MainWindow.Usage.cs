@@ -23,7 +23,6 @@ public partial class MainWindow
     private bool updatingUsageControls;
     private bool usageReading;
     private bool refreshUsageAgain;
-    private bool showAllRankings;
     private bool applyingSuggestions;
     private bool usageClosing;
     private bool usageClosed;
@@ -220,15 +219,6 @@ public partial class MainWindow
         ShowUsageRankings(report);
     }
 
-    private void ShowUsageRankings(UsageReport report)
-    {
-        var rows = report.Rankings.Select(row => MakeRow(row.App, row.Category, row.Duration));
-        UsageRanking.ItemsSource = showAllRankings ? rows.ToArray() : rows.Take(8).ToArray();
-        AllUsageApps.Visibility = report.Rankings.Count > 8 ? Visibility.Visible : Visibility.Collapsed;
-        AllUsageApps.Content = showAllRankings ? "收起" : "查看全部";
-        RankingEmpty.Visibility = report.Rankings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private UsageRow MakeRow(UsageApp app, UsageCategory? category, TimeSpan duration) =>
         new(app, app.Name.Length == 0 ? "?" : StringInfo.GetNextTextElement(app.Name).ToUpperInvariant(),
             appIcons.Get(app.Key), category?.Name ?? "未分类", UsageChart.ColorFor(category), duration);
@@ -288,15 +278,7 @@ public partial class MainWindow
     private void UsageRangeChanged(object sender, RoutedEventArgs e)
     {
         usageDays = ReferenceEquals(sender, UsageWeek) ? 7 : 1;
-        showAllRankings = false;
         RequestUsageRefresh();
-    }
-
-    private void ToggleAllUsageApps(object sender, RoutedEventArgs e)
-    {
-        showAllRankings = !showAllRankings;
-        if (currentUsageReport is { } report)
-            ShowUsageRankings(report);
     }
 
     private async void ToggleUsage(object sender, RoutedEventArgs e)
@@ -380,7 +362,12 @@ public partial class MainWindow
 
     private async void ViewUsageApp(object sender, RoutedEventArgs e)
     {
-        var row = (sender as FrameworkElement)?.DataContext as UsageRow ?? UsageCatalog.SelectedItem as UsageRow;
+        var row = (sender as FrameworkElement)?.DataContext switch
+        {
+            RankedUsageRow rank => rank.Application,
+            UsageRow application => application,
+            _ => UsageCatalog.SelectedItem as UsageRow,
+        };
         if (row is null || usage.Busy)
             return;
         var app = usage.Apps.FirstOrDefault(a => a.Key == row.App.Key) ?? row.App;
