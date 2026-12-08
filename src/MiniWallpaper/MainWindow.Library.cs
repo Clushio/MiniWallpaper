@@ -26,7 +26,7 @@ public partial class MainWindow
         Folder,
     }
 
-    private sealed record NavigationRow(string Label, string Glyph, CollectionKind Kind, Guid? FolderId, Thickness Indent);
+    private sealed record NavigationRow(string Label, CollectionKind Kind, Guid? FolderId, Thickness Indent);
     private sealed record FolderChoice(Guid? Id, string Label);
     private sealed record WallpaperCard(WallpaperItem Item, string ThumbnailPath, bool IsApplied);
 
@@ -62,9 +62,9 @@ public partial class MainWindow
     {
         List<NavigationRow> rows =
         [
-            new("全部壁纸", "▦", CollectionKind.All, null, new Thickness()),
-            new("收藏", "♥", CollectionKind.Favorites, null, new Thickness()),
-            new("未分类", "◇", CollectionKind.Unfiled, null, new Thickness()),
+            new("全部壁纸", CollectionKind.All, null, new Thickness()),
+            new("收藏", CollectionKind.Favorites, null, new Thickness()),
+            new("未分类", CollectionKind.Unfiled, null, new Thickness()),
         ];
         var children = folders.OrderBy(folder => folder.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToLookup(folder => folder.ParentId);
@@ -73,7 +73,7 @@ public partial class MainWindow
             pending.Push((folder, 0));
         while (pending.TryPop(out var row))
         {
-            rows.Add(new(row.Folder.Name, "▰", CollectionKind.Folder, row.Folder.Id,
+            rows.Add(new(row.Folder.Name, CollectionKind.Folder, row.Folder.Id,
                 new Thickness(Math.Min(row.Depth, 4) * 12, 0, 0, 0)));
             foreach (var child in children[row.Folder.Id].Reverse())
                 pending.Push((child, row.Depth + 1));
@@ -177,7 +177,6 @@ public partial class MainWindow
         Cards.SelectedItem = selected;
         refreshingLibrary = false;
 
-        CollectionTitle.Text = collection?.Label ?? "全部壁纸";
         CollectionCount.Text = $"{visible.Count} 张";
         EmptyCollection.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = query.Length != 0 ? "没有匹配的壁纸。" : collection?.Kind == CollectionKind.Favorites
@@ -207,7 +206,6 @@ public partial class MainWindow
 
         StopPreview();
         selectedWallpaper = item;
-        NoSelection.Visibility = item is null ? Visibility.Visible : Visibility.Collapsed;
         PropertiesPanel.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
         PreviewImage.Source = item is null ? null : ThumbnailConverter.Read(library.ThumbnailPath(item.Id));
         if (item is not null)

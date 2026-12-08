@@ -201,55 +201,27 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="NavigationItem" TargetType="ListBoxItem">
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Foreground" Value="#DBD2EA" />
-            <Setter Property="Padding" Value="9,8" />
-            <Setter Property="Margin" Value="0,1" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Row" Background="Transparent" CornerRadius="6"
-                                Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="#2A2637" />
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="#3C2F55" />
-                                <Setter TargetName="Row" Property="BorderBrush" Value="#635082" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Row" Property="BorderBrush" Value="#B5A0F8" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style x:Key="WallpaperCard" TargetType="ListBoxItem">
-            <Setter Property="Foreground" Value="#EDE6F6" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
             <Setter Property="Margin" Value="0,0,12,12" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Card"
-                                Background="#211E2C" BorderBrush="#393144" BorderThickness="1" Padding="5" CornerRadius="10">
+                                Background="{StaticResource SurfaceBrush}" BorderBrush="Transparent" BorderThickness="1" Padding="5" CornerRadius="10">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="#846EAA" />
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource DividerBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="#AF95FF" />
-                                <Setter TargetName="Card" Property="Background" Value="#382C50" />
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Card" Property="Background" Value="{StaticResource SelectedBrush}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="#D8C9FF" />
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -740,7 +712,7 @@
                            Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </ScrollViewer>
-        <Grid x:Name="WallpaperPage" Grid.Column="1" Margin="22,18,22,13" Visibility="Collapsed">
+        <Grid x:Name="WallpaperPage" Grid.Column="1" Margin="32,27,32,24" MaxWidth="1200" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -752,15 +724,12 @@
                     <ColumnDefinition Width="248" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="Assets/MiniWallpaper.ico" Width="31" Height="31" Margin="0,0,10,0" />
-                    <TextBlock Text="壁纸" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"
-                               AutomationProperties.HeadingLevel="Level1" />
-                </StackPanel>
+                <TextBlock Text="壁纸库" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center"
+                           AutomationProperties.HeadingLevel="Level1" />
                 <Grid x:Name="SearchPanel" Grid.Column="1">
-                    <TextBox x:Name="SearchBox" Style="{StaticResource Field}" TextChanged="SearchChanged"
+                    <TextBox x:Name="SearchBox" Style="{StaticResource FlatField}" TextChanged="SearchChanged"
                              AutomationProperties.Name="搜索壁纸" MaxLength="120" />
-                    <TextBlock Text="搜索壁纸" Foreground="{StaticResource Muted}" Margin="10,0,0,0"
+                    <TextBlock Text="搜索壁纸" Foreground="{StaticResource SecondaryInkBrush}" Margin="10,0,0,0"
                                IsHitTestVisible="False" VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -774,60 +743,42 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Grid>
-                <Button x:Name="ImportButton" Grid.Column="2" Margin="12,0,0,0" Style="{StaticResource PrimaryButton}"
+                <Button x:Name="ImportButton" Grid.Column="2" Margin="12,0,0,0" Style="{StaticResource AccentButton}"
                         Content="＋ 导入 MP4" IsEnabled="False" Click="ChooseVideos" />
             </Grid>
 
             <Grid x:Name="LibraryPanel" Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="165" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="314" />
-                </Grid.ColumnDefinitions>
-
-                <Border Grid.Column="0" Padding="10" CornerRadius="11" Background="{StaticResource Panel}"
-                        BorderBrush="{StaticResource Line}" BorderThickness="1">
-                    <DockPanel LastChildFill="True">
-                        <TextBlock DockPanel.Dock="Top" Text="壁纸库" FontSize="16" FontWeight="SemiBold" Margin="8,6,8,10" />
-                        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                            <Button x:Name="NewFolderButton" Style="{StaticResource ActionButton}" Content="＋ 新建文件夹"
-                                    ToolTip="选中文件夹时建立子文件夹" IsEnabled="False" Click="CreateFolder" />
-                            <UniformGrid Columns="2" Margin="0,6,0,0">
-                                <Button x:Name="RenameFolderButton" Style="{StaticResource ActionButton}" Content="重命名"
-                                        Margin="0,0,3,0" Padding="5,5" IsEnabled="False" Click="RenameFolder" />
-                                <Button x:Name="DeleteFolderButton" Style="{StaticResource ActionButton}" Content="删除"
-                                        Margin="3,0,0,0" Padding="5,5" IsEnabled="False" Click="DeleteFolder" />
-                            </UniformGrid>
-                        </StackPanel>
-                        <ListBox x:Name="Navigation" Background="Transparent" BorderThickness="0"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 ItemContainerStyle="{StaticResource NavigationItem}" SelectionChanged="NavigationChanged">
-                            <ListBox.ItemTemplate>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0" Margin="0,0,0,13">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox x:Name="Navigation" Width="160" Style="{StaticResource UsageCombo}"
+                                  SelectionChanged="NavigationChanged" AutomationProperties.Name="壁纸集合和文件夹">
+                            <ComboBox.ItemTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="{Binding Indent}">
-                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Width="23" Foreground="#BAA0ED" />
-                                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" />
-                                    </DockPanel>
+                                    <TextBlock Text="{Binding Label}" Margin="{Binding Indent}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" />
                                 </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </DockPanel>
-                </Border>
-
-                <Grid x:Name="LibrarySurface" Grid.Column="1" Margin="18,0,15,0" AllowDrop="True"
-                      PreviewDragOver="OnLibraryDragOver" PreviewDrop="OnLibraryDrop" Background="Transparent">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Margin="0,4,0,12">
-                        <TextBlock x:Name="CollectionCount" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"
-                                   Margin="8,0,0,0" VerticalAlignment="Center" />
-                        <TextBlock x:Name="CollectionTitle" Text="全部壁纸" FontSize="20" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
-                    <ListBox x:Name="Cards" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button x:Name="NewFolderButton" Style="{StaticResource FlatButton}" Content="新建文件夹"
+                                Margin="8,0,0,0" ToolTip="选中文件夹时建立子文件夹" IsEnabled="False" Click="CreateFolder" />
+                        <Button x:Name="RenameFolderButton" Style="{StaticResource FlatButton}" Content="重命名"
+                                Margin="8,0,0,0" IsEnabled="False" Click="RenameFolder" />
+                        <Button x:Name="DeleteFolderButton" Style="{StaticResource FlatButton}" Content="删除文件夹"
+                                Margin="8,0,0,0" IsEnabled="False" Click="DeleteFolder" />
+                    </StackPanel>
+                    <TextBlock x:Name="CollectionCount" Grid.Column="1" Foreground="{StaticResource SecondaryInkBrush}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <Grid x:Name="LibrarySurface" Grid.Column="0" AllowDrop="True" PreviewDragOver="OnLibraryDragOver"
+                          PreviewDrop="OnLibraryDrop" Background="Transparent">
+                        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <ListBox x:Name="Cards" Grid.Row="0" Background="Transparent" BorderThickness="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource WallpaperCard}"
                              SelectionChanged="CardChanged">
                         <ListBox.ItemsPanel>
@@ -838,8 +789,8 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Width="166">
-                                    <Grid Height="94" Background="#181420" ClipToBounds="True">
-                                        <TextBlock Text="MP4" Foreground="#A896BB"
+                                    <Grid Height="94" Background="{StaticResource CanvasBrush}" ClipToBounds="True">
+                                        <TextBlock Text="MP4" Foreground="{StaticResource SecondaryInkBrush}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <Image Source="{Binding ThumbnailPath, Converter={StaticResource Thumbnail}}"
                                                Stretch="UniformToFill" />
@@ -859,26 +810,21 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <Border x:Name="EmptyCollection" Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="1"
-                            Background="#191722" CornerRadius="10" Padding="16" IsHitTestVisible="False">
-                        <TextBlock x:Name="EmptyText" Text="正在读取壁纸库…" Foreground="{StaticResource Muted}"
+                        <Border x:Name="EmptyCollection" Grid.Row="0" Padding="20" IsHitTestVisible="False">
+                        <TextBlock x:Name="EmptyText" Text="正在读取壁纸库…" Foreground="{StaticResource SecondaryInkBrush}"
                                    TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" />
                     </Border>
-                    <StackPanel x:Name="Pagination" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center"
+                    <StackPanel x:Name="Pagination" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center"
                                 Margin="0,8,0,0" Visibility="Collapsed">
-                        <Button x:Name="PreviousPageButton" Style="{StaticResource ActionButton}" Content="上一页" Click="PreviousPage" />
-                        <TextBlock x:Name="PageNumber" Foreground="{StaticResource Muted}" Margin="12,0" VerticalAlignment="Center" />
-                        <Button x:Name="NextPageButton" Style="{StaticResource ActionButton}" Content="下一页" Click="NextPage" />
+                        <Button x:Name="PreviousPageButton" Style="{StaticResource FlatButton}" Content="上一页" Click="PreviousPage" />
+                        <TextBlock x:Name="PageNumber" Foreground="{StaticResource SecondaryInkBrush}" Margin="12,0" VerticalAlignment="Center" />
+                        <Button x:Name="NextPageButton" Style="{StaticResource FlatButton}" Content="下一页" Click="NextPage" />
                     </StackPanel>
                 </Grid>
 
-                <Border Grid.Column="2" Padding="14" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
-                        BorderThickness="1" CornerRadius="11">
-                    <Grid>
-                        <StackPanel x:Name="NoSelection" VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="壁纸属性" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                            <TextBlock Text="选择一张壁纸查看详情" Foreground="{StaticResource Muted}" Margin="0,6,0,0" />
-                        </StackPanel>
+                <Border Grid.Column="1" Width="284" Margin="4,0,0,0" Padding="16,0,0,0"
+                        BorderBrush="{StaticResource DividerBrush}" BorderThickness="1,0,0,0"
+                        Visibility="{Binding Visibility, ElementName=PropertiesPanel}">
                         <Grid x:Name="PropertiesPanel" Visibility="Collapsed">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
@@ -886,24 +832,24 @@
                             </Grid.RowDefinitions>
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="0,0,3,8">
-                                    <TextBlock Text="壁纸属性" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
-                                    <Grid x:Name="PreviewFrame" Height="151" Background="#131019" ClipToBounds="True">
-                                        <TextBlock Text="MP4" Foreground="#A896BB"
+                                    <TextBlock Text="所选壁纸" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <Grid x:Name="PreviewFrame" Height="151" Background="{StaticResource CanvasBrush}" ClipToBounds="True">
+                                        <TextBlock Text="MP4" Foreground="{StaticResource SecondaryInkBrush}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <Image x:Name="PreviewImage" Stretch="UniformToFill" />
                                         <local:PreviewHost x:Name="Preview" Visibility="Hidden" Focusable="False" />
                                     </Grid>
                                     <DockPanel Margin="0,9,0,0">
-                                        <Button x:Name="PlaybackButton" DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Padding="9,5"
+                                        <Button x:Name="PlaybackButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="9,5"
                                                 Content="播放预览" Click="TogglePreview" />
                                         <CheckBox x:Name="FavoriteCheck" Style="{StaticResource DarkCheck}" Content="收藏" VerticalAlignment="Center"
-                                                  Foreground="#E9D9F6" Click="PropertiesChanged" />
+                                                  Foreground="{StaticResource InkBrush}" Click="PropertiesChanged" />
                                     </DockPanel>
-                                    <TextBlock x:Name="VideoMetadata" Foreground="{StaticResource Muted}" Margin="0,7,0,0"
+                                    <TextBlock x:Name="VideoMetadata" Foreground="{StaticResource SecondaryInkBrush}" Margin="0,7,0,0"
                                                TextWrapping="Wrap" />
 
                                     <TextBlock Style="{StaticResource SectionLabel}" Text="名称" />
-                                    <TextBox x:Name="TitleBox" Style="{StaticResource Field}" MaxLength="120"
+                                    <TextBox x:Name="TitleBox" Style="{StaticResource FlatField}" MaxLength="120"
                                              AutomationProperties.Name="壁纸名称" TextChanged="PropertiesChanged" />
 
                                     <TextBlock Style="{StaticResource SectionLabel}" Text="文件夹" />
@@ -919,7 +865,7 @@
                                     <TextBlock Style="{StaticResource SectionLabel}" Text="音量" />
                                     <DockPanel>
                                         <TextBlock x:Name="VolumeValue" DockPanel.Dock="Right" Width="38" HorizontalAlignment="Right"
-                                                   TextAlignment="Right" Foreground="{StaticResource Accent}" />
+                                                   TextAlignment="Right" Foreground="{StaticResource AccentBrush}" />
                                         <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
                                                 SmallChange="1" LargeChange="10" ValueChanged="PropertiesChanged" AutomationProperties.Name="音量" />
                                     </DockPanel>
@@ -927,17 +873,17 @@
                             </ScrollViewer>
                             <StackPanel Grid.Row="1" Margin="0,8,0,0">
                                 <UniformGrid Columns="2">
-                                    <Button x:Name="SavePropertiesButton" Style="{StaticResource ActionButton}" Content="保存属性"
+                                    <Button x:Name="SavePropertiesButton" Style="{StaticResource FlatButton}" Content="保存属性"
                                             Margin="0,0,3,0" Click="SaveProperties" />
-                                    <Button x:Name="RemoveWallpaperButton" Style="{StaticResource ActionButton}" Content="移出壁纸库"
+                                    <Button x:Name="RemoveWallpaperButton" Style="{StaticResource FlatButton}" Content="移出壁纸库"
                                             Margin="3,0,0,0" Click="RemoveWallpaper" />
                                 </UniformGrid>
-                                <Button x:Name="WallpaperButton" Style="{StaticResource PrimaryButton}" Height="41" Margin="0,7,0,0"
+                                <Button x:Name="WallpaperButton" Style="{StaticResource AccentButton}" Height="41" Margin="0,7,0,0"
                                         Content="应用到桌面" Click="ApplyWallpaper" />
                             </StackPanel>
                         </Grid>
-                    </Grid>
                 </Border>
+                </Grid>
             </Grid>
 
             <Grid Grid.Row="2" Margin="0,12,0,0">
@@ -946,14 +892,14 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,14,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="DesktopStatus" Foreground="#D7CDEA" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="Status" Foreground="#C1B5D4" FontSize="12" TextWrapping="Wrap"
+                    <TextBlock x:Name="DesktopStatus" Foreground="{StaticResource SecondaryInkBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Status" Foreground="{StaticResource SecondaryInkBrush}" FontSize="12" TextWrapping="Wrap"
                                AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="DesktopPauseButton" Style="{StaticResource ActionButton}" Content="暂停壁纸"
+                    <Button x:Name="DesktopPauseButton" Style="{StaticResource FlatButton}" Content="暂停壁纸"
                             Margin="0,0,7,0" IsEnabled="False" Click="ToggleDesktopPause" />
-                    <Button x:Name="StopButton" Style="{StaticResource ActionButton}" Content="停止壁纸" IsEnabled="False"
+                    <Button x:Name="StopButton" Style="{StaticResource FlatButton}" Content="停止壁纸" IsEnabled="False"
                             Click="StopWallpaperClicked" />
                 </StackPanel>
             </Grid>
