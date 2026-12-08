@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -74,7 +76,7 @@ public partial class MainWindow
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
-        ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
+        OpenLibraryFolderButton.IsEnabled = ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
     }
@@ -86,6 +88,22 @@ public partial class MainWindow
     {
         ChangeSettings(settings with { PauseInFullscreen = PauseInFullscreenCheckBox.IsChecked == true });
         RefreshDesktopPauseReason();
+    }
+
+    private void OpenLibraryFolder(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = WallpaperLibrary.ValidateLocation(library.Root);
+            Directory.CreateDirectory(path);
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            LibraryStatus.Text = "";
+        }
+        catch (Exception error) when (WallpaperLibrary.IsStorageError(error)
+            || error is Win32Exception or InvalidOperationException or ArgumentException)
+        {
+            LibraryStatus.Text = "无法打开壁纸库文件夹。请检查磁盘是否可用。";
+        }
     }
 
     private async void ChooseLibrary(object sender, RoutedEventArgs e)

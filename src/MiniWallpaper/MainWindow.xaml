@@ -699,10 +699,14 @@
                         <TextBlock Text="壁纸库保存位置" Style="{StaticResource SettingsLabel}" Margin="0,13,0,0" />
                         <TextBox x:Name="LibraryPathBox" Style="{StaticResource FlatField}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,7,0,9"
                                  AutomationProperties.Name="当前壁纸库位置" />
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="ChooseLibraryButton" Style="{StaticResource FlatButton}" Content="更换位置…" Click="ChooseLibrary" />
-                            <Button x:Name="DefaultLibraryButton" Style="{StaticResource FlatButton}" Content="恢复默认位置" Margin="8,0,0,0" Click="RestoreDefaultLibrary" />
-                        </StackPanel>
+                        <WrapPanel>
+                            <Button x:Name="OpenLibraryFolderButton" Style="{StaticResource FlatButton}" Content="打开文件夹"
+                                    Margin="0,0,8,4" Click="OpenLibraryFolder" />
+                            <Button x:Name="ChooseLibraryButton" Style="{StaticResource FlatButton}" Content="更换位置…"
+                                    Margin="0,0,8,4" Click="ChooseLibrary" />
+                            <Button x:Name="DefaultLibraryButton" Style="{StaticResource FlatButton}" Content="恢复默认位置"
+                                    Margin="0,0,0,4" Click="RestoreDefaultLibrary" />
+                        </WrapPanel>
                         <TextBlock x:Name="LibraryStatus" Style="{StaticResource SettingsHint}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                     <TextBlock x:Name="SettingsNotice" Foreground="{StaticResource DangerInkBrush}" Margin="0,8,0,0" TextWrapping="Wrap"
