@@ -10,7 +10,7 @@ namespace MiniWallpaper;
 
 public partial class MainWindow : Window
 {
-    private static readonly Brush StatusColor = new SolidColorBrush(Color.FromRgb(193, 181, 212));
+    private static readonly Brush StatusColor = new SolidColorBrush(Color.FromRgb(167, 175, 189));
     private static readonly Brush ErrorColor = new SolidColorBrush(Color.FromRgb(255, 168, 180));
     private readonly SettingsStore settingsStore;
     private WallpaperLibrary library;

@@ -260,4 +260,11 @@
             </GeometryDrawing>
         </DrawingBrush.Drawing>
     </DrawingBrush>
+    <DrawingBrush x:Key="Glyph.Check" Viewbox="0,0,24,24" ViewboxUnits="Absolute" Stretch="Uniform">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Geometry="M20 6 9 17l-5-5">
+                <GeometryDrawing.Pen><Pen Brush="White" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
 </ResourceDictionary>
