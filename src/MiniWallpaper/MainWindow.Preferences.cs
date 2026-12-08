@@ -7,25 +7,6 @@ namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private void TogglePreferences(object sender, RoutedEventArgs e)
-    {
-        var opening = PreferencesPanel.Visibility != Visibility.Visible;
-        if (opening)
-        {
-            StopPreview();
-            InitializeStartupSetting();
-            UpdatePreferencesControls();
-        }
-        PreferencesPanel.Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
-        LibraryPanel.Visibility = opening ? Visibility.Collapsed : Visibility.Visible;
-        SearchPanel.Visibility = opening ? Visibility.Hidden : Visibility.Visible;
-        ImportButton.Visibility = opening ? Visibility.Hidden : Visibility.Visible;
-        PreferencesButton.Content = opening ? "返回壁纸库" : "设置";
-        ResetRenderingSample();
-        if (opening)
-            UpdateRenderingInfo();
-    }
-
     private void UpdatePreferencesControls()
     {
         LibraryPathBox.Text = library.Root;

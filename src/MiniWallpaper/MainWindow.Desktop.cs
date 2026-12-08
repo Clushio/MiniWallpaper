@@ -48,7 +48,13 @@ public partial class MainWindow
             }
         }
         if (message == SessionChangedMessage)
+        {
             OnDesktopSessionChanged(wParam);
+            if (wParam == SessionLocked || wParam == SessionUnlocked)
+                usage.SetLocked(wParam == SessionLocked);
+        }
+        if (message == 0x0218 && (wParam == 4 || wParam == 18)) // WM_POWERBROADCAST suspend / automatic resume
+            usage.SetSuspended(wParam == 4);
         if (message == TrayCallbackMessage)
         {
             HandleTrayMessage(hwnd, lParam);

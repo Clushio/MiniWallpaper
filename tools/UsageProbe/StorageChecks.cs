@@ -1,0 +1,55 @@
+using System.IO;
+using MiniWallpaper.Usage;
+
+namespace MiniWallpaper.UsageProbe;
+
+internal static class StorageChecks
+{
+    internal static async Task RunAsync()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "MiniWallpaper-usage-tests-" + Guid.NewGuid().ToString("N"), "usage.db");
+        var store = new UsageStore(file);
+        var initial = await store.LoadAsync();
+        Program.Check(initial.Preferences.Recording == RecordingPreference.Off && !File.Exists(file), "first run requires consent and does not create a database");
+
+        await store.SavePreferencesAsync(new(RecordingPreference.Enabled, 3));
+        var app = new UsageApp("exe:reader", "Reader");
+        var other = new UsageApp("exe:editor", "Editor");
+        var zone = TimeZoneInfo.CreateCustomTimeZone("UTC+8", TimeSpan.FromHours(8), "UTC+8", "UTC+8");
+        var afterMidnight = new DateTimeOffset(2026, 1, 21, 16, 2, 0, TimeSpan.Zero);
+        var span = new UsageSpan(app.Key, afterMidnight.AddMinutes(-3), afterMidnight.AddMinutes(1)) { Id = Guid.NewGuid() };
+        var extended = span with { EndUtc = span.EndUtc.AddMinutes(1) };
+        await store.SaveUsageAsync([span], [app, other]);
+        await store.SaveUsageAsync([extended], [app]);
+        await store.SaveUsageAsync([span], [app]);
+
+        var range = UsageRange.Current(7, afterMidnight, zone);
+        var stored = await store.ReadSpansAsync(range);
+        Program.Check(stored.Count == 1 && stored[0] == extended, "checkpoint retries are idempotent and cannot shorten the saved span");
+        var group = new UsageCategory("extra", "阅读", 0);
+        await store.SaveCategoryAsync(group);
+        await store.AssignCategoryAsync([app, other], group.Id);
+        await store.SaveAppIdleAsync(app, 30);
+        await store.SavePreferencesAsync(new(RecordingPreference.Paused, 5));
+
+        var reloaded = await new UsageStore(file).LoadAsync();
+        Program.Check(reloaded.Preferences == new UsagePreferences(RecordingPreference.Paused, 5)
+            && reloaded.Apps.Count == 2 && reloaded.Apps.All(item => item.CategoryId == group.Id)
+            && reloaded.Apps.Single(item => item.Key == app.Key).IdleMinutes == 30, "manual pause, batch classification and per-app idle persist on restart");
+
+        var report = UsageReport.Build(range, stored, [span], reloaded.Apps.ToDictionary(item => item.Key), reloaded.Categories);
+        Program.Check(report.Total == TimeSpan.FromMinutes(5) && report.Rankings.Single().Category?.Name == "阅读"
+            && report.Days.Select(day => day.Duration.TotalMinutes).SequenceEqual(new[] { 1d, 4d }),
+            "report recomputes current categories, merges live rows and splits the local day correctly");
+        var today = UsageRange.Current(1, afterMidnight, zone);
+        var daily = UsageReport.Build(today, await store.ReadSpansAsync(today), [], reloaded.Apps.ToDictionary(item => item.Key), reloaded.Categories);
+        Program.Check(daily.Total == TimeSpan.FromMinutes(4) && daily.Columns[0].Ticks == daily.Total.Ticks,
+            "today clips previous-day activity before ranking and charting");
+
+        await store.DeleteCategoryAsync(group.Id);
+        Program.Check((await store.LoadAsync()).Apps.All(item => item.CategoryId is null), "category deletion returns apps to uncategorized");
+        await store.ClearAsync();
+        Program.Check((await store.ReadSpansAsync(range)).Count == 0 && (await store.LoadAsync()).Apps.Count == 2,
+            "clearing history preserves app settings");
+    }
+}

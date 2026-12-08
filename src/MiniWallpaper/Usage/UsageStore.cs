@@ -1,0 +1,225 @@
+using System.IO;
+using Microsoft.Data.Sqlite;
+
+namespace MiniWallpaper.Usage;
+
+internal enum RecordingPreference { Off, Enabled, Paused }
+
+internal sealed record UsagePreferences(RecordingPreference Recording = RecordingPreference.Off, int IdleMinutes = 3);
+internal sealed record UsageCategory(string Id, string Name, int ColorIndex);
+internal sealed record UsageApp(string Key, string Name, string? CategoryId = null, int? IdleMinutes = null);
+internal sealed record UsageCatalog(UsagePreferences Preferences, IReadOnlyList<UsageCategory> Categories, IReadOnlyList<UsageApp> Apps);
+
+internal sealed class UsageStore(string path)
+{
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    private static readonly UsageCategory[] InitialCategories =
+    [
+        new("study", "学习", 0), new("work", "办公", 1),
+        new("leisure", "娱乐", 2), new("communication", "沟通", 3),
+    ];
+
+    internal static string DefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MiniWallpaper", "Usage", "usage.db");
+
+    internal string PathOnDisk => path;
+
+    internal Task<UsageCatalog> LoadAsync() => RunAsync(() =>
+    {
+        if (!File.Exists(path))
+            return new UsageCatalog(new(), InitialCategories, []);
+
+        using var connection = Open();
+        var categories = new List<UsageCategory>();
+        var apps = new List<UsageApp>();
+        using (var command = Create(connection, "SELECT id, name, color FROM categories ORDER BY rowid"))
+        using (var reader = command.ExecuteReader())
+            while (reader.Read())
+                categories.Add(new(reader.GetString(0), reader.GetString(1), reader.GetInt32(2)));
+
+        using (var command = Create(connection, "SELECT key, name, category_id, idle_minutes FROM apps"))
+        using (var reader = command.ExecuteReader())
+            while (reader.Read())
+                apps.Add(new(reader.GetString(0), reader.GetString(1),
+                    reader.IsDBNull(2) ? null : reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetInt32(3)));
+
+        using var settings = Create(connection, "SELECT recording, idle_minutes FROM preferences WHERE id=1");
+        using var values = settings.ExecuteReader();
+        var preferences = values.Read() ? new UsagePreferences((RecordingPreference)values.GetInt32(0), values.GetInt32(1)) : new();
+        return new UsageCatalog(preferences, categories, apps);
+    });
+
+    internal Task SavePreferencesAsync(UsagePreferences settings) => WriteAsync(connection =>
+        Execute(connection, """
+            INSERT INTO preferences(id, recording, idle_minutes) VALUES(1, $recording, $idle)
+            ON CONFLICT(id) DO UPDATE SET recording=excluded.recording, idle_minutes=excluded.idle_minutes
+            """, null, ("$recording", (int)settings.Recording), ("$idle", settings.IdleMinutes)));
+
+    internal Task SaveUsageAsync(IReadOnlyList<UsageSpan> spans, IReadOnlyList<UsageApp> apps) =>
+        WriteAsync(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            foreach (var app in apps)
+                EnsureApp(connection, transaction, app);
+            using var insert = Create(connection, """
+                INSERT INTO spans(id, app_key, start_ticks, end_ticks) VALUES($id, $app, $start, $end)
+                ON CONFLICT(id) DO UPDATE SET end_ticks=MAX(spans.end_ticks, excluded.end_ticks)
+                """);
+            insert.Transaction = transaction;
+            var id = insert.Parameters.Add("$id", SqliteType.Text);
+            var appKey = insert.Parameters.Add("$app", SqliteType.Text);
+            var start = insert.Parameters.Add("$start", SqliteType.Integer);
+            var end = insert.Parameters.Add("$end", SqliteType.Integer);
+            foreach (var span in spans)
+            {
+                id.Value = span.Id.ToString("N");
+                appKey.Value = span.Application;
+                start.Value = span.StartUtc.UtcTicks;
+                end.Value = span.EndUtc.UtcTicks;
+                insert.ExecuteNonQuery();
+            }
+            transaction.Commit();
+        });
+
+    internal Task<IReadOnlyList<UsageSpan>> ReadSpansAsync(UsageRange range) => RunAsync<IReadOnlyList<UsageSpan>>(() =>
+    {
+        if (!File.Exists(path))
+            return [];
+
+        using var connection = Open();
+        using var command = Create(connection, """
+            SELECT id, app_key, start_ticks, end_ticks FROM spans
+            WHERE start_ticks < $end AND end_ticks > $start ORDER BY start_ticks
+            """, ("$start", range.StartUtc.UtcTicks), ("$end", range.EndUtc.UtcTicks));
+        using var reader = command.ExecuteReader();
+        var spans = new List<UsageSpan>();
+        while (reader.Read())
+            spans.Add(new(reader.GetString(1), new(reader.GetInt64(2), TimeSpan.Zero), new(reader.GetInt64(3), TimeSpan.Zero))
+                { Id = Guid.ParseExact(reader.GetString(0), "N") });
+        return spans;
+    });
+
+    internal Task SaveCategoryAsync(UsageCategory category) => WriteAsync(connection =>
+        Execute(connection, """
+            INSERT INTO categories(id, name, color) VALUES($id, $name, $color)
+            ON CONFLICT(id) DO UPDATE SET name=excluded.name
+            """, null, ("$id", category.Id), ("$name", category.Name), ("$color", category.ColorIndex)));
+
+    internal Task DeleteCategoryAsync(string id) => WriteAsync(connection =>
+        Execute(connection, "DELETE FROM categories WHERE id=$id", null, ("$id", id)));
+
+    internal Task AssignCategoryAsync(IReadOnlyList<UsageApp> apps, string? categoryId) =>
+        UpdateAppsAsync(apps, "UPDATE apps SET category_id=$value WHERE key=$key", categoryId);
+
+    internal Task SaveAppIdleAsync(UsageApp app, int? minutes) =>
+        UpdateAppsAsync([app], "UPDATE apps SET idle_minutes=$value WHERE key=$key", minutes);
+
+    internal Task ClearAsync() => WriteAsync(connection =>
+        Execute(connection, "DELETE FROM spans", null));
+
+    private Task UpdateAppsAsync(IReadOnlyList<UsageApp> apps, string sql, object? value) => WriteAsync(connection =>
+    {
+        using var transaction = connection.BeginTransaction();
+        foreach (var app in apps)
+        {
+            EnsureApp(connection, transaction, app);
+            Execute(connection, sql, transaction, ("$key", app.Key), ("$value", value));
+        }
+        transaction.Commit();
+    });
+
+    private static void EnsureApp(SqliteConnection connection, SqliteTransaction transaction, UsageApp app) =>
+        Execute(connection, "INSERT OR IGNORE INTO apps(key, name) VALUES($key, $name)",
+            transaction, ("$key", app.Key), ("$name", app.Name));
+
+    private Task WriteAsync(Action<SqliteConnection> action) => RunAsync(() =>
+    {
+        using var connection = Open();
+        action(connection);
+        return true;
+    });
+
+    private async Task<T> RunAsync<T>(Func<T> operation)
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
+        try { return await Task.Run(operation).ConfigureAwait(false); }
+        finally { gate.Release(); }
+    }
+
+    private SqliteConnection Open()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            ForeignKeys = true,
+            Pooling = false,
+            DefaultTimeout = 3,
+        }.ToString());
+        try
+        {
+            connection.Open();
+            using var versionCommand = Create(connection, "PRAGMA user_version");
+            var version = (long)versionCommand.ExecuteScalar()!;
+            if (version == 0)
+                CreateSchema(connection);
+            else if (version != 1)
+                throw new InvalidDataException("使用时间数据库版本较新。");
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    private static void CreateSchema(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        Execute(connection, """
+            CREATE TABLE preferences (
+                id INTEGER PRIMARY KEY CHECK (id=1),
+                recording INTEGER NOT NULL CHECK (recording IN (0,1,2)),
+                idle_minutes INTEGER NOT NULL CHECK (idle_minutes IN (1,3,5))
+            );
+            CREATE TABLE categories (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, color INTEGER NOT NULL
+            );
+            CREATE TABLE apps (
+                key TEXT PRIMARY KEY, name TEXT NOT NULL,
+                category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                idle_minutes INTEGER CHECK (idle_minutes IN (10,30))
+            );
+            CREATE TABLE spans (
+                id TEXT PRIMARY KEY, app_key TEXT NOT NULL REFERENCES apps(key),
+                start_ticks INTEGER NOT NULL, end_ticks INTEGER NOT NULL CHECK (end_ticks > start_ticks)
+            );
+            CREATE INDEX spans_start ON spans(start_ticks);
+            PRAGMA user_version=1;
+            """, transaction);
+        foreach (var category in InitialCategories)
+            Execute(connection, "INSERT INTO categories(id, name, color) VALUES($id, $name, $color)", transaction,
+                ("$id", category.Id), ("$name", category.Name), ("$color", category.ColorIndex));
+        transaction.Commit();
+    }
+
+    private static SqliteCommand Create(SqliteConnection connection, string sql, params (string Name, object? Value)[] parameters)
+    {
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        return command;
+    }
+
+    private static void Execute(SqliteConnection connection, string sql, SqliteTransaction? transaction,
+        params (string Name, object? Value)[] parameters)
+    {
+        using var command = Create(connection, sql, parameters);
+        command.Transaction = transaction;
+        command.ExecuteNonQuery();
+    }
+}

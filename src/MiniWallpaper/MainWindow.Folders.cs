@@ -79,7 +79,9 @@ public partial class MainWindow
         }
     }
 
-    private string? AskFolderName(string title, string initialName)
+    private string? AskFolderName(string title, string initialName) => AskName(title, initialName, "文件夹名称");
+
+    private string? AskName(string title, string initialName, string label)
     {
         var dialog = new Window
         {
@@ -114,7 +116,7 @@ public partial class MainWindow
         actions.Children.Add(confirm);
 
         var content = new StackPanel { Margin = new Thickness(18) };
-        content.Children.Add(new TextBlock { Text = "文件夹名称", Margin = new Thickness(0, 0, 0, 6) });
+        content.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 6) });
         content.Children.Add(field);
         content.Children.Add(actions);
         dialog.Content = content;

@@ -14,6 +14,7 @@
     <NativePlayerPath>$(MSBuildThisFileDirectory)..\..\artifacts\native\$(Configuration)\MiniWallpaper.Native.dll</NativePlayerPath>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <Resource Include="Assets\MiniWallpaper.ico" />
     <Content Include="..\..\LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(NativePlayerPath)" Link="MiniWallpaper.Native.dll"

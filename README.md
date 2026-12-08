@@ -1,6 +1,14 @@
 # MiniWallpaper
 
-MiniWallpaper 是面向 Windows 10 和 Windows 11 的轻量动态壁纸项目。v1.1 加入本地壁纸库、视频封面、文件夹和收藏。v1.2 加入桌面播放的均衡渲染模式。程序支持主屏动态壁纸、循环、托盘、壁纸恢复及可选的开机启动。
+## 使用时间
+
+打开程序后默认进入「使用概览」。首次选择「开始记录」后，会按前台应用和键鼠空闲时间统计活跃使用。使用时间保存在本机的 `%LOCALAPPDATA%\MiniWallpaper\Usage`，可以在设置中导出近 7 天 CSV 或清除时长。
+
+默认空闲阈值是 3 分钟。阅读器、播放器等可在应用详情里设为 10 或 30 分钟。锁屏、睡眠和手动暂停会中断记录。应用分类的变更会应用到已有使用记录。
+
+使用时长自测可通过 `dotnet run --project tools/UsageProbe -- --self-test` 执行。另有 `--check-windows` 验证本机的进程识别和会话消息。
+
+MiniWallpaper 是面向 Windows 10 和 Windows 11 的本地应用使用统计与动态壁纸工具。v1.1 加入本地壁纸库、视频封面、文件夹和收藏。v1.2 加入桌面播放的均衡渲染模式。程序支持主屏动态壁纸、循环、托盘、壁纸恢复及可选的开机启动。
 
 ## 下载和运行
 
@@ -49,13 +57,13 @@ MiniWallpaper 是面向 Windows 10 和 Windows 11 的轻量动态壁纸项目。
 .\build.ps1 -DotnetPath 'C:\Tools\dotnet10\dotnet.exe'
 ```
 
-生成的调试或发布配置程序位于 `src\MiniWallpaper\bin\<配置>\net10.0-windows\`。添加 `-Publish` 生成 `artifacts\preview\` 下的 win-x64 自包含目录，以及 `artifacts\MiniWallpaper-win-x64.zip`。如需同时生成安装 EXE，使用 Inno Setup 6.6 或更新版本的编译器。
+生成的调试或发布配置程序位于 `src\MiniWallpaper\bin\<配置>\net10.0-windows`。添加 `-Publish` 生成 `artifacts\preview` 下的 win-x64 自包含目录，以及 `artifacts\MiniWallpaper-win-x64.zip`。如需同时生成安装 EXE，使用 Inno Setup 6.6 或更新版本的编译器。
 
 ```powershell
 .\build.ps1 -Publish -InnoSetupPath 'C:\Tools\Inno Setup 6\ISCC.exe'
 ```
 
-安装包从同一份自包含文件生成，输出到 `artifacts\`。
+安装包从同一份自包含文件生成，输出到 `artifacts`。
 
 ## 阶段验收
 

@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
 
@@ -22,9 +23,10 @@ public partial class MainWindow : Window
     {
     }
 
-    internal MainWindow(SettingsStore store, WallpaperLibrary? overrideLibrary)
+    internal MainWindow(SettingsStore store, WallpaperLibrary? overrideLibrary, UsageStore? usageStore = null)
     {
         settingsStore = store;
+        usage = new UsageService(usageStore ?? new UsageStore(UsageStore.DefaultPath));
         settings = store.Load(out var settingsNotice);
         try
         {
@@ -46,6 +48,7 @@ public partial class MainWindow : Window
         if (id is Guid wallpaperId)
             settings = settings with { ManagedWallpaperId = wallpaperId, VideoPath = library.VideoPath(wallpaperId) };
         InitializeComponent();
+        ConfigureUsageUi();
         ShowSettingsNotice(settingsNotice);
         InitializeStartupSetting();
         UpdatePreferencesControls();
@@ -69,6 +72,7 @@ public partial class MainWindow : Window
         RegisterDesktopSessionNotifications();
         RefreshTrayIcon();
         RestoreWallpaper();
+        _ = StartUsageAsync();
     }
 
     private void ChangeSettings(WallpaperSettings updated)
@@ -126,6 +130,8 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
+        usageRefresh.Stop();
+        usage.Changed -= UsageStateChanged;
         windowLifetime.Cancel();
         windowLifetime.Dispose();
         StopPreview();
