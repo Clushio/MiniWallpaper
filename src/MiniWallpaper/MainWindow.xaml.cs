@@ -131,6 +131,7 @@ public partial class MainWindow : Window
     {
         closed = true;
         usageRefresh.Stop();
+        overviewClock.Stop();
         usage.Changed -= UsageStateChanged;
         windowLifetime.Cancel();
         windowLifetime.Dispose();

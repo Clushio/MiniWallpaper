@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Threading;
 using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
@@ -9,8 +11,19 @@ namespace MiniWallpaper;
 public partial class MainWindow
 {
     private const string AllTrendCategories = "*";
+    private static readonly CultureInfo ClockCulture = CultureInfo.GetCultureInfo("zh-CN");
+    private readonly DispatcherTimer overviewClock = new(DispatcherPriority.Background);
     private bool updatingTrend;
     private CategoryChoice[] trendChoices = [];
+
+    private void RefreshOverviewClock()
+    {
+        var now = DateTime.Now;
+        OverviewClockDate.Text = now.ToString("M 月 d 日 ddd", ClockCulture);
+        OverviewClockTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        overviewClock.Interval = TimeSpan.FromTicks(TimeSpan.TicksPerMinute - now.Ticks % TimeSpan.TicksPerMinute)
+            + TimeSpan.FromMilliseconds(25);
+    }
 
     private void UpdateOverviewCharts(UsageReport report)
     {

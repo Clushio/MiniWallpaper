@@ -47,6 +47,7 @@ public partial class MainWindow
         appPage = AppPage.Usage;
         usage.Changed += UsageStateChanged;
         usageRefresh.Tick += (_, _) => RequestUsageRefresh();
+        overviewClock.Tick += (_, _) => RefreshOverviewClock();
         IsVisibleChanged += (_, _) => UpdateUsageRefresh();
         StateChanged += (_, _) => UpdateUsageRefresh();
         UsageDataPath.Text = Path.GetDirectoryName(usage.DataPath);
@@ -87,7 +88,16 @@ public partial class MainWindow
     {
         if (!usageUiReady || closed)
             return;
-        if (IsVisible && WindowState != WindowState.Minimized && appPage is AppPage.Usage or AppPage.Categories)
+        var visible = IsVisible && WindowState != WindowState.Minimized;
+        if (visible && appPage == AppPage.Usage)
+        {
+            RefreshOverviewClock();
+            overviewClock.Start();
+        }
+        else
+            overviewClock.Stop();
+
+        if (visible && appPage is AppPage.Usage or AppPage.Categories)
         {
             usageRefresh.Start();
             RequestUsageRefresh();

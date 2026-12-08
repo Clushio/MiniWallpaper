@@ -399,6 +399,12 @@
                       HorizontalContentAlignment="Stretch">
             <StackPanel Margin="32,27,32,28" MaxWidth="1040">
                 <DockPanel Margin="0,0,0,24">
+                    <StackPanel DockPanel.Dock="Right" Margin="22,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="OverviewClockDate" FontSize="12" HorizontalAlignment="Right"
+                                   Foreground="{StaticResource SecondaryInkBrush}" />
+                        <TextBlock x:Name="OverviewClockTime" FontSize="26" FontWeight="Medium" HorizontalAlignment="Right"
+                                   Typography.NumeralAlignment="Tabular" />
+                    </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <RadioButton GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="今天" IsChecked="True" Click="UsageRangeChanged" />
                         <RadioButton x:Name="UsageWeek" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="近 7 天" Click="UsageRangeChanged" />
