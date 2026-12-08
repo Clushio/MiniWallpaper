@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using MiniWallpaper.Presentation;
 
 namespace MiniWallpaper;
 
@@ -83,50 +84,22 @@ public partial class MainWindow
 
     private string? AskName(string title, string initialName, string label)
     {
-        var dialog = new Window
+        var dialog = new PopupWindow(title, this, 360);
+        var field = new TextBox
         {
-            Title = title,
-            Owner = this,
-            Width = 350,
-            SizeToContent = SizeToContent.Height,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ShowInTaskbar = false,
-            Background = Background,
-            Foreground = Foreground,
-            FontFamily = FontFamily,
+            Style = (Style)FindResource("FlatField"), Text = initialName, MaxLength = 45,
+            Margin = new Thickness(0, 10, 0, 0),
         };
-        var field = new TextBox { Style = (Style)FindResource("Field"), Text = initialName, MaxLength = 45 };
-        var confirm = new Button
-        {
-            Content = "保存", Style = (Style)FindResource("PrimaryButton"),
-            MinWidth = 64, IsDefault = true, IsEnabled = !string.IsNullOrWhiteSpace(initialName),
-        };
-        var cancel = new Button
-        {
-            Content = "取消", Style = (Style)FindResource("ActionButton"),
-            MinWidth = 64, IsCancel = true, Margin = new Thickness(0, 0, 8, 0),
-        };
-        var actions = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        actions.Children.Add(cancel);
-        actions.Children.Add(confirm);
-
-        var content = new StackPanel { Margin = new Thickness(18) };
-        content.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 6) });
+        System.Windows.Automation.AutomationProperties.SetName(field, label);
+        var content = new StackPanel();
+        content.Children.Add(new TextBlock { Text = label, FontSize = 18, FontWeight = FontWeights.SemiBold });
         content.Children.Add(field);
-        content.Children.Add(actions);
-        dialog.Content = content;
-        dialog.Loaded += (_, _) =>
-        {
-            field.Focus();
-            field.SelectAll();
-        };
-        field.TextChanged += (_, _) => confirm.IsEnabled = !string.IsNullOrWhiteSpace(field.Text);
-        confirm.Click += (_, _) => dialog.DialogResult = true;
+        dialog.Body.Content = content;
+        dialog.SetActions("保存");
+        dialog.InitialFocus = field;
+        dialog.Loaded += (_, _) => field.SelectAll();
+        dialog.AcceptButton.IsEnabled = !string.IsNullOrWhiteSpace(initialName);
+        field.TextChanged += (_, _) => dialog.AcceptButton.IsEnabled = !string.IsNullOrWhiteSpace(field.Text);
         return dialog.ShowDialog() == true ? field.Text.Trim() : null;
     }
 }

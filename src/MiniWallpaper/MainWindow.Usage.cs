@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using MiniWallpaper.Usage;
+using MiniWallpaper.Presentation;
 
 namespace MiniWallpaper;
 
@@ -340,8 +341,7 @@ public partial class MainWindow
     private async void DeleteUsageCategory(object sender, RoutedEventArgs e)
     {
         if (usage.Categories.FirstOrDefault(c => c.Id == ManageCategoryChoice.SelectedValue as string) is { } category
-            && MessageBox.Show(this, $"删除「{category.Name}」？其中的应用会归到未分类。",
-                "删除分类", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            && PopupWindow.Confirm(this, $"删除「{category.Name}」", "其中的应用会归到未分类。", "删除分类", destructive: true))
             await usage.DeleteCategoryAsync(category.Id);
     }
 
@@ -358,16 +358,9 @@ public partial class MainWindow
         };
         var idle = new ComboBox { Style = (Style)FindResource("UsageCombo"), ItemsSource = new[] { "跟随全局设置", "10 分钟", "30 分钟" } };
         idle.SelectedIndex = app.IdleMinutes switch { 10 => 1, 30 => 2, _ => 0 };
-        var dialog = new Window
-        {
-            Owner = this, Title = app.Name, Background = Background, Foreground = Foreground,
-            FontFamily = FontFamily, Width = 370, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
-        };
-        var panel = new StackPanel { Margin = new Thickness(20) };
-        panel.Children.Add(new TextBlock { Text = app.Name, FontSize = 22, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = $"{(appPage == AppPage.Categories || usageDays == 7 ? "近 7 天" : "今天")}  ·  {row.Time}", Margin = new Thickness(0, 5, 0, 17) });
-        panel.Children.Add(new TextBlock { Text = "分类", Margin = new Thickness(0, 0, 0, 6) });
+        var dialog = new PopupWindow("应用详情", this);
+        var panel = PopupWindow.Describe(app.Name, $"{(appPage == AppPage.Categories || usageDays == 7 ? "近 7 天" : "今天")}  {row.Time}");
+        panel.Children.Add(new TextBlock { Text = "分类", Margin = new Thickness(0, 16, 0, 6) });
         panel.Children.Add(category);
         panel.Children.Add(new TextBlock { Text = "前台空闲阈值", Margin = new Thickness(0, 15, 0, 6) });
         panel.Children.Add(idle);
@@ -376,10 +369,8 @@ public partial class MainWindow
             Text = "适合长时间阅读或看视频。切到其他应用后，按其他应用的规则计时。",
             TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("UsageMuted"), Margin = new Thickness(0, 8, 0, 16),
         });
-        var save = new Button { Content = "保存", Style = (Style)FindResource("UsagePrimary"), IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right };
-        save.Click += (_, _) => dialog.DialogResult = true;
-        panel.Children.Add(save);
-        dialog.Content = panel;
+        dialog.Body.Content = panel;
+        dialog.SetActions("保存");
         if (dialog.ShowDialog() != true)
             return;
         var categoryId = category.SelectedValue as string;
@@ -426,8 +417,8 @@ public partial class MainWindow
 
     private async void ClearUsageHistory(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "清除所有应用使用时长？应用分类和记录设置会保留。",
-            "清除使用记录", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (!PopupWindow.Confirm(Window.GetWindow((DependencyObject)sender) ?? this, "清除使用记录",
+            "将清除所有应用使用时长。应用分类和记录设置会保留。", "清除记录", destructive: true))
             return;
         await usage.ClearAsync();
         if (usage.Error is null)

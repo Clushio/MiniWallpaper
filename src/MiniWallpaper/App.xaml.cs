@@ -3,6 +3,7 @@ using System.IO;
 using System.Security;
 using System.Threading;
 using System.Windows;
+using MiniWallpaper.Presentation;
 
 namespace MiniWallpaper;
 
@@ -33,8 +34,7 @@ public partial class App : Application
         {
             Trace.TraceError("Could not initialize MiniWallpaper activation. {0}", ex);
             if (!background)
-                MessageBox.Show($"无法初始化 MiniWallpaper 的单实例组件（0x{ex.HResult:X8}）。",
-                    "MiniWallpaper", MessageBoxButton.OK, MessageBoxImage.Error);
+                PopupWindow.Alert("启动失败", $"无法初始化应用的单实例组件（0x{ex.HResult:X8}）。");
             Shutdown(1);
             return;
         }
