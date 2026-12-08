@@ -23,6 +23,7 @@ internal enum TrayCommand
     Open = 1,
     Stop = 2,
     Exit = 3,
+    ToggleUsage = 4,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -121,8 +122,8 @@ internal static partial class NativeMethods
     [LibraryImport(PlayerDll, EntryPoint = "MW_RemoveTrayIcon")]
     internal static partial void RemoveTrayIcon(nint owner);
 
-    [LibraryImport(PlayerDll, EntryPoint = "MW_ShowTrayMenu")]
-    internal static partial TrayCommand ShowTrayMenu(nint owner, [MarshalAs(UnmanagedType.Bool)] bool allowStop);
+    [LibraryImport(PlayerDll, EntryPoint = "MW_ShowUsageTrayMenu")]
+    internal static partial TrayCommand ShowTrayMenu(nint owner, [MarshalAs(UnmanagedType.Bool)] bool allowStop, int recording);
 
     [LibraryImport("user32.dll", EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int RegisterWindowMessage(string name);

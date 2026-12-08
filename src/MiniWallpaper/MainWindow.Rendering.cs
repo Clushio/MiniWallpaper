@@ -59,7 +59,7 @@ public partial class MainWindow
 
     private void UpdateRenderingInfo()
     {
-        if (!PreferencesPanel.IsVisible)
+        if (!DesktopRenderingInfo.IsVisible)
             return;
         if (!desktopPlayer.IsOpen || !desktopPlayer.TryGetRenderingStats(out var stats)
             || stats.RenderWidth == 0 || stats.RenderHeight == 0)

@@ -63,12 +63,12 @@ public partial class MainWindow
                 ShowControls();
                 break;
             case ContextMenuMessage:
-                ExecuteTrayCommand(NativeMethods.ShowTrayMenu(hwnd, DesktopRequested));
+                ExecuteTrayCommand(NativeMethods.ShowTrayMenu(hwnd, DesktopRequested, usage.Error is null ? (int)usage.Preferences.Recording : 2));
                 break;
         }
     }
 
-    private void ExecuteTrayCommand(TrayCommand command)
+    private async void ExecuteTrayCommand(TrayCommand command)
     {
         switch (command)
         {
@@ -77,6 +77,10 @@ public partial class MainWindow
                 break;
             case TrayCommand.Stop when DesktopRequested:
                 StopWallpaperFromControls();
+                break;
+            case TrayCommand.ToggleUsage:
+                RegisterDesktopSessionNotifications();
+                await usage.ToggleAsync();
                 break;
             case TrayCommand.Exit:
                 exitRequested = true;
@@ -132,10 +136,16 @@ public partial class MainWindow
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel || exitRequested || !trayRegistered)
+        if (e.Cancel || usageClosed)
             return;
-
         e.Cancel = true;
+        if (exitRequested || !trayRegistered)
+        {
+            FinishUsageClose();
+            return;
+        }
+
+        settingsWindow?.Close();
         StopPreview();
         Hide();
     }

@@ -2,28 +2,70 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using MiniWallpaper.Presentation;
 
 namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private void TogglePreferences(object sender, RoutedEventArgs e)
+    private PopupWindow? settingsWindow;
+
+    private void ShowPreferences()
     {
-        var opening = PreferencesPanel.Visibility != Visibility.Visible;
-        if (opening)
+        SettingsPageNav.IsChecked = true;
+        if (settingsWindow is { } existing)
         {
-            StopPreview();
-            InitializeStartupSetting();
-            UpdatePreferencesControls();
+            existing.Activate();
+            return;
         }
-        PreferencesPanel.Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
-        LibraryPanel.Visibility = opening ? Visibility.Collapsed : Visibility.Visible;
-        SearchPanel.Visibility = opening ? Visibility.Hidden : Visibility.Visible;
-        ImportButton.Visibility = opening ? Visibility.Hidden : Visibility.Visible;
-        PreferencesButton.Content = opening ? "返回壁纸库" : "设置";
-        ResetRenderingSample();
-        if (opening)
+
+        InitializeStartupSetting();
+        UpdatePreferencesControls();
+        if (PreferencesPanel.Parent is Panel host)
+            host.Children.Remove(PreferencesPanel);
+        PreferencesPanel.Visibility = Visibility.Visible;
+
+        var workArea = SystemParameters.WorkArea;
+        var popup = new PopupWindow("设置", this, Math.Min(650, workArea.Width - 24))
+        {
+            Height = Math.Min(510, workArea.Height - 24),
+            SizeToContent = SizeToContent.Manual,
+            InitialFocus = SettingsRecordNav,
+        };
+        popup.Body.Margin = new Thickness(0, 3, 0, 0);
+        popup.Body.Content = PreferencesPanel;
+        popup.Closed += (_, _) =>
+        {
+            popup.Body.Content = null;
+            PreferencesPanel.Visibility = Visibility.Collapsed;
+            settingsWindow = null;
+            var active = appPage switch
+            {
+                AppPage.Categories => CategoriesPageNav,
+                AppPage.Wallpaper => WallpaperPageNav,
+                _ => UsagePageNav,
+            };
+            active.IsChecked = true;
+        };
+        settingsWindow = popup;
+        popup.Show();
+        UpdateRenderingInfo();
+    }
+
+    private void ChangeSettingsSection(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string section })
+            return;
+        SettingsRecording.Visibility = section == "Recording" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsData.Visibility = section == "Data" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsStartup.Visibility = section == "Startup" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsWallpaper.Visibility = section == "Wallpaper" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsScroll.ScrollToTop();
+        if (section == "Wallpaper")
+        {
+            ResetRenderingSample();
             UpdateRenderingInfo();
+        }
     }
 
     private void UpdatePreferencesControls()
@@ -51,7 +93,7 @@ public partial class MainWindow
         var picker = new OpenFolderDialog { Title = "选择壁纸库保存位置", Multiselect = false };
         if (Directory.Exists(library.Root))
             picker.InitialDirectory = library.Root;
-        if (picker.ShowDialog(this) == true)
+        if (picker.ShowDialog(settingsWindow ?? (Window)this) == true)
             await ChangeLibraryAsync(picker.FolderName);
     }
 
@@ -75,9 +117,8 @@ public partial class MainWindow
 
             var destination = new WallpaperLibrary(location);
             var existing = WallpaperLibrary.HasData(location);
-            if (existing && !automatic && MessageBox.Show(this,
-                "目标目录已有壁纸库。切换后会显示目标库的内容，当前库会保留。继续切换？",
-                "切换壁纸库", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (existing && !automatic && !PopupWindow.Confirm(settingsWindow ?? (Window)this, "切换壁纸库",
+                "目标目录已有壁纸库。切换后会显示目标库的内容，当前库会保留。", "切换"))
                 return;
 
             LibraryStatus.Text = existing ? "正在读取目标壁纸库…" : "正在复制壁纸库…";
@@ -151,53 +192,17 @@ public partial class MainWindow
 
     private bool ConfirmRemoval(string title, out bool skipNext)
     {
-        var dialog = new Window
-        {
-            Title = "移出壁纸库",
-            Owner = this,
-            Width = 410,
-            SizeToContent = SizeToContent.Height,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ShowInTaskbar = false,
-            Background = Background,
-            Foreground = Foreground,
-            FontFamily = FontFamily,
-        };
+        var dialog = new PopupWindow("移出壁纸库", this);
+        var content = PopupWindow.Describe("移出壁纸库", $"将「{title}」的库内副本移入回收站。原始视频会保留。");
         var checkbox = new CheckBox
         {
             Content = "以后移除壁纸时不再提示",
             Style = (Style)FindResource("DarkCheck"),
             Margin = new Thickness(0, 15, 0, 0),
         };
-        var cancel = new Button
-        {
-            Content = "取消", Style = (Style)FindResource("ActionButton"),
-            MinWidth = 64, IsCancel = true, IsDefault = true, Margin = new Thickness(0, 0, 8, 0),
-        };
-        var confirm = new Button
-        {
-            Content = "移入回收站", Style = (Style)FindResource("PrimaryButton"),
-            MinWidth = 86,
-        };
-        var actions = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 18, 0, 0),
-        };
-        actions.Children.Add(cancel);
-        actions.Children.Add(confirm);
-        var content = new StackPanel { Margin = new Thickness(20) };
-        content.Children.Add(new TextBlock
-        {
-            Text = $"将「{title}」的库内副本移入回收站？原始视频会保留。",
-            TextWrapping = TextWrapping.Wrap,
-        });
         content.Children.Add(checkbox);
-        content.Children.Add(actions);
-        dialog.Content = content;
-        confirm.Click += (_, _) => dialog.DialogResult = true;
-        dialog.Loaded += (_, _) => cancel.Focus();
+        dialog.Body.Content = content;
+        dialog.SetActions("移入回收站", destructive: true, acceptOnEnter: false);
         var confirmed = dialog.ShowDialog() == true;
         skipNext = confirmed && checkbox.IsChecked == true;
         return confirmed;
