@@ -89,7 +89,12 @@ internal sealed class ApplicationIcons(string directory)
                 using var stream = File.OpenRead(path);
                 if (stream.Length <= 65536)
                 {
-                    var image = new PngBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+                    var image = new BitmapImage();
+                    image.BeginInit();
+                    image.StreamSource = stream;
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.DecodePixelWidth = 32;
+                    image.EndInit();
                     image.Freeze();
                     return image;
                 }
@@ -121,5 +126,6 @@ internal sealed class ApplicationIcons(string directory)
 
     internal static bool IsIconError(Exception error) =>
         error is IOException or UnauthorizedAccessException or System.Security.SecurityException
-            or System.Runtime.InteropServices.ExternalException or ArgumentException or InvalidOperationException or NotSupportedException;
+            or System.Runtime.InteropServices.ExternalException or ArgumentException or InvalidOperationException or NotSupportedException
+            or FormatException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException;
 }
