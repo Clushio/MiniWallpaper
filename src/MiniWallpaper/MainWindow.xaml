@@ -462,6 +462,7 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <RadioButton GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="今天" IsChecked="True" Click="UsageRangeChanged" />
                         <RadioButton x:Name="UsageWeek" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="近 7 天" Click="UsageRangeChanged" />
+                        <RadioButton x:Name="UsageMonth" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="近 30 天" Click="UsageRangeChanged" />
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Text="使用概览" FontSize="26" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
@@ -502,6 +503,41 @@
                                 Click="ToggleUsage" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Grid>
+                <StackPanel x:Name="MonthlyCalendar" Visibility="Collapsed" AutomationProperties.Name="近 30 天日历">
+                    <UniformGrid Columns="7" Rows="1" Margin="0,3,0,8" TextElement.Foreground="{StaticResource SecondaryInkBrush}">
+                        <TextBlock Text="周一" HorizontalAlignment="Center" />
+                        <TextBlock Text="周二" HorizontalAlignment="Center" />
+                        <TextBlock Text="周三" HorizontalAlignment="Center" />
+                        <TextBlock Text="周四" HorizontalAlignment="Center" />
+                        <TextBlock Text="周五" HorizontalAlignment="Center" />
+                        <TextBlock Text="周六" HorizontalAlignment="Center" />
+                        <TextBlock Text="周日" HorizontalAlignment="Center" />
+                    </UniformGrid>
+                    <ItemsControl x:Name="CalendarDays" Typography.NumeralAlignment="Tabular">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="CalendarDay" Height="58" Margin="0,0,5,5" Padding="6,5" CornerRadius="6"
+                                        BorderThickness="1" BorderBrush="Transparent" Background="{Binding Fill}"
+                                        ToolTip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}">
+                                    <Grid>
+                                        <TextBlock Text="{Binding Date}" FontSize="13" FontWeight="SemiBold"
+                                                   VerticalAlignment="Top" HorizontalAlignment="Left" />
+                                        <TextBlock x:Name="CalendarTime" Text="{Binding Time}" FontSize="12"
+                                                   VerticalAlignment="Bottom" HorizontalAlignment="Right" />
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding HasDay}" Value="False"><Setter TargetName="CalendarDay" Property="Visibility" Value="Hidden" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding Today}" Value="True"><Setter TargetName="CalendarDay" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding HasUsage}" Value="False"><Setter TargetName="CalendarTime" Property="Foreground" Value="{StaticResource SecondaryInkBrush}" /></DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
                 <StackPanel x:Name="UsageCategorySummary" Margin="0,14,0,0" Visibility="Collapsed">
                     <Border CornerRadius="3" ClipToBounds="True" Background="{StaticResource SurfaceBrush}">
                         <Grid x:Name="UsageComposition" Height="5" AutomationProperties.Name="应用分类用时占比" />

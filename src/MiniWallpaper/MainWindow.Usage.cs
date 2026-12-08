@@ -141,7 +141,8 @@ public partial class MainWindow
         UsageStartButton.Visibility = firstUse ? Visibility.Visible : Visibility.Collapsed;
         UsageIntro.Visibility = firstUse ? Visibility.Visible : Visibility.Collapsed;
         UsageEmpty.Text = firstUse ? "开启后，这里会显示你的使用时间。" : "这个时段暂无活跃记录。";
-        UsageEmptyPanel.Visibility = currentUsageReport is null || currentUsageReport.Total == TimeSpan.Zero
+        UsageEmptyPanel.Visibility = currentUsageReport?.Range.Days != UsageRange.MonthDays
+            && (currentUsageReport is null || currentUsageReport.Total == TimeSpan.Zero)
             ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -216,7 +217,10 @@ public partial class MainWindow
         UpdateOverviewCharts(report);
         UpdateUsageEmpty();
         UsageError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
-        ShowUsageRankings(report);
+        var monthly = report.Range.Days == UsageRange.MonthDays;
+        UsageRankingSection.Visibility = monthly ? Visibility.Collapsed : Visibility.Visible;
+        if (!monthly)
+            ShowUsageRankings(report);
     }
 
     private UsageRow MakeRow(UsageApp app, UsageCategory? category, TimeSpan duration) =>
@@ -277,7 +281,8 @@ public partial class MainWindow
 
     private void UsageRangeChanged(object sender, RoutedEventArgs e)
     {
-        usageDays = ReferenceEquals(sender, UsageWeek) ? 7 : 1;
+        usageDays = ReferenceEquals(sender, UsageMonth) ? UsageRange.MonthDays
+            : ReferenceEquals(sender, UsageWeek) ? UsageRange.WeekDays : 1;
         RequestUsageRefresh();
     }
 

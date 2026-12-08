@@ -27,12 +27,21 @@ public partial class MainWindow
 
     private void UpdateOverviewCharts(UsageReport report)
     {
-        var week = report.Range.Days > 1;
-        UsageHeroLabel.Text = week ? "日均活跃时间" : "今日活跃时间";
-        SetUsageHero(week ? TimeSpan.FromTicks(report.Total.Ticks / report.Range.Days) : report.Total);
-        UsageTotalSecondary.Text = $"七天累计 {UsageChart.FormatDuration(report.Total)}";
-        UsageTotalSecondary.Visibility = week ? Visibility.Visible : Visibility.Collapsed;
+        var week = report.Range.Days == UsageRange.WeekDays;
+        var month = report.Range.Days == UsageRange.MonthDays;
+        UsageHeroLabel.Text = report.Range.Days == 1 ? "今日活跃时间" : "日均活跃时间";
+        SetUsageHero(TimeSpan.FromTicks(report.Total.Ticks / report.Range.Days));
+        UsageTotalSecondary.Text = $"{report.Range.Days} 天累计 {UsageChart.FormatDuration(report.Total)}";
+        UsageTotalSecondary.Visibility = week || month ? Visibility.Visible : Visibility.Collapsed;
         WeeklyChartOptions.Visibility = week ? Visibility.Visible : Visibility.Collapsed;
+        MonthlyCalendar.Visibility = month ? Visibility.Visible : Visibility.Collapsed;
+        if (month)
+        {
+            ActivityChart.Visibility = ActivityHeatmap.Visibility = Visibility.Collapsed;
+            UsageCategorySummary.Visibility = WeeklyTrendSection.Visibility = Visibility.Collapsed;
+            DisplayCalendar(report);
+            return;
+        }
         DisplayUsageChart(report);
 
         var groups = report.Columns.SelectMany(column => column.Groups).GroupBy(group => group.Category)
@@ -109,7 +118,7 @@ public partial class MainWindow
 
     private void DisplayUsageChart(UsageReport report)
     {
-        var heatmap = report.Range.Days > 1 && WeekHourly.IsChecked == true;
+        var heatmap = report.Range.Days == UsageRange.WeekDays && WeekHourly.IsChecked == true;
         ActivityChart.Visibility = heatmap ? Visibility.Collapsed : Visibility.Visible;
         ActivityHeatmap.Visibility = heatmap ? Visibility.Visible : Visibility.Collapsed;
         if (heatmap)
@@ -120,13 +129,13 @@ public partial class MainWindow
 
     private void ChangeWeeklyChart(object sender, RoutedEventArgs e)
     {
-        if (currentUsageReport is { Range.Days: > 1 } report)
+        if (currentUsageReport is { Range.Days: UsageRange.WeekDays } report)
             DisplayUsageChart(report);
     }
 
     private void ChangeTrendCategory(object sender, SelectionChangedEventArgs e)
     {
-        if (!updatingTrend && currentUsageReport is { Range.Days: > 1 } report)
+        if (!updatingTrend && currentUsageReport is { Range.Days: UsageRange.WeekDays } report)
             DisplayTrend(report);
     }
 
