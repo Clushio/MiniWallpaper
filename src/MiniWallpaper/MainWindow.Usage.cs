@@ -130,7 +130,7 @@ public partial class MainWindow
         UsageStartButton.Visibility = firstUse ? Visibility.Visible : Visibility.Collapsed;
         UsageIntro.Visibility = firstUse ? Visibility.Visible : Visibility.Collapsed;
         UsageEmpty.Text = firstUse ? "开启后，这里会显示你的使用时间。" : "这个时段暂无活跃记录。";
-        UsageEmpty.Visibility = currentUsageReport is null || currentUsageReport.Total == TimeSpan.Zero
+        UsageEmptyPanel.Visibility = currentUsageReport is null || currentUsageReport.Total == TimeSpan.Zero
             ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -200,17 +200,11 @@ public partial class MainWindow
     private void PresentUsage(UsageReport report)
     {
         currentUsageReport = report;
-        UsageTotal.Text = UsageChart.FormatDuration(report.Total);
         var last = report.Range.FirstDay.AddDays(report.Range.Days - 1);
         UsageDate.Text = report.Range.Days > 1 ? $"{report.Range.FirstDay:M 月 d 日} – {last:M 月 d 日}" : $"{last:M 月 d 日}";
-        ActivityChart.SetReport(report);
+        UpdateOverviewCharts(report);
         UpdateUsageEmpty();
         UsageError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
-        var labels = report.Columns.SelectMany(column => column.Groups).Select(group => group.Category)
-            .DistinctBy(category => category?.Id).OrderBy(category => category?.ColorIndex ?? int.MaxValue).ToArray();
-        UsageLegend.ItemsSource = usageDays > 1
-            ? labels.Select(category => new { Name = category?.Name ?? "未分类", Color = UsageChart.ColorFor(category) })
-            : null;
         ShowUsageRankings(report);
     }
 

@@ -5,7 +5,7 @@
         xmlns:usage="clr-namespace:MiniWallpaper.Usage"
         Title="" AutomationProperties.Name="MiniWallpaper"
         Icon="Assets/MiniWallpaper.ico"
-        Width="1240" Height="820" MinWidth="950" MinHeight="650"
+        Width="1240" Height="820" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource CanvasBrush}" Foreground="{StaticResource InkBrush}"
         FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
@@ -397,67 +397,101 @@
 
         <ScrollViewer x:Name="UsagePage" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       HorizontalContentAlignment="Stretch">
-            <StackPanel Margin="30,26,30,25" MaxWidth="1040">
-                <DockPanel Margin="0,0,0,19">
-                    <Border DockPanel.Dock="Right" Background="#1C232E" CornerRadius="8" Padding="3">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="今天" IsChecked="True" Click="UsageRangeChanged" />
-                            <RadioButton x:Name="UsageWeek" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="近 7 天" Click="UsageRangeChanged" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="使用概览" FontSize="27" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
+            <StackPanel Margin="32,27,32,28" MaxWidth="1040">
+                <DockPanel Margin="0,0,0,24">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <RadioButton GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="今天" IsChecked="True" Click="UsageRangeChanged" />
+                        <RadioButton x:Name="UsageWeek" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="近 7 天" Click="UsageRangeChanged" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="使用概览" FontSize="26" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+                        <TextBlock x:Name="UsageDate" Foreground="{StaticResource SecondaryInkBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
                 </DockPanel>
-                <TextBlock x:Name="UsageError" Foreground="#FFC4C7" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                <Border Style="{StaticResource UsageCard}" Margin="0,0,0,16">
-                    <StackPanel>
-                        <DockPanel>
-                            <TextBlock x:Name="UsageDate" DockPanel.Dock="Right" Foreground="{StaticResource UsageMuted}" VerticalAlignment="Center" />
-                            <TextBlock Text="活跃使用总时长" Foreground="{StaticResource UsageMuted}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock x:Name="UsageTotal" Text="0 分钟" FontSize="36" FontWeight="SemiBold" Margin="0,2,0,12" />
-                        <Grid>
-                            <usage:UsageChart x:Name="ActivityChart" Height="174" Focusable="True" AutomationProperties.Name="活跃使用时长图" />
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Background="{StaticResource UsageSurface}" Margin="36,0,0,0">
-                                <TextBlock x:Name="UsageEmpty" Foreground="{StaticResource UsageMuted}" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="UsageIntro" Text="前台应用和使用时段只保存在这台电脑。" Foreground="{StaticResource UsageMuted}"
-                                           HorizontalAlignment="Center" Margin="0,4,0,13" />
-                                <Button x:Name="UsageStartButton" Style="{StaticResource UsagePrimary}" Content="开始记录" Click="ToggleUsage" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Grid>
-                        <ItemsControl x:Name="UsageLegend" Margin="38,8,0,0">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,18,3">
-                                        <Ellipse Fill="{Binding Color}" Width="7" Height="7" Margin="0,0,6,0" />
-                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource UsageMuted}" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+
+                <TextBlock x:Name="UsageError" Foreground="{StaticResource DangerInkBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
+                           Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                <DockPanel Margin="0,0,0,12">
+                    <StackPanel x:Name="WeeklyChartOptions" DockPanel.Dock="Right" Orientation="Horizontal"
+                                VerticalAlignment="Bottom" Visibility="Collapsed">
+                        <RadioButton x:Name="WeekHourly" GroupName="WeekChart" Style="{StaticResource UsageTab}" Content="24 小时"
+                                     IsChecked="True" Click="ChangeWeeklyChart" />
+                        <RadioButton GroupName="WeekChart" Style="{StaticResource UsageTab}" Content="按天" Click="ChangeWeeklyChart" />
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource UsageCard}">
-                    <StackPanel>
-                        <DockPanel Margin="0,0,0,8">
-                            <Button x:Name="AllUsageApps" DockPanel.Dock="Right" Style="{StaticResource UsageButton}" Content="查看全部"
-                                    Visibility="Collapsed" Click="ToggleAllUsageApps" />
-                            <TextBlock Text="应用排行" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
-                        </DockPanel>
-                        <TextBlock x:Name="RankingEmpty" Text="累计使用后，应用会按时长列在这里。" Foreground="{StaticResource UsageMuted}" Margin="0,8,0,13" />
-                        <ItemsControl x:Name="UsageRanking">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Style="{StaticResource UsageRowButton}" Content="{Binding}" ContentTemplate="{StaticResource UsageAppRow}"
-                                            AutomationProperties.Name="{Binding Name}" Click="ViewUsageApp" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                    <StackPanel VerticalAlignment="Bottom">
+                        <TextBlock x:Name="UsageHeroLabel" Text="今日活跃时间" Foreground="{StaticResource SecondaryInkBrush}" FontSize="14" />
+                        <WrapPanel VerticalAlignment="Bottom" Margin="0,3,0,0">
+                            <TextBlock x:Name="UsageTotal" Text="0 分钟" FontSize="46" FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular" VerticalAlignment="Bottom" />
+                            <TextBlock x:Name="UsageTotalSecondary" Foreground="{StaticResource SecondaryInkBrush}" Margin="12,0,0,5"
+                                       VerticalAlignment="Bottom" Visibility="Collapsed" />
+                        </WrapPanel>
                     </StackPanel>
-                </Border>
+                </DockPanel>
+
+                <Grid Margin="0,2,0,0">
+                    <usage:UsageChart x:Name="ActivityChart" Height="159" Focusable="True" AutomationProperties.Name="活跃使用时长图" />
+                    <usage:UsageHeatmap x:Name="ActivityHeatmap" Height="199" Focusable="True" Visibility="Collapsed"
+                                        AutomationProperties.Name="每周活跃时间热图" />
+                    <StackPanel x:Name="UsageEmptyPanel" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                Background="{StaticResource CanvasBrush}" Margin="36,0,0,0">
+                        <TextBlock x:Name="UsageEmpty" Foreground="{StaticResource SecondaryInkBrush}" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="UsageIntro" Text="前台应用和使用时段只保存在这台电脑。"
+                                   Foreground="{StaticResource SecondaryInkBrush}" HorizontalAlignment="Center" Margin="0,4,0,13" />
+                        <Button x:Name="UsageStartButton" Style="{StaticResource AccentButton}" Content="开始记录"
+                                Click="ToggleUsage" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel x:Name="UsageCategorySummary" Margin="0,14,0,0" Visibility="Collapsed">
+                    <Border CornerRadius="3" ClipToBounds="True" Background="{StaticResource SurfaceBrush}">
+                        <Grid x:Name="UsageComposition" Height="5" AutomationProperties.Name="应用分类用时占比" />
+                    </Border>
+                    <ItemsControl x:Name="UsageLegend" Margin="0,9,0,0">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,18,5">
+                                    <Ellipse Fill="{Binding Color}" Width="7" Height="7" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource SecondaryInkBrush}" />
+                                    <TextBlock Text="{Binding Time}" Margin="6,0,0,0" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <StackPanel x:Name="WeeklyTrendSection" Margin="0,19,0,0" Visibility="Collapsed">
+                    <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,13" />
+                    <DockPanel Margin="0,0,0,8">
+                        <ComboBox x:Name="TrendCategory" DockPanel.Dock="Right" Style="{StaticResource UsageCombo}" Width="125"
+                                  DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="ChangeTrendCategory"
+                                  AutomationProperties.Name="使用趋势分类" />
+                        <TextBlock Text="使用趋势" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   AutomationProperties.HeadingLevel="Level2" />
+                    </DockPanel>
+                    <usage:UsageChart x:Name="WeeklyTrend" Height="139" Focusable="True" AutomationProperties.Name="近 7 天使用趋势" />
+                </StackPanel>
+
+                <StackPanel Margin="0,21,0,0">
+                    <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,14" />
+                    <DockPanel Margin="0,0,0,8">
+                        <Button x:Name="AllUsageApps" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="查看全部"
+                                Visibility="Collapsed" Click="ToggleAllUsageApps" />
+                        <TextBlock Text="应用排行" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                    </DockPanel>
+                    <TextBlock x:Name="RankingEmpty" Text="应用会按记录到的使用时长排列。"
+                               Foreground="{StaticResource SecondaryInkBrush}" Margin="0,6,0,15" />
+                    <ItemsControl x:Name="UsageRanking">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource UsageRowButton}" Content="{Binding}" ContentTemplate="{StaticResource UsageAppRow}"
+                                        AutomationProperties.Name="{Binding Name}" Click="ViewUsageApp" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
-
         <Grid x:Name="CategoriesPage" Grid.Column="1" Margin="32,27,32,24" MaxWidth="1040" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />

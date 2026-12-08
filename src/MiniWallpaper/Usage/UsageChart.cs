@@ -8,21 +8,36 @@ namespace MiniWallpaper.Usage;
 
 public sealed class UsageChart : FrameworkElement
 {
-    private static readonly Brush GridBrush = Brush("#343A45");
-    private static readonly Brush TextBrush = Brush("#AAB3C3");
-    private static readonly Brush[] Palette = [Brush("#8DAEFA"), Brush("#75C6B6"), Brush("#DBAB72"), Brush("#B69EEB")];
-    private static readonly Brush Unclassified = Brush("#768397");
-    private static readonly Typeface Labels = new("Segoe UI");
+    private const double Left = 40;
+    private const double Right = 3;
+    private static readonly Pen GridPen = new(ChartBrush("#2B313B"), 1);
+    private static readonly Brush TextBrush = ChartBrush("#A7AFBD");
+    private static readonly Brush SelectionBrush = ChartBrush("#202B3E");
+    private static readonly Brush[] Palette = [ChartBrush("#88A9EA"), ChartBrush("#80B5A9"), ChartBrush("#C59F7E"), ChartBrush("#A996C8")];
+    private static readonly Brush Unclassified = ChartBrush("#727E90");
+    private static readonly Typeface Labels = new("Segoe UI, Microsoft YaHei UI");
+    private static readonly double[] ScaleSteps = [15d, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
     private IReadOnlyList<UsageColumn> columns = [];
     private bool week;
+    private bool trend;
     private int selection = -1;
 
-    internal void SetReport(UsageReport report)
+    internal void SetReport(UsageReport report) => SetSeries(report.Columns, report.Range.Days > 1, false);
+
+    internal void SetTrend(UsageReport report, string? categoryId) =>
+        SetSeries(categoryId is null ? report.Columns : report.Columns.Select(column => column with
+        {
+            Groups = column.Groups.Where(group => (group.Category?.Id ?? "") == categoryId).ToArray(),
+        }).ToArray(), true, true);
+
+    private void SetSeries(IReadOnlyList<UsageColumn> values, bool weekly, bool drawTrend)
     {
-        columns = report.Columns;
-        week = report.Range.Days > 1;
+        columns = values;
+        week = weekly;
+        trend = drawTrend;
         if (selection >= columns.Count)
             selection = -1;
+        UpdateSelectionText();
         InvalidateVisual();
     }
 
@@ -32,58 +47,80 @@ public sealed class UsageChart : FrameworkElement
     protected override void OnRender(DrawingContext drawing)
     {
         base.OnRender(drawing);
-        if (columns.Count == 0 || ActualWidth < 140 || ActualHeight < 70)
+        if (columns.Count == 0 || ActualWidth < 140 || ActualHeight < 65)
             return;
 
-        const double left = 38;
-        const double top = 8;
+        const double top = 9;
         var bottom = ActualHeight - 23;
-        var width = ActualWidth - left - 4;
+        var width = ActualWidth - Left - Right;
         var unit = width / columns.Count;
         var max = columns.Max(column => column.Ticks) / (double)TimeSpan.TicksPerMinute;
-        var limit = new[] { 15d, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440 }.FirstOrDefault(value => value >= max, max);
-        var pen = new Pen(GridBrush, 1);
+        var limit = ScaleSteps.FirstOrDefault(value => value >= max, max);
+        var scale = (bottom - top) / (limit * TimeSpan.TicksPerMinute);
         drawing.DrawRectangle(Brushes.Transparent, null, new(0, 0, ActualWidth, ActualHeight));
 
         for (var step = 0; step < 3; step++)
         {
             var y = bottom - (bottom - top) * step / 2;
-            drawing.DrawLine(pen, new(left, y), new(ActualWidth - 4, y));
+            drawing.DrawLine(GridPen, new(Left, y), new(ActualWidth - Right, y));
             var minutes = limit * step / 2;
-            var label = minutes >= 60 ? $"{minutes / 60:0.#}h" : $"{minutes:0.#}m";
-            DrawLabel(drawing, label, 0, y - 7, rightEdge: left - 7);
+            DrawLabel(this, drawing, minutes >= 60 ? $"{minutes / 60:0.#}h" : $"{minutes:0.#}m", Left - 7, y - 7, alignRight: true);
         }
 
+        Point[] points = trend ? new Point[columns.Count] : [];
         for (var i = 0; i < columns.Count; i++)
         {
-            var center = left + (i + .5) * unit;
-            var barWidth = Math.Min(unit * (week ? .55 : .64), 66);
+            var center = Left + (i + .5) * unit;
+            var barWidth = Math.Min(unit * (week ? .52 : .61), 58);
+            var column = columns[i];
             if (i == selection)
-                drawing.DrawRectangle(Brush("#202C44"), null, new(left + i * unit, top, unit, bottom - top));
+                drawing.DrawRoundedRectangle(SelectionBrush, null, new(Left + i * unit + 2, top, unit - 4, bottom - top), 5, 5);
 
-            var y = bottom;
-            if (!week)
-            {
-                var height = TimeSpan.FromTicks(columns[i].Ticks).TotalMinutes / limit * (bottom - top);
-                drawing.DrawRectangle(Palette[0], null, new(center - barWidth / 2, y - height, barWidth, height));
-            }
-            foreach (var group in week ? columns[i].Groups : [])
-            {
-                var height = group.Duration.TotalMinutes / limit * (bottom - top);
-                drawing.DrawRectangle(ColorFor(group.Category), null, new(center - barWidth / 2, y - height, barWidth, height));
-                y -= height;
-            }
+            if (trend)
+                points[i] = new(center, bottom - column.Ticks * scale);
+            else if (column.Ticks > 0)
+                DrawBar(drawing, column, center, bottom, barWidth, scale);
 
             if (week || i % 4 == 0)
-                DrawLabel(drawing, columns[i].Label, center, bottom + 5, centered: true);
+                DrawLabel(this, drawing, column.Label, center, bottom + 6);
         }
+
+        if (trend)
+        {
+            var stroke = new Pen(Palette[0], 2) { LineJoin = PenLineJoin.Round };
+            for (var i = 1; i < points.Length; i++)
+                drawing.DrawLine(stroke, points[i - 1], points[i]);
+            for (var i = 0; i < points.Length; i++)
+                drawing.DrawEllipse(i == selection ? Brushes.White : Palette[0], null, points[i], i == selection ? 4 : 2.7, i == selection ? 4 : 2.7);
+        }
+    }
+
+    private void DrawBar(DrawingContext drawing, UsageColumn column, double center, double bottom, double width, double scale)
+    {
+        var height = column.Ticks * scale;
+        var rect = new Rect(center - width / 2, bottom - height, width, height);
+        if (!week)
+        {
+            drawing.DrawRoundedRectangle(Palette[0], null, rect, 3, 3);
+            return;
+        }
+
+        drawing.PushClip(new RectangleGeometry(rect, 3, 3));
+        var y = bottom;
+        foreach (var group in column.Groups)
+        {
+            var part = group.Duration.Ticks * scale;
+            y -= part;
+            drawing.DrawRectangle(ColorFor(group.Category), null, new(rect.Left, y, width, part));
+        }
+        drawing.Pop();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (columns.Count > 0 && ActualWidth > 42)
-            Select(Math.Clamp((int)((e.GetPosition(this).X - 38) * columns.Count / (ActualWidth - 42)), 0, columns.Count - 1));
+        if (columns.Count > 0 && ActualWidth > Left + Right)
+            Select(Math.Clamp((int)((e.GetPosition(this).X - Left) * columns.Count / (ActualWidth - Left - Right)), 0, columns.Count - 1));
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
@@ -107,17 +144,22 @@ public sealed class UsageChart : FrameworkElement
         if (index == selection)
             return;
         selection = index;
-        var label = index < 0 ? "" : $"{columns[index].Detail}  {FormatDuration(TimeSpan.FromTicks(columns[index].Ticks))}";
-        ToolTip = index < 0 ? null : label;
-        AutomationProperties.SetHelpText(this, label);
+        UpdateSelectionText();
         InvalidateVisual();
     }
 
-    private void DrawLabel(DrawingContext drawing, string text, double x, double y, bool centered = false, double? rightEdge = null)
+    private void UpdateSelectionText()
+    {
+        var label = selection < 0 ? "" : $"{columns[selection].Detail}　{FormatDuration(TimeSpan.FromTicks(columns[selection].Ticks))}";
+        ToolTip = selection < 0 ? null : label;
+        AutomationProperties.SetHelpText(this, label);
+    }
+
+    internal static void DrawLabel(Visual owner, DrawingContext drawing, string text, double x, double y, bool alignRight = false)
     {
         var label = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            Labels, 11, TextBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        drawing.DrawText(label, new(rightEdge is double right ? right - label.Width : centered ? x - label.Width / 2 : x, y));
+            Labels, 11, TextBrush, VisualTreeHelper.GetDpi(owner).PixelsPerDip);
+        drawing.DrawText(label, new(x - label.Width * (alignRight ? 1 : .5), y));
     }
 
     internal static string FormatDuration(TimeSpan time)
@@ -131,7 +173,7 @@ public sealed class UsageChart : FrameworkElement
             : $"{(int)time.TotalMinutes} 分钟";
     }
 
-    private static Brush Brush(string color)
+    internal static Brush ChartBrush(string color)
     {
         var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
         brush.Freeze();

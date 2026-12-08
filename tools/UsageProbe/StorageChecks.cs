@@ -53,6 +53,11 @@ internal static class StorageChecks
         Program.Check(report.Total == TimeSpan.FromMinutes(5) && report.Rankings.Single().Category?.Name == "阅读"
             && report.Days.Select(day => day.Duration.TotalMinutes).SequenceEqual(new[] { 1d, 4d }),
             "report recomputes current categories, merges live rows and splits the local day correctly");
+        Program.Check(report.Hours.Count == 7 && report.Hours.All(day => day.Hours.Count == 24)
+            && report.Hours[^2].Hours[23].Single().Duration == TimeSpan.FromMinutes(1)
+            && report.Hours[^1].Hours[0].Single().Duration == TimeSpan.FromMinutes(4)
+            && report.Hours.SelectMany(day => day.Hours).SelectMany(hour => hour).Sum(group => group.Duration.Ticks) == report.Total.Ticks,
+            "the heatmap uses the original day and hour slices with no change to reported totals");
         var today = UsageRange.Current(1, afterMidnight, zone);
         var daily = UsageReport.Build(today, await store.ReadSpansAsync(today), [], reloaded.Apps.ToDictionary(item => item.Key), reloaded.Categories);
         Program.Check(daily.Total == TimeSpan.FromMinutes(4) && daily.Columns[0].Ticks == daily.Total.Ticks,
