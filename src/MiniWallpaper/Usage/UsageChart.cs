@@ -13,8 +13,9 @@ public sealed class UsageChart : FrameworkElement
     private static readonly Pen GridPen = new(ChartBrush("#2B313B"), 1);
     private static readonly Brush TextBrush = ChartBrush("#A7AFBD");
     private static readonly Brush SelectionBrush = ChartBrush("#202B3E");
-    private static readonly Brush[] Palette = [ChartBrush("#88A9EA"), ChartBrush("#80B5A9"), ChartBrush("#C59F7E"), ChartBrush("#A996C8")];
-    private static readonly Brush Unclassified = ChartBrush("#727E90");
+    internal static readonly Brush Highlight = ChartBrush("#2196FF");
+    private static readonly Brush[] Palette = [Highlight, ChartBrush("#42C8A1"), ChartBrush("#FF685E"), ChartBrush("#FFAF2A")];
+    private static readonly Brush Unclassified = ChartBrush("#656E7D");
     private static readonly Typeface Labels = new("Segoe UI, Microsoft YaHei UI");
     private static readonly double[] ScaleSteps = [15d, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
     private IReadOnlyList<UsageColumn> columns = [];

@@ -13,7 +13,7 @@ public sealed class UsageHeatmap : FrameworkElement
     private const double Top = 21;
     private const double Gap = 4;
     private static readonly CultureInfo Chinese = CultureInfo.GetCultureInfo("zh-CN");
-    private static readonly Brush Empty = UsageChart.ChartBrush("#252A32");
+    private static readonly Brush Empty = UsageChart.ChartBrush("#22262D");
     private static readonly Pen Outline = new(UsageChart.ChartBrush("#9DBAFF"), 1);
     private IReadOnlyList<UsageHourRow> rows = [];
     private int selected = -1;
@@ -56,7 +56,7 @@ public sealed class UsageHeatmap : FrameworkElement
         var ticks = groups.Sum(group => group.Duration.Ticks);
         if (ticks > 0)
         {
-            var bar = Math.Clamp(cell.Height * ticks / TimeSpan.TicksPerHour, Math.Min(2, cell.Height), cell.Height);
+            var bar = Math.Clamp(cell.Height * ticks / TimeSpan.TicksPerHour, Math.Min(3, cell.Height), cell.Height);
             var y = cell.Bottom;
             drawing.PushClip(new RectangleGeometry(cell, 4, 4));
             foreach (var group in groups)
