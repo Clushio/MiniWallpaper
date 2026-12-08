@@ -461,25 +461,25 @@
                     <Button x:Name="UsageToggle" Style="{StaticResource UsageButton}" Content="开始记录" Click="ToggleUsage" />
                 </StackPanel>
                 <StackPanel>
-                    <RadioButton GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Usage" IsChecked="True" Click="NavigatePage" AutomationProperties.Name="使用概览">
+                    <RadioButton x:Name="UsagePageNav" GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Usage" IsChecked="True" Click="NavigatePage" AutomationProperties.Name="使用概览">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D9;" Width="23" VerticalAlignment="Center" />
                             <TextBlock Text="使用概览" FontWeight="SemiBold" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Categories" Click="NavigatePage" AutomationProperties.Name="应用分类" Margin="0,3,0,0">
+                    <RadioButton x:Name="CategoriesPageNav" GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Categories" Click="NavigatePage" AutomationProperties.Name="应用分类" Margin="0,3,0,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8EC;" Width="23" VerticalAlignment="Center" />
                             <TextBlock Text="应用分类" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Wallpaper" Click="NavigatePage" AutomationProperties.Name="壁纸" Margin="0,3,0,0">
+                    <RadioButton x:Name="WallpaperPageNav" GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Wallpaper" Click="NavigatePage" AutomationProperties.Name="壁纸" Margin="0,3,0,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEB9F;" Width="23" VerticalAlignment="Center" />
                             <TextBlock Text="壁纸" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Settings" Click="NavigatePage" AutomationProperties.Name="设置" Margin="0,3,0,0">
+                    <RadioButton x:Name="SettingsPageNav" GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Settings" Click="NavigatePage" AutomationProperties.Name="设置" Margin="0,3,0,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" Width="23" VerticalAlignment="Center" />
                             <TextBlock Text="设置" />
@@ -637,81 +637,121 @@
                 <TextBlock x:Name="UsageCatalogStatus" Foreground="#FFC4C7" Margin="0,5,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </Grid>
-        <ScrollViewer x:Name="PreferencesPanel" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel MaxWidth="790" Margin="30,26,30,24">
-                <TextBlock Text="设置" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,19" AutomationProperties.HeadingLevel="Level1" />
-                <Border Style="{StaticResource UsageCard}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="记录与隐私" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12" />
-                        <DockPanel Margin="0,0,0,13">
-                            <Button x:Name="UsageSettingsToggle" DockPanel.Dock="Right" Style="{StaticResource UsageButton}" Click="ToggleUsage" />
+        <Grid x:Name="PreferencesPanel" Grid.Column="1" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="150" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0" Padding="12,4,12,16">
+                <StackPanel>
+                    <RadioButton x:Name="SettingsRecordNav" GroupName="SettingsNavigation" Tag="Recording" Content="记录与隐私"
+                                 Style="{StaticResource UsageNav}" IsChecked="True" Click="ChangeSettingsSection" />
+                    <RadioButton GroupName="SettingsNavigation" Tag="Data" Content="数据管理"
+                                 Style="{StaticResource UsageNav}" Click="ChangeSettingsSection" />
+                    <RadioButton GroupName="SettingsNavigation" Tag="Startup" Content="常规与启动"
+                                 Style="{StaticResource UsageNav}" Click="ChangeSettingsSection" />
+                    <RadioButton GroupName="SettingsNavigation" Tag="Wallpaper" Content="壁纸播放"
+                                 Style="{StaticResource UsageNav}" Click="ChangeSettingsSection" />
+                </StackPanel>
+            </Border>
+            <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="23,4,19,22">
+                    <StackPanel x:Name="SettingsRecording">
+                        <TextBlock Text="记录与隐私" Style="{StaticResource SettingsHeading}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <Button x:Name="UsageSettingsToggle" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                    Style="{StaticResource FlatButton}" Click="ToggleUsage" />
                             <StackPanel Margin="0,0,10,0">
-                                <TextBlock Text="应用使用记录" FontWeight="SemiBold" />
-                                <TextBlock x:Name="UsageSettingsStatus" Foreground="{StaticResource UsageMuted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock Text="应用使用记录" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock x:Name="UsageSettingsStatus" Style="{StaticResource SettingsHint}" AutomationProperties.LiveSetting="Polite" />
                             </StackPanel>
                         </DockPanel>
-                        <DockPanel>
-                            <ComboBox x:Name="UsageIdleChoice" DockPanel.Dock="Right" Style="{StaticResource UsageCombo}" Width="110"
-                                      SelectionChanged="UsageIdleChanged" AutomationProperties.Name="默认空闲阈值">
-                                <ComboBoxItem Content="1 分钟" />
-                                <ComboBoxItem Content="3 分钟" />
-                                <ComboBoxItem Content="5 分钟" />
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <ComboBox x:Name="UsageIdleChoice" DockPanel.Dock="Right" Style="{StaticResource UsageCombo}" Width="104"
+                                      SelectionChanged="UsageIdleChanged" VerticalAlignment="Center" AutomationProperties.Name="默认空闲阈值">
+                                <ComboBoxItem Content="1 分钟" /><ComboBoxItem Content="3 分钟" /><ComboBoxItem Content="5 分钟" />
                             </ComboBox>
                             <StackPanel Margin="0,0,10,0">
-                                <TextBlock Text="默认空闲阈值" FontWeight="SemiBold" />
-                                <TextBlock Text="指定应用可以在「应用详情」设置更长的空闲阈值。" Foreground="{StaticResource UsageMuted}" TextWrapping="Wrap" />
+                                <TextBlock Text="默认空闲阈值" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="可在应用详情中为阅读器或播放器设置更长的时间。" Style="{StaticResource SettingsHint}" />
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource UsageCard}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="数据管理" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,9" />
-                        <TextBlock Text="使用记录保存在此设备" Foreground="{StaticResource UsageMuted}" />
-                        <TextBox x:Name="UsageDataPath" Style="{StaticResource Field}" IsReadOnly="True" Margin="0,6,0,11"
+                    <StackPanel x:Name="SettingsData" Visibility="Collapsed">
+                        <TextBlock Text="数据管理" Style="{StaticResource SettingsHeading}" />
+                        <TextBlock Text="使用记录位置" Style="{StaticResource SettingsLabel}" />
+                        <TextBox x:Name="UsageDataPath" Style="{StaticResource FlatField}" IsReadOnly="True" Margin="0,7,0,12"
                                  AutomationProperties.Name="使用记录保存位置" />
-                        <StackPanel Orientation="Horizontal">
-                            <Button Style="{StaticResource UsageButton}" Content="导出近 7 天 CSV" Click="ExportUsage" />
-                            <Button Style="{StaticResource UsageButton}" Content="清除使用记录…" Margin="8,0,0,0" Click="ClearUsageHistory" />
-                        </StackPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="导出 CSV" Click="ExportUsage" VerticalAlignment="Center" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="导出使用记录" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="导出最近 7 天的应用使用时长。" Style="{StaticResource SettingsHint}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource DangerButton}" Content="清除记录…" Click="ClearUsageHistory" VerticalAlignment="Center" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="清除使用记录" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="保留应用分类和记录设置。" Style="{StaticResource SettingsHint}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock x:Name="UsageDataStatus" Style="{StaticResource SettingsHint}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource UsageCard}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="常规与启动" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,9" />
-                        <CheckBox x:Name="StartupCheckBox" Style="{StaticResource DarkCheck}" Content="开机启动" Click="StartupSettingChanged" />
-                        <TextBlock Text="登录 Windows 后在托盘启动，保留上次的记录状态。" Foreground="{StaticResource UsageMuted}"
-                                   Margin="23,6,0,0" TextWrapping="Wrap" />
-                        <TextBlock x:Name="StartupNotice" Foreground="#FFA8B4" FontSize="12" TextWrapping="Wrap" Margin="23,5,0,0"
+                    <StackPanel x:Name="SettingsStartup" Visibility="Collapsed">
+                        <TextBlock Text="常规与启动" Style="{StaticResource SettingsHeading}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="StartupCheckBox" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}"
+                                      Click="StartupSettingChanged" AutomationProperties.Name="开机启动" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="开机启动" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="登录 Windows 后在托盘启动，沿用上次的记录状态。" Style="{StaticResource SettingsHint}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock x:Name="StartupNotice" Foreground="{StaticResource DangerInkBrush}" TextWrapping="Wrap"
                                    Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource UsageCard}">
-                    <StackPanel>
-                        <TextBlock Text="壁纸播放" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,9" />
-                        <CheckBox x:Name="ReducedDesktopRenderingCheckBox" Style="{StaticResource DarkCheck}"
-                                  Content="均衡渲染" Click="DesktopRenderingPreferenceChanged" />
-                        <TextBlock Text="桌面输出最多 30 FPS，限制在 1080p 范围内。" Foreground="{StaticResource UsageMuted}" Margin="23,6,0,0" TextWrapping="Wrap" />
-                        <TextBlock x:Name="DesktopRenderingInfo" Foreground="{StaticResource UsageMuted}" Margin="23,7,0,0" TextWrapping="Wrap" />
-                        <CheckBox x:Name="PauseInFullscreenCheckBox" Style="{StaticResource DarkCheck}"
-                                  Content="全屏时暂停壁纸" Margin="0,12,0,0" Click="FullscreenPausePreferenceChanged" />
-                        <CheckBox x:Name="ConfirmRemovalCheckBox" Style="{StaticResource DarkCheck}"
-                                  Content="移除壁纸前询问" Margin="0,9,0,0" Click="RemovalPreferenceChanged" />
-                        <TextBlock Text="壁纸库保存位置" FontWeight="SemiBold" Margin="0,16,0,6" />
-                        <TextBox x:Name="LibraryPathBox" Style="{StaticResource Field}" IsReadOnly="True" TextWrapping="Wrap"
+                    <StackPanel x:Name="SettingsWallpaper" Visibility="Collapsed">
+                        <TextBlock Text="壁纸播放" Style="{StaticResource SettingsHeading}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="ReducedDesktopRenderingCheckBox" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}"
+                                      Click="DesktopRenderingPreferenceChanged" AutomationProperties.Name="均衡渲染" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="均衡渲染" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="桌面最多 30 FPS，输出尺寸最高 1080p。" Style="{StaticResource SettingsHint}" />
+                                <TextBlock x:Name="DesktopRenderingInfo" Style="{StaticResource SettingsHint}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="PauseInFullscreenCheckBox" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}"
+                                      Click="FullscreenPausePreferenceChanged" AutomationProperties.Name="全屏时暂停壁纸" />
+                            <TextBlock Text="全屏时暂停壁纸" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="ConfirmRemovalCheckBox" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}"
+                                      Click="RemovalPreferenceChanged" AutomationProperties.Name="移除壁纸前询问" />
+                            <TextBlock Text="移除壁纸前询问" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <TextBlock Text="壁纸库保存位置" Style="{StaticResource SettingsLabel}" Margin="0,13,0,0" />
+                        <TextBox x:Name="LibraryPathBox" Style="{StaticResource FlatField}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,7,0,9"
                                  AutomationProperties.Name="当前壁纸库位置" />
-                        <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
-                            <Button x:Name="ChooseLibraryButton" Style="{StaticResource UsageButton}" Content="更换位置…" Click="ChooseLibrary" />
-                            <Button x:Name="DefaultLibraryButton" Style="{StaticResource UsageButton}" Content="恢复默认位置" Margin="8,0,0,0" Click="RestoreDefaultLibrary" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="ChooseLibraryButton" Style="{StaticResource FlatButton}" Content="更换位置…" Click="ChooseLibrary" />
+                            <Button x:Name="DefaultLibraryButton" Style="{StaticResource FlatButton}" Content="恢复默认位置" Margin="8,0,0,0" Click="RestoreDefaultLibrary" />
                         </StackPanel>
-                        <TextBlock x:Name="LibraryStatus" Foreground="{StaticResource UsageMuted}" Margin="0,6,0,0"
-                                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="LibraryStatus" Style="{StaticResource SettingsHint}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
-                </Border>
-                <TextBlock x:Name="SettingsNotice" Foreground="#FFA8B4" Margin="0,8,0,0" TextWrapping="Wrap"
-                           Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
-        </ScrollViewer>
+                    <TextBlock x:Name="SettingsNotice" Foreground="{StaticResource DangerInkBrush}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
         <Grid x:Name="WallpaperPage" Grid.Column="1" Margin="32,27,32,24" MaxWidth="1200" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />

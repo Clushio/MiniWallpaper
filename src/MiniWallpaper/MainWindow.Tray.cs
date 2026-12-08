@@ -145,6 +145,7 @@ public partial class MainWindow
             return;
         }
 
+        settingsWindow?.Close();
         StopPreview();
         Hide();
     }

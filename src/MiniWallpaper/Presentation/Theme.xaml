@@ -74,4 +74,45 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <Style x:Key="SettingsHeading" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,14" /><Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+    </Style>
+    <Style x:Key="SettingsLabel" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="SettingsHint" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource SecondaryInkBrush}" /><Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <Style x:Key="SettingsRow" TargetType="DockPanel">
+        <Setter Property="MinHeight" Value="37" /><Setter Property="Margin" Value="0,10,0,10" />
+    </Style>
+    <Style x:Key="SettingsSwitch" TargetType="CheckBox">
+        <Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Track" Width="35" Height="20" Background="{StaticResource RaisedBrush}" CornerRadius="10"
+                            BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" Padding="3,0">
+                        <Ellipse x:Name="Knob" Width="12" Height="12" HorizontalAlignment="Left" Fill="{StaticResource SecondaryInkBrush}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{StaticResource OnAccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource InkBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource SecondaryInkBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Track" Property="Opacity" Value=".43" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

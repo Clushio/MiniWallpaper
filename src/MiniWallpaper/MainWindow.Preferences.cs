@@ -8,6 +8,66 @@ namespace MiniWallpaper;
 
 public partial class MainWindow
 {
+    private PopupWindow? settingsWindow;
+
+    private void ShowPreferences()
+    {
+        SettingsPageNav.IsChecked = true;
+        if (settingsWindow is { } existing)
+        {
+            existing.Activate();
+            return;
+        }
+
+        InitializeStartupSetting();
+        UpdatePreferencesControls();
+        if (PreferencesPanel.Parent is Panel host)
+            host.Children.Remove(PreferencesPanel);
+        PreferencesPanel.Visibility = Visibility.Visible;
+
+        var workArea = SystemParameters.WorkArea;
+        var popup = new PopupWindow("设置", this, Math.Min(650, workArea.Width - 24))
+        {
+            Height = Math.Min(510, workArea.Height - 24),
+            SizeToContent = SizeToContent.Manual,
+            InitialFocus = SettingsRecordNav,
+        };
+        popup.Body.Margin = new Thickness(0, 3, 0, 0);
+        popup.Body.Content = PreferencesPanel;
+        popup.Closed += (_, _) =>
+        {
+            popup.Body.Content = null;
+            PreferencesPanel.Visibility = Visibility.Collapsed;
+            settingsWindow = null;
+            var active = appPage switch
+            {
+                AppPage.Categories => CategoriesPageNav,
+                AppPage.Wallpaper => WallpaperPageNav,
+                _ => UsagePageNav,
+            };
+            active.IsChecked = true;
+        };
+        settingsWindow = popup;
+        popup.Show();
+        UpdateRenderingInfo();
+    }
+
+    private void ChangeSettingsSection(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string section })
+            return;
+        SettingsRecording.Visibility = section == "Recording" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsData.Visibility = section == "Data" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsStartup.Visibility = section == "Startup" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsWallpaper.Visibility = section == "Wallpaper" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsScroll.ScrollToTop();
+        if (section == "Wallpaper")
+        {
+            ResetRenderingSample();
+            UpdateRenderingInfo();
+        }
+    }
+
     private void UpdatePreferencesControls()
     {
         LibraryPathBox.Text = library.Root;
@@ -33,7 +93,7 @@ public partial class MainWindow
         var picker = new OpenFolderDialog { Title = "选择壁纸库保存位置", Multiselect = false };
         if (Directory.Exists(library.Root))
             picker.InitialDirectory = library.Root;
-        if (picker.ShowDialog(this) == true)
+        if (picker.ShowDialog(settingsWindow ?? (Window)this) == true)
             await ChangeLibraryAsync(picker.FolderName);
     }
 
@@ -57,7 +117,7 @@ public partial class MainWindow
 
             var destination = new WallpaperLibrary(location);
             var existing = WallpaperLibrary.HasData(location);
-            if (existing && !automatic && !PopupWindow.Confirm(this, "切换壁纸库",
+            if (existing && !automatic && !PopupWindow.Confirm(settingsWindow ?? (Window)this, "切换壁纸库",
                 "目标目录已有壁纸库。切换后会显示目标库的内容，当前库会保留。", "切换"))
                 return;
 

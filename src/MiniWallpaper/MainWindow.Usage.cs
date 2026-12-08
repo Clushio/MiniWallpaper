@@ -69,20 +69,17 @@ public partial class MainWindow
 
     private void SwitchPage(AppPage target)
     {
+        if (target == AppPage.Settings)
+        {
+            ShowPreferences();
+            return;
+        }
         if (appPage == AppPage.Wallpaper && target != AppPage.Wallpaper)
             StopPreview();
         appPage = target;
         UsagePage.Visibility = target == AppPage.Usage ? Visibility.Visible : Visibility.Collapsed;
         CategoriesPage.Visibility = target == AppPage.Categories ? Visibility.Visible : Visibility.Collapsed;
         WallpaperPage.Visibility = target == AppPage.Wallpaper ? Visibility.Visible : Visibility.Collapsed;
-        PreferencesPanel.Visibility = target == AppPage.Settings ? Visibility.Visible : Visibility.Collapsed;
-        if (target == AppPage.Settings)
-        {
-            InitializeStartupSetting();
-            UpdatePreferencesControls();
-            ResetRenderingSample();
-            UpdateRenderingInfo();
-        }
         UpdateUsageRefresh();
     }
 
@@ -426,7 +423,7 @@ public partial class MainWindow
             Title = "导出近 7 天使用时间", Filter = "CSV 文件|*.csv", AddExtension = true,
             FileName = $"MiniWallpaper-使用时间-{DateTime.Today:yyyy-MM-dd}.csv",
         };
-        if (picker.ShowDialog(this) != true)
+        if (picker.ShowDialog(Window.GetWindow((DependencyObject)sender) ?? this) != true)
             return;
         try
         {
@@ -435,9 +432,9 @@ public partial class MainWindow
             foreach (var row in report.Days)
                 text.Append(CultureInfo.InvariantCulture, $"{row.Date:yyyy-MM-dd},{Csv(row.App.Name)},{Csv(row.Category?.Name ?? "未分类")},{row.Duration.TotalSeconds:F3}\r\n");
             await File.WriteAllTextAsync(picker.FileName, text.ToString(), new UTF8Encoding(true));
-            UsageSettingsStatus.Text = "已导出近 7 天使用时间。";
+            UsageDataStatus.Text = "已导出近 7 天使用时间。";
         }
-        catch (Exception error) when (UsageService.IsStorageError(error)) { UsageSettingsStatus.Text = "无法导出使用时间。"; }
+        catch (Exception error) when (UsageService.IsStorageError(error)) { UsageDataStatus.Text = "无法导出使用时间。"; }
     }
 
     private static string Csv(string value)
@@ -455,7 +452,7 @@ public partial class MainWindow
             return;
         await usage.ClearAsync();
         if (usage.Error is null)
-            UsageSettingsStatus.Text = "已清除使用记录。";
+            UsageDataStatus.Text = "已清除使用记录。";
     }
 
     private async void FinishUsageClose()
@@ -463,6 +460,7 @@ public partial class MainWindow
         if (usageClosing)
             return;
         usageClosing = true;
+        settingsWindow?.Close();
         usageRefresh.Stop();
         await usage.ShutdownAsync();
         usageClosed = true;
