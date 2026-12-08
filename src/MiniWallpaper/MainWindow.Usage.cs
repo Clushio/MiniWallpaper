@@ -15,6 +15,7 @@ public partial class MainWindow
 {
     private enum AppPage { Usage, Categories, Wallpaper, Settings }
     private readonly UsageService usage;
+    private readonly ApplicationIcons appIcons;
     private readonly DispatcherTimer usageRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
     private AppPage appPage;
     private int usageDays = 1;
@@ -34,7 +35,8 @@ public partial class MainWindow
         public override string ToString() => Name;
     }
 
-    private sealed record UsageRow(UsageApp App, string Initial, string CategoryName, Brush Color, TimeSpan Duration, UsageCategory? Suggestion = null)
+    private sealed record UsageRow(UsageApp App, string Initial, ApplicationIcons.Entry AppIcon, string CategoryName,
+        Brush Color, TimeSpan Duration, UsageCategory? Suggestion = null)
     {
         public string Name => App.Name;
         public string Time => UsageChart.FormatDuration(Duration);
@@ -227,9 +229,9 @@ public partial class MainWindow
         RankingEmpty.Visibility = report.Rankings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static UsageRow MakeRow(UsageApp app, UsageCategory? category, TimeSpan duration) =>
+    private UsageRow MakeRow(UsageApp app, UsageCategory? category, TimeSpan duration) =>
         new(app, app.Name.Length == 0 ? "?" : StringInfo.GetNextTextElement(app.Name).ToUpperInvariant(),
-            category?.Name ?? "未分类", UsageChart.ColorFor(category), duration);
+            appIcons.Get(app.Key), category?.Name ?? "未分类", UsageChart.ColorFor(category), duration);
 
     private void PresentCatalog(UsageReport report)
     {

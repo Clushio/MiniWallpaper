@@ -33,6 +33,7 @@ internal sealed class UsageService
     }
 
     internal event Action? Changed;
+    internal event Action<string, string>? AppUsed;
     internal UsagePreferences Preferences { get; private set; } = new();
     internal IReadOnlyCollection<UsageApp> Apps => apps.Values;
     internal IReadOnlyList<UsageCategory> Categories => categories;
@@ -236,7 +237,11 @@ internal sealed class UsageService
             app = known;
         var idleLimit = TimeSpan.FromMinutes(app?.IdleMinutes ?? Preferences.IdleMinutes);
         if (app is not null && input.Idle < idleLimit)
+        {
             apps.TryAdd(app.Key, app);
+            if (source.ForegroundImagePath is { } path)
+                AppUsed?.Invoke(app.Key, path);
+        }
         timeline.Observe(instant, app?.Key, input.Idle, idleLimit);
     }
 
