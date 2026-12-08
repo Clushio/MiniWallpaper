@@ -1,5 +1,6 @@
 using System.IO;
 using MiniWallpaper.Usage;
+using MiniWallpaper.Presentation;
 
 namespace MiniWallpaper.UsageProbe;
 
@@ -11,6 +12,17 @@ internal static class StorageChecks
         var store = new UsageStore(file);
         var initial = await store.LoadAsync();
         Program.Check(initial.Preferences.Recording == RecordingPreference.Off && !File.Exists(file), "first run requires consent and does not create a database");
+
+        var knownCategories = initial.Categories.ToDictionary(category => category.Id);
+        Program.Check(UsageCategorySuggestions.Find(new("exe:winword", "Word"), knownCategories)?.Id == "work"
+            && UsageCategorySuggestions.Find(new("exe:qq", "QQ"), knownCategories)?.Id == "communication"
+            && UsageCategorySuggestions.Find(new("exe:chrome", "Chrome"), knownCategories) is null,
+            "offline suggestions identify known apps without guessing browser activity");
+        Program.Check(UsageCategorySuggestions.Find(new("exe:winword", "Word", "study"), knownCategories) is null,
+            "suggestions never replace an assigned category");
+        knownCategories.Remove("work");
+        Program.Check(UsageCategorySuggestions.Find(new("exe:winword", "Word"), knownCategories) is null,
+            "suggestions respect a removed category");
 
         await store.SavePreferencesAsync(new(RecordingPreference.Enabled, 3));
         var app = new UsageApp("exe:reader", "Reader");

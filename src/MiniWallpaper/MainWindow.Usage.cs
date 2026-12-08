@@ -23,6 +23,7 @@ public partial class MainWindow
     private bool usageReading;
     private bool refreshUsageAgain;
     private bool showAllRankings;
+    private bool applyingSuggestions;
     private bool usageClosing;
     private bool usageClosed;
     private UsageReport? currentUsageReport;
@@ -33,10 +34,11 @@ public partial class MainWindow
         public override string ToString() => Name;
     }
 
-    private sealed record UsageRow(UsageApp App, string Initial, string CategoryName, Brush Color, TimeSpan Duration)
+    private sealed record UsageRow(UsageApp App, string Initial, string CategoryName, Brush Color, TimeSpan Duration, UsageCategory? Suggestion = null)
     {
         public string Name => App.Name;
         public string Time => UsageChart.FormatDuration(Duration);
+        public string CategoryLabel => Suggestion is { } suggestion ? $"建议 {suggestion.Name}" : CategoryName;
     }
 
     private void ConfigureUsageUi()
@@ -236,7 +238,7 @@ public partial class MainWindow
         var durations = report.Rankings.ToDictionary(row => row.App.Key, row => row.Duration);
         var categories = usage.Categories.ToDictionary(category => category.Id);
         catalogRows = usage.Apps.Select(app => MakeRow(app, app.CategoryId is null ? null : categories.GetValueOrDefault(app.CategoryId),
-                durations.GetValueOrDefault(app.Key)))
+                durations.GetValueOrDefault(app.Key)) with { Suggestion = UsageCategorySuggestions.Find(app, categories) })
             .OrderByDescending(row => row.Duration).ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         if (usage.Error is null)
             UsageCatalogStatus.Text = "";
@@ -270,6 +272,10 @@ public partial class MainWindow
         AssignCategoryButton.IsEnabled = !usage.Busy && count > 0;
         UsageDetailsButton.IsEnabled = !usage.Busy && count == 1;
         UsageSelection.Text = count == 0 ? "选择应用后归类" : $"已选 {count} 个应用";
+        var suggestions = catalogRows.Count(row => row.Suggestion is not null);
+        ApplyUsageSuggestions.Visibility = suggestions > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ApplyUsageSuggestions.Content = $"采纳 {suggestions} 条建议";
+        ApplyUsageSuggestions.IsEnabled = !usage.Busy && !applyingSuggestions;
     }
 
     private void UsageFilterChanged(object sender, RoutedEventArgs e) => FilterUsageCatalog();
@@ -310,6 +316,33 @@ public partial class MainWindow
         var selected = UsageCatalog.SelectedItems.Cast<UsageRow>().Select(row => row.App).ToArray();
         if (selected.Length > 0 && CategoryAssignment.SelectedValue is string id)
             await usage.AssignCategoryAsync(selected, id.Length == 0 ? null : id);
+    }
+
+    private async void ApplySuggestedCategories(object sender, RoutedEventArgs e)
+    {
+        if (usage.Busy || applyingSuggestions)
+            return;
+
+        applyingSuggestions = true;
+        RefreshSelectionActions();
+        try
+        {
+            var categories = usage.Categories.ToDictionary(category => category.Id);
+            var groups = usage.Apps.Select(app => (App: app, Suggestion: UsageCategorySuggestions.Find(app, categories)))
+                .Where(row => row.Suggestion is not null).GroupBy(row => row.Suggestion!.Id).ToArray();
+            foreach (var group in groups)
+            {
+                await usage.AssignCategoryAsync(group.Select(row => row.App).ToArray(), group.Key);
+                if (usage.Error is not null)
+                    break;
+            }
+            RequestUsageRefresh();
+        }
+        finally
+        {
+            applyingSuggestions = false;
+            RefreshSelectionActions();
+        }
     }
 
     private void ToggleCategoryManagement(object sender, RoutedEventArgs e) =>

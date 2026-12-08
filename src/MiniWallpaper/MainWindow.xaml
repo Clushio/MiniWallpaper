@@ -421,7 +421,7 @@
                            TextTrimming="CharacterEllipsis" Margin="0,0,9,0" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse Width="7" Height="7" Fill="{Binding Color}" Margin="0,0,7,0" />
-                    <TextBlock Text="{Binding CategoryName}" Foreground="{StaticResource UsageMuted}" MaxWidth="96" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding CategoryLabel}" Foreground="{StaticResource SecondaryInkBrush}" MaxWidth="96" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <TextBlock Grid.Column="3" Text="{Binding Time}" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" />
             </Grid>
@@ -580,7 +580,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Grid x:Name="CategoriesPage" Grid.Column="1" Margin="30,26,30,25" MaxWidth="1040" Visibility="Collapsed">
+        <Grid x:Name="CategoriesPage" Grid.Column="1" Margin="32,27,32,24" MaxWidth="1040" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -588,11 +588,18 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <DockPanel Margin="0,0,0,19">
-                <Button DockPanel.Dock="Right" Style="{StaticResource UsageButton}" Content="管理分类" Click="ToggleCategoryManagement" />
-                <TextBlock Text="应用分类" FontSize="27" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
+            <DockPanel Margin="0,0,0,24">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="ApplyUsageSuggestions" Style="{StaticResource AccentButton}" Visibility="Collapsed"
+                            ToolTip="将常用应用归到建议的类别" Margin="0,0,8,0" Click="ApplySuggestedCategories" />
+                    <Button Style="{StaticResource FlatButton}" Content="管理分类" Click="ToggleCategoryManagement" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="应用分类" FontSize="26" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock Text="为应用归类，按用途查看时间分布。" Foreground="{StaticResource SecondaryInkBrush}" Margin="0,4,0,0" />
+                </StackPanel>
             </DockPanel>
-            <Border x:Name="ManageCategoriesPanel" Grid.Row="1" Style="{StaticResource UsageCard}" Padding="12" Visibility="Collapsed" Margin="0,0,0,12">
+            <Border x:Name="ManageCategoriesPanel" Grid.Row="1" Background="{StaticResource SurfaceBrush}" CornerRadius="7" Padding="10" Visibility="Collapsed" Margin="0,0,0,12">
                 <StackPanel Orientation="Horizontal">
                     <ComboBox x:Name="ManageCategoryChoice" Style="{StaticResource UsageCombo}" Width="150" DisplayMemberPath="Name"
                               SelectedValuePath="Id" AutomationProperties.Name="选择要管理的分类" />
@@ -607,7 +614,7 @@
                     <ColumnDefinition Width="150" />
                 </Grid.ColumnDefinitions>
                 <Grid Margin="0,0,10,0">
-                    <TextBox x:Name="UsageSearch" Style="{StaticResource Field}" TextChanged="UsageFilterChanged" AutomationProperties.Name="搜索应用" />
+                    <TextBox x:Name="UsageSearch" Style="{StaticResource FlatField}" TextChanged="UsageFilterChanged" AutomationProperties.Name="搜索应用" />
                     <TextBlock Text="搜索应用" Margin="10,0,0,0" Foreground="{StaticResource UsageMuted}" VerticalAlignment="Center" IsHitTestVisible="False">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -624,7 +631,7 @@
                 <ComboBox x:Name="CategoryFilter" Grid.Column="1" Style="{StaticResource UsageCombo}"
                           DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="UsageFilterChanged" AutomationProperties.Name="按类别筛选" />
             </Grid>
-            <Border Grid.Row="3" Style="{StaticResource UsageCard}" Padding="13,12">
+            <Border Grid.Row="3" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,1" Padding="0,11">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="8,0,8,7">
                         <Grid.ColumnDefinitions>
@@ -645,13 +652,13 @@
                     </Grid>
                 </DockPanel>
             </Border>
-            <StackPanel Grid.Row="4" Margin="0,12,0,0">
+            <StackPanel Grid.Row="4" Margin="0,13,0,0">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="UsageDetailsButton" Style="{StaticResource UsageButton}" Content="应用详情" Click="ViewUsageApp" Margin="0,0,8,0" />
                         <ComboBox x:Name="CategoryAssignment" Style="{StaticResource UsageCombo}" Width="130" DisplayMemberPath="Name" SelectedValuePath="Id"
                                   AutomationProperties.Name="指定分类" />
-                        <Button x:Name="AssignCategoryButton" Style="{StaticResource UsagePrimary}" Content="应用分类" Click="AssignUsageCategory" Margin="8,0,0,0" />
+                        <Button x:Name="AssignCategoryButton" Style="{StaticResource AccentButton}" Content="归类" Click="AssignUsageCategory" Margin="8,0,0,0" />
                     </StackPanel>
                     <TextBlock x:Name="UsageSelection" VerticalAlignment="Center" Foreground="{StaticResource UsageMuted}" />
                 </DockPanel>
