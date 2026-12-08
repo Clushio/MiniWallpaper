@@ -107,10 +107,7 @@ public partial class MainWindow
             RecordingPreference.Paused => "继续记录",
             _ => "暂停记录",
         };
-        UsageStateText.Text = usage.State;
-        UsageStateDot.Fill = preference == RecordingPreference.Enabled && usage.Error is null
-            ? (Brush)FindResource("UsageActive") : (Brush)FindResource("UsageMuted");
-        UsageToggle.Content = action;
+        UpdateRailRecording(preference, action);
         UsageSettingsToggle.Content = action;
         UsageToggle.IsEnabled = UsageStartButton.IsEnabled = UsageSettingsToggle.IsEnabled = !usage.Busy;
         UsageError.Text = usage.Error ?? "";

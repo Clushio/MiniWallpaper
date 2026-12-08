@@ -16,6 +16,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <Resource Include="Assets\MiniWallpaper.ico" />
+    <Content Include="Assets\Lucide.LICENSE.txt" Link="Lucide.LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(NativePlayerPath)" Link="MiniWallpaper.Native.dll"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

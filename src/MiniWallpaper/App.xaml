@@ -6,6 +6,8 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Presentation/Theme.xaml" />
+                <ResourceDictionary Source="Presentation/Glyphs.xaml" />
+                <ResourceDictionary Source="Presentation/NavigationRail.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

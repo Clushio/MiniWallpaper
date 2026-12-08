@@ -443,51 +443,74 @@
 
     <Grid Background="#151920">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="186" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <Border Background="#181D25" BorderBrush="#313846" BorderThickness="0,0,1,0">
-            <DockPanel Margin="13,22,13,15">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="5,0,0,29">
-                    <Image Source="Assets/MiniWallpaper.ico" Width="26" Height="26" Margin="0,0,9,0" />
-                    <TextBlock Text="MiniWallpaper" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" />
-                </StackPanel>
+        <Border x:Name="NavigationRail" Width="58" Background="{StaticResource RailBrush}" ClipToBounds="True"
+                BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="9,13,8,10">
+                <Grid DockPanel.Dock="Top" Height="43" Margin="0,0,0,13">
+                    <Image Source="Assets/MiniWallpaper.ico" Width="26" Height="26" Margin="7,0,0,0" HorizontalAlignment="Left" />
+                </Grid>
                 <StackPanel DockPanel.Dock="Bottom">
-                    <Border Height="1" Background="{StaticResource UsageStroke}" Margin="3,0,3,13" />
-                    <StackPanel Orientation="Horizontal" Margin="5,0,0,10">
-                        <Ellipse x:Name="UsageStateDot" Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,7,0" />
-                        <TextBlock x:Name="UsageStateText" Foreground="{StaticResource UsageMuted}" AutomationProperties.LiveSetting="Polite" />
-                    </StackPanel>
-                    <Button x:Name="UsageToggle" Style="{StaticResource UsageButton}" Content="开始记录" Click="ToggleUsage" />
+                    <Border Height="1" Background="{StaticResource DividerBrush}" Margin="4,0,4,9" />
+                    <DockPanel Margin="0,0,0,5" Height="23">
+                        <Ellipse x:Name="UsageStateDot" DockPanel.Dock="Left" Width="7" Height="7" Margin="16.5,0"
+                                 VerticalAlignment="Center" AutomationProperties.Name="记录状态" />
+                        <TextBlock x:Name="UsageStateText" Style="{StaticResource RailLabel}" Foreground="{StaticResource SecondaryInkBrush}"
+                                   Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </DockPanel>
+                    <Button x:Name="UsageToggle" Style="{StaticResource FlatButton}" Padding="0,6" Click="ToggleUsage">
+                        <DockPanel>
+                            <Rectangle x:Name="UsageToggleGlyph" DockPanel.Dock="Left" Width="16" Height="16" Margin="11,0" Fill="{StaticResource InkBrush}" />
+                            <TextBlock x:Name="UsageToggleLabel" Style="{StaticResource RailLabel}"
+                                       Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
+                        </DockPanel>
+                    </Button>
                 </StackPanel>
                 <StackPanel>
-                    <RadioButton x:Name="UsagePageNav" GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Usage" IsChecked="True" Click="NavigatePage" AutomationProperties.Name="使用概览">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D9;" Width="23" VerticalAlignment="Center" />
-                            <TextBlock Text="使用概览" FontWeight="SemiBold" />
-                        </StackPanel>
+                    <RadioButton x:Name="UsagePageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Usage" IsChecked="True"
+                                 Margin="0,0,0,4" Click="NavigatePage" ToolTip="使用概览" AutomationProperties.Name="使用概览">
+                        <DockPanel>
+                            <Rectangle DockPanel.Dock="Left" Width="18" Height="18" Margin="11,0" OpacityMask="{StaticResource Glyph.Usage}"
+                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            <TextBlock Text="使用概览" Style="{StaticResource RailLabel}"
+                                       Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
+                        </DockPanel>
                     </RadioButton>
-                    <RadioButton x:Name="CategoriesPageNav" GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Categories" Click="NavigatePage" AutomationProperties.Name="应用分类" Margin="0,3,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8EC;" Width="23" VerticalAlignment="Center" />
-                            <TextBlock Text="应用分类" />
-                        </StackPanel>
+                    <RadioButton x:Name="CategoriesPageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Categories"
+                                 Margin="0,0,0,4" Click="NavigatePage" ToolTip="应用分类" AutomationProperties.Name="应用分类">
+                        <DockPanel>
+                            <Rectangle DockPanel.Dock="Left" Width="18" Height="18" Margin="11,0" OpacityMask="{StaticResource Glyph.Categories}"
+                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            <TextBlock Text="应用分类" Style="{StaticResource RailLabel}"
+                                       Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
+                        </DockPanel>
                     </RadioButton>
-                    <RadioButton x:Name="WallpaperPageNav" GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Wallpaper" Click="NavigatePage" AutomationProperties.Name="壁纸" Margin="0,3,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEB9F;" Width="23" VerticalAlignment="Center" />
-                            <TextBlock Text="壁纸" />
-                        </StackPanel>
+                    <RadioButton x:Name="WallpaperPageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Wallpaper"
+                                 Margin="0,0,0,4" Click="NavigatePage" ToolTip="壁纸" AutomationProperties.Name="壁纸">
+                        <DockPanel>
+                            <Rectangle DockPanel.Dock="Left" Width="18" Height="18" Margin="11,0" OpacityMask="{StaticResource Glyph.Wallpaper}"
+                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            <TextBlock Text="壁纸" Style="{StaticResource RailLabel}"
+                                       Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
+                        </DockPanel>
                     </RadioButton>
-                    <RadioButton x:Name="SettingsPageNav" GroupName="AppNavigation" Style="{StaticResource UsageNav}" Tag="Settings" Click="NavigatePage" AutomationProperties.Name="设置" Margin="0,3,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" Width="23" VerticalAlignment="Center" />
-                            <TextBlock Text="设置" />
-                        </StackPanel>
+                    <RadioButton x:Name="SettingsPageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Settings"
+                                 Margin="0,0,0,4" Click="NavigatePage" ToolTip="设置" AutomationProperties.Name="设置">
+                        <DockPanel>
+                            <Rectangle DockPanel.Dock="Left" Width="18" Height="18" Margin="11,0" OpacityMask="{StaticResource Glyph.Settings}"
+                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            <TextBlock Text="设置" Style="{StaticResource RailLabel}"
+                                       Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
+                        </DockPanel>
                     </RadioButton>
                 </StackPanel>
             </DockPanel>
         </Border>
+        <ToggleButton x:Name="RailExpand" Grid.Column="0" Panel.ZIndex="1" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Margin="0,23,-10,0" Style="{StaticResource RailExpander}" Click="ToggleNavigationRail" />
 
         <ScrollViewer x:Name="UsagePage" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       HorizontalContentAlignment="Stretch">
