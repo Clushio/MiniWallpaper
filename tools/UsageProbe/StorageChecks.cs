@@ -58,6 +58,18 @@ internal static class StorageChecks
             && report.Hours[^1].Hours[0].Single().Duration == TimeSpan.FromMinutes(4)
             && report.Hours.SelectMany(day => day.Hours).SelectMany(hour => hour).Sum(group => group.Duration.Ticks) == report.Total.Ticks,
             "the heatmap uses the original day and hour slices with no change to reported totals");
+        var month = UsageRange.Current(UsageRange.MonthDays, afterMidnight, zone);
+        var monthly = UsageReport.Build(month, await store.ReadSpansAsync(month), [span],
+            reloaded.Apps.ToDictionary(item => item.Key), reloaded.Categories);
+        var calendar = monthly.Calendar();
+        var dates = calendar.OfType<UsageCalendarDay>().ToArray();
+        var leading = ((int)month.FirstDay.DayOfWeek + 6) % 7;
+        Program.Check(calendar.Count % 7 == 0 && calendar.Take(leading).All(day => day is null)
+            && dates.Length == 30 && dates[0].Date == month.FirstDay && dates[^1].Date == month.FirstDay.AddDays(29)
+            && dates[^2].Duration == TimeSpan.FromMinutes(1) && dates[^1].Duration == TimeSpan.FromMinutes(4)
+            && dates.Sum(day => day.Duration.Ticks) == monthly.Total.Ticks && monthly.Hours.Count == 0,
+            "the 30-day calendar aligns Monday-first and preserves daily totals");
+
         var today = UsageRange.Current(1, afterMidnight, zone);
         var daily = UsageReport.Build(today, await store.ReadSpansAsync(today), [], reloaded.Apps.ToDictionary(item => item.Key), reloaded.Categories);
         Program.Check(daily.Total == TimeSpan.FromMinutes(4) && daily.Columns[0].Ticks == daily.Total.Ticks,

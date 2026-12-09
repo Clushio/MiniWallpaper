@@ -1,5 +1,6 @@
 #include <Windows.h>
 #include <shellapi.h>
+#include <cstddef>
 
 namespace
 {
@@ -16,9 +17,55 @@ namespace
         icon.uID = IconId;
         return icon;
     }
+
+    HICON GrayscaleIcon(HICON source) noexcept
+    {
+        ICONINFO info{};
+        if (!GetIconInfo(source, &info))
+            return nullptr;
+
+        HICON result{};
+        BITMAP dimensions{};
+        if (info.hbmColor && GetObjectW(info.hbmColor, sizeof(dimensions), &dimensions))
+        {
+            BITMAPINFO format{};
+            format.bmiHeader.biSize = sizeof(format.bmiHeader);
+            format.bmiHeader.biWidth = dimensions.bmWidth;
+            format.bmiHeader.biHeight = -dimensions.bmHeight;
+            format.bmiHeader.biPlanes = 1;
+            format.bmiHeader.biBitCount = 32;
+            format.bmiHeader.biCompression = BI_RGB;
+
+            void* buffer{};
+            const auto gray = CreateDIBSection(nullptr, &format, DIB_RGB_COLORS, &buffer, nullptr, 0);
+            const auto dc = gray ? GetDC(nullptr) : nullptr;
+            if (dc && GetDIBits(dc, info.hbmColor, 0, dimensions.bmHeight, buffer, &format, DIB_RGB_COLORS) == dimensions.bmHeight)
+            {
+                auto pixel = static_cast<BYTE*>(buffer);
+                const auto count = static_cast<std::size_t>(dimensions.bmWidth) * dimensions.bmHeight;
+                for (std::size_t i = 0; i < count; ++i, pixel += 4)
+                {
+                    const auto luma = static_cast<BYTE>((29 * pixel[0] + 150 * pixel[1] + 77 * pixel[2] + 128) >> 8);
+                    pixel[0] = pixel[1] = pixel[2] = luma;
+                }
+                auto grayscaleInfo = info;
+                grayscaleInfo.hbmColor = gray;
+                result = CreateIconIndirect(&grayscaleInfo);
+            }
+            if (dc)
+                ReleaseDC(nullptr, dc);
+            if (gray)
+                DeleteObject(gray);
+        }
+        if (info.hbmColor)
+            DeleteObject(info.hbmColor);
+        if (info.hbmMask)
+            DeleteObject(info.hbmMask);
+        return result;
+    }
 }
 
-extern "C" __declspec(dllexport) BOOL WINAPI MW_RegisterTrayIcon(HWND owner, UINT callback) noexcept
+extern "C" __declspec(dllexport) BOOL WINAPI MW_RegisterUsageTrayIcon(HWND owner, UINT callback, BOOL recording) noexcept
 {
     auto icon = IconData(owner);
     icon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
@@ -28,9 +75,15 @@ extern "C" __declspec(dllexport) BOOL WINAPI MW_RegisterTrayIcon(HWND owner, UIN
         icon.hIcon = reinterpret_cast<HICON>(SendMessageW(owner, WM_GETICON, ICON_BIG, 0));
     if (!icon.hIcon)
         icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    wcscpy_s(icon.szTip, L"MiniWallpaper");
+    const auto grayscale = recording ? nullptr : GrayscaleIcon(icon.hIcon);
+    if (grayscale)
+        icon.hIcon = grayscale;
+    wcscpy_s(icon.szTip, recording ? L"MiniWallpaper - \u8bb0\u5f55\u4e2d" : L"MiniWallpaper - \u672a\u8bb0\u5f55");
 
-    if (!Shell_NotifyIconW(NIM_MODIFY, &icon) && !Shell_NotifyIconW(NIM_ADD, &icon))
+    const auto registered = Shell_NotifyIconW(NIM_MODIFY, &icon) || Shell_NotifyIconW(NIM_ADD, &icon);
+    if (grayscale)
+        DestroyIcon(grayscale);
+    if (!registered)
         return FALSE;
 
     icon.uVersion = NOTIFYICON_VERSION_4;
@@ -39,6 +92,11 @@ extern "C" __declspec(dllexport) BOOL WINAPI MW_RegisterTrayIcon(HWND owner, UIN
 
     Shell_NotifyIconW(NIM_DELETE, &icon);
     return FALSE;
+}
+
+extern "C" __declspec(dllexport) BOOL WINAPI MW_RegisterTrayIcon(HWND owner, UINT callback) noexcept
+{
+    return MW_RegisterUsageTrayIcon(owner, callback, TRUE);
 }
 
 extern "C" __declspec(dllexport) void WINAPI MW_RemoveTrayIcon(HWND owner) noexcept

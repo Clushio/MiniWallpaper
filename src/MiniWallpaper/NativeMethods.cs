@@ -115,9 +115,9 @@ internal static partial class NativeMethods
     [LibraryImport(PlayerDll, EntryPoint = "MW_DestroyDesktopHost")]
     internal static partial void DestroyDesktopHost(nint window);
 
-    [LibraryImport(PlayerDll, EntryPoint = "MW_RegisterTrayIcon")]
+    [LibraryImport(PlayerDll, EntryPoint = "MW_RegisterUsageTrayIcon")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool RegisterTrayIcon(nint owner, int message);
+    internal static partial bool RegisterTrayIcon(nint owner, int message, [MarshalAs(UnmanagedType.Bool)] bool recording);
 
     [LibraryImport(PlayerDll, EntryPoint = "MW_RemoveTrayIcon")]
     internal static partial void RemoveTrayIcon(nint owner);

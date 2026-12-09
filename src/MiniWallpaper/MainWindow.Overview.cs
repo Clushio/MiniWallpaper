@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Threading;
 using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
@@ -9,17 +11,37 @@ namespace MiniWallpaper;
 public partial class MainWindow
 {
     private const string AllTrendCategories = "*";
+    private static readonly CultureInfo ClockCulture = CultureInfo.GetCultureInfo("zh-CN");
+    private readonly DispatcherTimer overviewClock = new(DispatcherPriority.Background);
     private bool updatingTrend;
     private CategoryChoice[] trendChoices = [];
 
+    private void RefreshOverviewClock()
+    {
+        var now = DateTime.Now;
+        OverviewClockDate.Text = now.ToString("M 月 d 日 ddd", ClockCulture);
+        OverviewClockTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        overviewClock.Interval = TimeSpan.FromTicks(TimeSpan.TicksPerMinute - now.Ticks % TimeSpan.TicksPerMinute)
+            + TimeSpan.FromMilliseconds(25);
+    }
+
     private void UpdateOverviewCharts(UsageReport report)
     {
-        var week = report.Range.Days > 1;
-        UsageHeroLabel.Text = week ? "日均活跃时间" : "今日活跃时间";
-        SetUsageHero(week ? TimeSpan.FromTicks(report.Total.Ticks / report.Range.Days) : report.Total);
-        UsageTotalSecondary.Text = $"七天累计 {UsageChart.FormatDuration(report.Total)}";
-        UsageTotalSecondary.Visibility = week ? Visibility.Visible : Visibility.Collapsed;
+        var week = report.Range.Days == UsageRange.WeekDays;
+        var month = report.Range.Days == UsageRange.MonthDays;
+        UsageHeroLabel.Text = report.Range.Days == 1 ? "今日活跃时间" : "日均活跃时间";
+        SetUsageHero(TimeSpan.FromTicks(report.Total.Ticks / report.Range.Days));
+        UsageTotalSecondary.Text = $"{report.Range.Days} 天累计 {UsageChart.FormatDuration(report.Total)}";
+        UsageTotalSecondary.Visibility = week || month ? Visibility.Visible : Visibility.Collapsed;
         WeeklyChartOptions.Visibility = week ? Visibility.Visible : Visibility.Collapsed;
+        MonthlyCalendar.Visibility = month ? Visibility.Visible : Visibility.Collapsed;
+        if (month)
+        {
+            ActivityChart.Visibility = ActivityHeatmap.Visibility = Visibility.Collapsed;
+            UsageCategorySummary.Visibility = WeeklyTrendSection.Visibility = Visibility.Collapsed;
+            DisplayCalendar(report);
+            return;
+        }
         DisplayUsageChart(report);
 
         var groups = report.Columns.SelectMany(column => column.Groups).GroupBy(group => group.Category)
@@ -96,7 +118,7 @@ public partial class MainWindow
 
     private void DisplayUsageChart(UsageReport report)
     {
-        var heatmap = report.Range.Days > 1 && WeekHourly.IsChecked == true;
+        var heatmap = report.Range.Days == UsageRange.WeekDays && WeekHourly.IsChecked == true;
         ActivityChart.Visibility = heatmap ? Visibility.Collapsed : Visibility.Visible;
         ActivityHeatmap.Visibility = heatmap ? Visibility.Visible : Visibility.Collapsed;
         if (heatmap)
@@ -107,13 +129,13 @@ public partial class MainWindow
 
     private void ChangeWeeklyChart(object sender, RoutedEventArgs e)
     {
-        if (currentUsageReport is { Range.Days: > 1 } report)
+        if (currentUsageReport is { Range.Days: UsageRange.WeekDays } report)
             DisplayUsageChart(report);
     }
 
     private void ChangeTrendCategory(object sender, SelectionChangedEventArgs e)
     {
-        if (!updatingTrend && currentUsageReport is { Range.Days: > 1 } report)
+        if (!updatingTrend && currentUsageReport is { Range.Days: UsageRange.WeekDays } report)
             DisplayTrend(report);
     }
 

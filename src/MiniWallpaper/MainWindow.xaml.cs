@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using MiniWallpaper.Presentation;
 using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
@@ -26,7 +27,10 @@ public partial class MainWindow : Window
     internal MainWindow(SettingsStore store, WallpaperLibrary? overrideLibrary, UsageStore? usageStore = null)
     {
         settingsStore = store;
-        usage = new UsageService(usageStore ?? new UsageStore(UsageStore.DefaultPath));
+        var data = usageStore ?? new UsageStore(UsageStore.DefaultPath);
+        usage = new UsageService(data);
+        appIcons = new ApplicationIcons(Path.Combine(Path.GetDirectoryName(data.PathOnDisk)!, "Icons"));
+        usage.AppUsed += appIcons.Observe;
         settings = store.Load(out var settingsNotice);
         try
         {
@@ -131,7 +135,9 @@ public partial class MainWindow : Window
     {
         closed = true;
         usageRefresh.Stop();
+        overviewClock.Stop();
         usage.Changed -= UsageStateChanged;
+        usage.AppUsed -= appIcons.Observe;
         windowLifetime.Cancel();
         windowLifetime.Dispose();
         StopPreview();

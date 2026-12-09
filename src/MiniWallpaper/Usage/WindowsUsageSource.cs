@@ -15,6 +15,8 @@ internal sealed class WindowsUsageSource
     private uint lastProcess;
     private UsageApp? lastApp;
 
+    internal string? ForegroundImagePath { get; private set; }
+
     internal static WindowsInput? ReadInput()
     {
         var input = new LastInput { Size = (uint)Marshal.SizeOf<LastInput>() };
@@ -68,23 +70,26 @@ internal sealed class WindowsUsageSource
             }
         }
 
-        var app = Resolve(processToResolve);
+        var app = Resolve(processToResolve, out var imagePath);
         if (app is null)
             return null;
         lastWindow = window;
         lastProcess = pid;
+        ForegroundImagePath = imagePath;
         return lastApp = app;
     }
 
-    private static UsageApp? Resolve(uint pid)
+    private static UsageApp? Resolve(uint pid, out string? imagePath)
     {
+        imagePath = null;
         using var process = OpenProcess(QueryLimitedInformation, false, pid);
         var image = new StringBuilder(1024);
         var size = image.Capacity;
         if (process.IsInvalid || !QueryFullProcessImageName(process, 0, image, ref size))
             return null;
 
-        var executable = Path.GetFileNameWithoutExtension(image.ToString());
+        imagePath = image.ToString();
+        var executable = Path.GetFileNameWithoutExtension(imagePath);
         var key = executable.ToLowerInvariant();
         if (key is "applicationframehost" or "searchhost" or "searchapp" or "startmenuexperiencehost"
             or "shellexperiencehost" or "lockapp" or "logonui" or "textinputhost")

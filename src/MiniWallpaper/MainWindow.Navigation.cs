@@ -31,7 +31,7 @@ public partial class MainWindow
     {
         UsageStateText.Text = usage.State;
         var recording = preference == RecordingPreference.Enabled && usage.Error is null;
-        var active = usage.IsSampling && usage.State == "记录中";
+        var active = usage.IsRecording;
         UsageStateDot.Fill = (Brush)FindResource(active ? "ActivityBrush" : "SecondaryInkBrush");
         UsageToggleLabel.Text = action;
         UsageToggleGlyph.OpacityMask = (Brush)FindResource(recording ? "Glyph.Pause" : "Glyph.Play");
