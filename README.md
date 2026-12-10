@@ -59,7 +59,7 @@ MiniWallpaper 是面向 Windows 10 22H2 和 Windows 11 的本地使用时间管�
 .\build.ps1 -DotnetPath 'C:\Tools\dotnet10\dotnet.exe'
 ```
 
-生成的调试或发布配置程序位于 `src\MiniWallpaper\bin\<配置>\net10.0-windows`。添加 `-Publish` 生成 `artifacts\preview` 下的 win-x64 自包含目录，以及 `artifacts\MiniWallpaper-win-x64.zip`。如需同时生成安装 EXE，使用 Inno Setup 6.6 或更新版本的编译器。
+构建输出、中间文件和脚本使用的临时目录均位于仓库同级的 `..\build`。WPF 程序位于 `..\build\managed\bin\MiniWallpaper\<配置>`。添加 `-Publish` 生成 `artifacts\preview` 下的 win-x64 自包含目录，以及 `artifacts\MiniWallpaper-win-x64.zip`。如需同时生成安装 EXE，使用 Inno Setup 6.6 或更新版本的编译器。
 
 ```powershell
 .\build.ps1 -Publish -InnoSetupPath 'C:\Tools\Inno Setup 6\ISCC.exe'
