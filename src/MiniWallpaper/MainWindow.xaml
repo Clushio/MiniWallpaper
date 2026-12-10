@@ -408,7 +408,16 @@
                     </Button>
                 </StackPanel>
                 <StackPanel>
-                    <RadioButton x:Name="UsagePageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Usage" IsChecked="True"
+                    <RadioButton x:Name="HomePageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Home" IsChecked="True"
+                                 Margin="0,0,0,4" Click="NavigatePage" ToolTip="首页" AutomationProperties.Name="首页">
+                        <DockPanel>
+                            <Rectangle DockPanel.Dock="Left" Width="18" Height="18" Margin="11,0" OpacityMask="{StaticResource Glyph.Home}"
+                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            <TextBlock Text="首页" Style="{StaticResource RailLabel}"
+                                       Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
+                        </DockPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="UsagePageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Usage"
                                  Margin="0,0,0,4" Click="NavigatePage" ToolTip="使用时间" AutomationProperties.Name="使用时间">
                         <DockPanel>
                             <Rectangle DockPanel.Dock="Left" Width="18" Height="18" Margin="11,0" OpacityMask="{StaticResource Glyph.Usage}"
@@ -450,7 +459,8 @@
         <ToggleButton x:Name="RailExpand" Grid.Column="0" Panel.ZIndex="1" HorizontalAlignment="Right" VerticalAlignment="Top"
                       Margin="0,23,-10,0" Style="{StaticResource RailExpander}" Click="ToggleNavigationRail" />
 
-        <ScrollViewer x:Name="UsagePage" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+        <views:HomeView x:Name="HomePage" Grid.Column="1" />
+        <ScrollViewer x:Name="UsagePage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       HorizontalContentAlignment="Stretch">
             <StackPanel Margin="32,27,32,28">
                 <DockPanel Margin="0,0,0,24">

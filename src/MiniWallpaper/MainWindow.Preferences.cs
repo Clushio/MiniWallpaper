@@ -44,6 +44,7 @@ public partial class MainWindow
             settingsWindow = null;
             var active = appPage switch
             {
+                AppPage.Home => HomePageNav,
                 AppPage.Categories => CategoriesPageNav,
                 AppPage.Wallpaper => WallpaperPageNav,
                 _ => UsagePageNav,

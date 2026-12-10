@@ -1,6 +1,15 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Lucide icon geometry, https://github.com/lucide-icons/lucide/tree/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons. See Assets/Lucide.LICENSE.txt. -->
+    <DrawingBrush x:Key="Glyph.Home" Viewbox="0,0,24,24" ViewboxUnits="Absolute" Stretch="Uniform">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Geometry="M3 10L12 3L21 10V20H15V14H9V20H3Z">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="White" Thickness="2" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
     <DrawingBrush x:Key="Glyph.Usage" Viewbox="0,0,24,24" ViewboxUnits="Absolute" Stretch="Uniform">
         <DrawingBrush.Drawing>
             <GeometryDrawing>

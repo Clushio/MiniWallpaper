@@ -14,7 +14,7 @@ namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private enum AppPage { Usage, Categories, Wallpaper, Settings }
+    private enum AppPage { Home, Usage, Categories, Wallpaper, Settings }
     private readonly UsageService usage;
     private readonly ApplicationIcons appIcons;
     private readonly DispatcherTimer usageRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
@@ -46,7 +46,8 @@ public partial class MainWindow
     private void ConfigureUsageUi()
     {
         usageUiReady = true;
-        appPage = AppPage.Usage;
+        appPage = AppPage.Home;
+        ConfigureHomePage();
         ConfigureDetailDrawer();
         usage.Changed += UsageStateChanged;
         usageRefresh.Tick += (_, _) => RequestUsageRefresh();
@@ -83,8 +84,10 @@ public partial class MainWindow
         if (appPage != target)
         {
             UsageDrawer.Dismiss();
+            animateHome = target == AppPage.Home;
         }
         appPage = target;
+        HomePage.Visibility = target == AppPage.Home ? Visibility.Visible : Visibility.Collapsed;
         UsagePage.Visibility = target == AppPage.Usage ? Visibility.Visible : Visibility.Collapsed;
         CategoriesPage.Visibility = target == AppPage.Categories ? Visibility.Visible : Visibility.Collapsed;
         WallpaperPage.Visibility = target == AppPage.Wallpaper ? Visibility.Visible : Visibility.Collapsed;
@@ -92,7 +95,7 @@ public partial class MainWindow
             UpdateUsagePeriodLabel(UsagePeriod);
         if (SystemParameters.ClientAreaAnimation)
         {
-            FrameworkElement page = target switch { AppPage.Usage => UsagePage, AppPage.Categories => CategoriesPage, _ => WallpaperPage };
+            FrameworkElement page = target switch { AppPage.Home => HomePage, AppPage.Usage => UsagePage, AppPage.Categories => CategoriesPage, _ => WallpaperPage };
             page.BeginAnimation(OpacityProperty, new DoubleAnimation(.8, 1, (Duration)FindResource("SurfaceTransition")));
         }
         UpdateUsageRefresh();
@@ -103,7 +106,7 @@ public partial class MainWindow
         if (!usageUiReady || closed)
             return;
         var visible = IsVisible && WindowState != WindowState.Minimized;
-        if (visible && appPage == AppPage.Usage)
+        if (visible && appPage is AppPage.Home or AppPage.Usage)
         {
             RefreshOverviewClock();
             overviewClock.Start();
@@ -111,7 +114,7 @@ public partial class MainWindow
         else
             overviewClock.Stop();
 
-        if (visible && appPage is AppPage.Usage or AppPage.Categories)
+        if (visible && appPage is AppPage.Home or AppPage.Usage or AppPage.Categories)
         {
             usageRefresh.Start();
             RequestUsageRefresh();
@@ -138,6 +141,11 @@ public partial class MainWindow
         UsageError.Text = usage.Error ?? "";
         UsageError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         UsageSettingsStatus.Text = usage.Error ?? usage.State;
+        HomePage.FirstUse.Visibility = preference == RecordingPreference.Off ? Visibility.Visible : Visibility.Collapsed;
+        HomePage.StartButton.IsEnabled = !usage.Busy;
+        HomePage.StartButton.Content = action;
+        HomePage.ReadError.Text = usage.Error ?? "";
+        HomePage.ReadError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateUsageEmpty();
         UpdateChoices();
         updatingUsageControls = true;
@@ -182,7 +190,7 @@ public partial class MainWindow
 
     private async void RequestUsageRefresh()
     {
-        if (!usageUiReady || closed || usageClosing || appPage is not (AppPage.Usage or AppPage.Categories))
+        if (!usageUiReady || closed || usageClosing || appPage is not (AppPage.Home or AppPage.Usage or AppPage.Categories))
             return;
         if (usageReading)
         {
@@ -195,6 +203,11 @@ public partial class MainWindow
         var range = requested == AppPage.Categories ? UsageRange.Current(7, DateTimeOffset.UtcNow, TimeZoneInfo.Local) : UsagePeriod;
         try
         {
+            if (requested == AppPage.Home)
+            {
+                await RefreshHomeAsync();
+                return;
+            }
             var report = await usage.ReadReportAsync(range);
             if (closed || appPage != requested || (appPage == AppPage.Usage && range != UsagePeriod))
                 return;
@@ -210,6 +223,8 @@ public partial class MainWindow
                 UsageError.Text = "无法读取本地使用记录。";
                 UsageError.Visibility = Visibility.Visible;
                 UsageCatalogStatus.Text = "无法读取本地使用记录。";
+                HomePage.ReadError.Text = "无法读取本地使用记录。";
+                HomePage.ReadError.Visibility = Visibility.Visible;
             }
         }
         finally

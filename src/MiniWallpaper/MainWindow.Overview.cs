@@ -30,6 +30,8 @@ public partial class MainWindow
         var now = DateTime.Now;
         OverviewClockDate.Text = now.ToString("M 月 d 日 ddd", ClockCulture);
         OverviewClockTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        HomePage.CurrentDate.Text = OverviewClockDate.Text;
+        HomePage.CurrentTime.Text = OverviewClockTime.Text;
         overviewClock.Interval = TimeSpan.FromTicks(TimeSpan.TicksPerMinute - now.Ticks % TimeSpan.TicksPerMinute)
             + TimeSpan.FromMilliseconds(25);
     }
