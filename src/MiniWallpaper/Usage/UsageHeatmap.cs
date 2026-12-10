@@ -17,6 +17,7 @@ public sealed class UsageHeatmap : FrameworkElement
     private static readonly Pen Outline = new(UsageChart.ChartBrush("#9DBAFF"), 1);
     private IReadOnlyList<UsageHourRow> rows = [];
     private int selected = -1;
+    internal event Action<DateOnly, int>? HourInvoked;
 
     internal void SetReport(UsageReport report)
     {
@@ -56,7 +57,7 @@ public sealed class UsageHeatmap : FrameworkElement
         var ticks = groups.Sum(group => group.Duration.Ticks);
         if (ticks > 0)
         {
-            var bar = Math.Clamp(cell.Height * ticks / TimeSpan.TicksPerHour, Math.Min(3, cell.Height), cell.Height);
+            var bar = Math.Clamp(cell.Height * ticks / TimeSpan.TicksPerHour, Math.Min(5, cell.Height), cell.Height);
             var y = cell.Bottom;
             drawing.PushClip(new RectangleGeometry(cell, 4, 4));
             foreach (var group in groups)
@@ -74,13 +75,29 @@ public sealed class UsageHeatmap : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        Select(GetCell(e.GetPosition(this)));
+        Cursor = selected >= 0 && HourInvoked is not null ? Cursors.Hand : Cursors.Arrow;
+    }
+
+    private int GetCell(Point point)
+    {
         if (rows.Count == 0 || ActualWidth <= Left || ActualHeight <= Top)
-            return;
-        var point = e.GetPosition(this);
+            return -1;
         var hours = (point.X - Left) / (ActualWidth - Left) * HoursPerDay;
         var days = (point.Y - Top) / (ActualHeight - Top) * rows.Count;
-        Select(hours is >= 0 and < HoursPerDay && days >= 0 && days < rows.Count
-            ? (int)days * HoursPerDay + (int)hours : -1);
+        return hours is >= 0 and < HoursPerDay && days >= 0 && days < rows.Count
+            ? (int)days * HoursPerDay + (int)hours : -1;
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (GetCell(e.GetPosition(this)) is var cell && cell >= 0 && HourInvoked is not null)
+        {
+            Select(cell);
+            OpenHour();
+            e.Handled = true;
+        }
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
@@ -93,12 +110,20 @@ public sealed class UsageHeatmap : FrameworkElement
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (selected >= 0 && e.Key is Key.Enter or Key.Space && HourInvoked is not null)
+        {
+            OpenHour();
+            e.Handled = true;
+            return;
+        }
         var step = e.Key switch { Key.Left => -1, Key.Right => 1, Key.Up => -HoursPerDay, Key.Down => HoursPerDay, _ => 0 };
         if (rows.Count == 0 || step == 0)
             return;
         Select(Math.Clamp(selected + step, 0, rows.Count * HoursPerDay - 1));
         e.Handled = true;
     }
+
+    private void OpenHour() => HourInvoked?.Invoke(rows[selected / HoursPerDay].Day, selected % HoursPerDay);
 
     private void Select(int value)
     {

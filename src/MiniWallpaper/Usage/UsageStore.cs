@@ -97,16 +97,23 @@ internal sealed class UsageStore(string path)
             transaction.Commit();
         });
 
-    internal Task<IReadOnlyList<UsageSpan>> ReadSpansAsync(UsageRange range) => RunAsync<IReadOnlyList<UsageSpan>>(() =>
+    internal Task<IReadOnlyList<UsageSpan>> ReadSpansAsync(UsageRange range) => ReadSpansAsync([range]);
+
+    internal Task<IReadOnlyList<UsageSpan>> ReadSpansAsync(IReadOnlyList<UsageRange> ranges) => RunAsync<IReadOnlyList<UsageSpan>>(() =>
     {
         if (!File.Exists(path))
             return [];
 
         using var connection = Open();
-        using var command = Create(connection, """
-            SELECT id, app_key, start_ticks, end_ticks FROM spans
-            WHERE start_ticks < $end AND end_ticks > $start ORDER BY start_ticks
-            """, ("$start", range.StartUtc.UtcTicks), ("$end", range.EndUtc.UtcTicks));
+        var windows = ranges.Select(range => (Start: range.StartUtc.UtcTicks, End: range.EndUtc.UtcTicks)).Distinct().ToArray();
+        var filters = string.Join(" OR ", windows.Select((_, index) => $"(start_ticks < $end{index} AND end_ticks > $start{index})"));
+        using var command = Create(connection,
+            $"SELECT id, app_key, start_ticks, end_ticks FROM spans WHERE {filters} ORDER BY start_ticks");
+        for (var index = 0; index < windows.Length; index++)
+        {
+            command.Parameters.AddWithValue($"$start{index}", windows[index].Start);
+            command.Parameters.AddWithValue($"$end{index}", windows[index].End);
+        }
         using var reader = command.ExecuteReader();
         var spans = new List<UsageSpan>();
         while (reader.Read())
@@ -120,6 +127,15 @@ internal sealed class UsageStore(string path)
             INSERT INTO categories(id, name, color) VALUES($id, $name, $color)
             ON CONFLICT(id) DO UPDATE SET name=excluded.name, color=excluded.color
             """, null, ("$id", category.Id), ("$name", category.Name), ("$color", category.ColorIndex)));
+
+    internal Task<DateTimeOffset?> ReadLastActiveAsync(string key) => RunAsync<DateTimeOffset?>(() =>
+    {
+        if (!File.Exists(path))
+            return null;
+        using var connection = Open();
+        using var command = Create(connection, "SELECT MAX(end_ticks) FROM spans WHERE app_key=$key", ("$key", key));
+        return command.ExecuteScalar() is long ticks ? new DateTimeOffset(ticks, TimeSpan.Zero) : null;
+    });
 
     internal Task DeleteCategoryAsync(string id) => WriteAsync(connection =>
         Execute(connection, "DELETE FROM categories WHERE id=$id", null, ("$id", id)));

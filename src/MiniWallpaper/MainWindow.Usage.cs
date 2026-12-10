@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using MiniWallpaper.Usage;
@@ -46,6 +47,7 @@ public partial class MainWindow
     {
         usageUiReady = true;
         appPage = AppPage.Usage;
+        ConfigureDetailDrawer();
         usage.Changed += UsageStateChanged;
         usageRefresh.Tick += (_, _) => RequestUsageRefresh();
         overviewClock.Tick += (_, _) => RefreshOverviewClock();
@@ -78,10 +80,21 @@ public partial class MainWindow
         }
         if (appPage == AppPage.Wallpaper && target != AppPage.Wallpaper)
             StopPreview();
+        if (appPage != target)
+        {
+            UsageDrawer.Dismiss();
+        }
         appPage = target;
         UsagePage.Visibility = target == AppPage.Usage ? Visibility.Visible : Visibility.Collapsed;
         CategoriesPage.Visibility = target == AppPage.Categories ? Visibility.Visible : Visibility.Collapsed;
         WallpaperPage.Visibility = target == AppPage.Wallpaper ? Visibility.Visible : Visibility.Collapsed;
+        if (target == AppPage.Usage)
+            UpdateUsagePeriodLabel(UsagePeriod);
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            FrameworkElement page = target switch { AppPage.Usage => UsagePage, AppPage.Categories => CategoriesPage, _ => WallpaperPage };
+            page.BeginAnimation(OpacityProperty, new DoubleAnimation(.8, 1, (Duration)FindResource("SurfaceTransition")));
+        }
         UpdateUsageRefresh();
     }
 
@@ -143,7 +156,7 @@ public partial class MainWindow
         UsageStartButton.Visibility = firstUse ? Visibility.Visible : Visibility.Collapsed;
         UsageIntro.Visibility = firstUse ? Visibility.Visible : Visibility.Collapsed;
         UsageEmpty.Text = firstUse ? "开启后，这里会显示你的使用时间。" : "这个时段暂无活跃记录。";
-        UsageEmptyPanel.Visibility = currentUsageReport?.Range.Days != UsageRange.MonthDays
+        UsageEmptyPanel.Visibility = usageDays != UsageRange.MonthDays
             && (currentUsageReport is null || currentUsageReport.Total == TimeSpan.Zero)
             ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -179,11 +192,11 @@ public partial class MainWindow
 
         usageReading = true;
         var requested = appPage;
-        var days = requested == AppPage.Categories ? 7 : usageDays;
+        var range = requested == AppPage.Categories ? UsageRange.Current(7, DateTimeOffset.UtcNow, TimeZoneInfo.Local) : UsagePeriod;
         try
         {
-            var report = await usage.ReadReportAsync(days, DateTimeOffset.UtcNow, TimeZoneInfo.Local);
-            if (closed || appPage != requested || (appPage == AppPage.Usage && days != usageDays))
+            var report = await usage.ReadReportAsync(range);
+            if (closed || appPage != requested || (appPage == AppPage.Usage && range != UsagePeriod))
                 return;
             if (requested == AppPage.Usage)
                 PresentUsage(report);
@@ -214,12 +227,11 @@ public partial class MainWindow
     private void PresentUsage(UsageReport report)
     {
         currentUsageReport = report;
-        var last = report.Range.FirstDay.AddDays(report.Range.Days - 1);
-        UsageDate.Text = report.Range.Days > 1 ? $"{report.Range.FirstDay:M 月 d 日} – {last:M 月 d 日}" : $"{last:M 月 d 日}";
+        UpdateUsagePeriodLabel(report.Range);
         UpdateOverviewCharts(report);
         UpdateUsageEmpty();
         UsageError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
-        var monthly = report.Range.Days == UsageRange.MonthDays;
+        var monthly = usageDays == UsageRange.MonthDays;
         UsageRankingSection.Visibility = monthly ? Visibility.Collapsed : Visibility.Visible;
         if (!monthly)
             ShowUsageRankings(report);
@@ -409,7 +421,7 @@ public partial class MainWindow
             await usage.DeleteCategoryAsync(category.Id);
     }
 
-    private async void ViewUsageApp(object sender, RoutedEventArgs e)
+    private void ViewUsageApp(object sender, RoutedEventArgs e)
     {
         var row = (sender as FrameworkElement)?.DataContext switch
         {
@@ -417,42 +429,8 @@ public partial class MainWindow
             UsageRow application => application,
             _ => UsageCatalog.SelectedItem as UsageRow,
         };
-        if (row is null || usage.Busy)
-            return;
-        var app = usage.Apps.FirstOrDefault(a => a.Key == row.App.Key) ?? row.App;
-        var category = new ComboBox
-        {
-            Style = (Style)FindResource("UsageCombo"), ItemsSource = categoryChoices,
-            DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = app.CategoryId ?? "",
-        };
-        var idle = new ComboBox { Style = (Style)FindResource("UsageCombo"), ItemsSource = new[] { "跟随全局设置", "10 分钟", "30 分钟" } };
-        idle.SelectedIndex = app.IdleMinutes switch { 10 => 1, 30 => 2, _ => 0 };
-        var dialog = new PopupWindow("应用详情", this);
-        var panel = PopupWindow.Describe(app.Name, $"{(appPage == AppPage.Categories || usageDays == 7 ? "近 7 天" : "今天")}  {row.Time}");
-        panel.Children.Add(new TextBlock { Text = "分类", Margin = new Thickness(0, 16, 0, 6) });
-        panel.Children.Add(category);
-        panel.Children.Add(new TextBlock { Text = "前台空闲阈值", Margin = new Thickness(0, 15, 0, 6) });
-        panel.Children.Add(idle);
-        panel.Children.Add(new TextBlock
-        {
-            Text = "适合长时间阅读或看视频。切到其他应用后，按其他应用的规则计时。",
-            TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("UsageMuted"), Margin = new Thickness(0, 8, 0, 16),
-        });
-        dialog.Body.Content = panel;
-        dialog.SetActions("保存");
-        if (dialog.ShowDialog() != true)
-            return;
-        var categoryId = category.SelectedValue as string;
-        if (categoryId == "")
-            categoryId = null;
-        if (categoryId != app.CategoryId)
-            await usage.AssignCategoryAsync([app], categoryId);
-        int? minutes = idle.SelectedIndex switch { 1 => 10, 2 => 30, _ => null };
-        if (minutes != app.IdleMinutes)
-        {
-            var latest = usage.Apps.FirstOrDefault(a => a.Key == app.Key) ?? app;
-            await usage.SetAppIdleAsync(latest, minutes);
-        }
+        if (row is not null && !usage.Busy)
+            ShowApplicationDetail(row.App, appPage == AppPage.Usage ? UsagePeriod : null);
     }
 
     private async void ExportUsage(object sender, RoutedEventArgs e)

@@ -16,6 +16,15 @@ public partial class MainWindow
     private bool updatingTrend;
     private CategoryChoice[] trendChoices = [];
 
+    private sealed record CategorySummaryRow(UsageGroup Group, long Total)
+    {
+        public string Name => Group.Category?.Name ?? "未分类";
+        public Brush Color => UsageChart.ColorFor(Group.Category);
+        public string Detail => UsageDonut.GroupLabel(Group, Total);
+        public string Time => CompactDuration(Group.Duration);
+        public string Share => $"{Group.Duration.Ticks / (double)Total:P0}";
+    }
+
     private void RefreshOverviewClock()
     {
         var now = DateTime.Now;
@@ -28,10 +37,11 @@ public partial class MainWindow
     private void UpdateOverviewCharts(UsageReport report)
     {
         var week = report.Range.Days == UsageRange.WeekDays;
-        var month = report.Range.Days == UsageRange.MonthDays;
-        UsageHeroLabel.Text = report.Range.Days == 1 ? "今日活跃时间" : "日均活跃时间";
-        SetUsageHero(TimeSpan.FromTicks(report.Total.Ticks / report.Range.Days));
-        UsageTotalSecondary.Text = $"{report.Range.Days} 天累计 {UsageChart.FormatDuration(report.Total)}";
+        var month = usageDays == UsageRange.MonthDays;
+        var elapsedDays = Math.Clamp(Today.DayNumber - report.Range.FirstDay.DayNumber + 1, 1, report.Range.Days);
+        UsageHeroLabel.Text = report.Range.Days == 1 ? "当日活跃时间" : "日均活跃时间";
+        SetUsageHero(TimeSpan.FromTicks(report.Total.Ticks / elapsedDays));
+        UsageTotalSecondary.Text = $"累计 {UsageChart.FormatDuration(report.Total)}";
         UsageTotalSecondary.Visibility = week || month ? Visibility.Visible : Visibility.Collapsed;
         WeeklyChartOptions.Visibility = week ? Visibility.Visible : Visibility.Collapsed;
         MonthlyCalendar.Visibility = month ? Visibility.Visible : Visibility.Collapsed;
@@ -44,9 +54,7 @@ public partial class MainWindow
         }
         DisplayUsageChart(report);
 
-        var groups = report.Columns.SelectMany(column => column.Groups).GroupBy(group => group.Category)
-            .Select(group => new UsageGroup(group.Key, TimeSpan.FromTicks(group.Sum(value => value.Duration.Ticks))))
-            .OrderByDescending(group => group.Duration).ToArray();
+        var groups = report.Categories.ToArray();
         UpdateClassificationSummary(report, groups);
         WeeklyTrendSection.Visibility = week && report.Total > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
         if (!week)
@@ -108,12 +116,15 @@ public partial class MainWindow
             UsageComposition.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width, GridUnitType.Star) });
             UsageComposition.Children.Add(part);
         }
-        UsageLegend.ItemsSource = groups.Select(group => new
-        {
-            Name = group.Category?.Name ?? "未分类",
-            Color = UsageChart.ColorFor(group.Category),
-            Time = UsageChart.FormatDuration(group.Duration),
-        });
+        var legend = groups.Select(group => new CategorySummaryRow(group, report.Total.Ticks)).ToArray();
+        if (!UsageLegend.Items.Cast<CategorySummaryRow>().SequenceEqual(legend))
+            UsageLegend.ItemsSource = legend;
+    }
+
+    private void OpenUsageCategory(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: CategorySummaryRow item } && currentUsageReport?.Range == UsagePeriod)
+            ShowCategoryDetail(item.Group.Category, UsagePeriod);
     }
 
     private void DisplayUsageChart(UsageReport report)

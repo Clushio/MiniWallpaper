@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MiniWallpaper"
         xmlns:usage="clr-namespace:MiniWallpaper.Usage"
+        xmlns:views="clr-namespace:MiniWallpaper.Presentation"
         Title="MiniWallpaper" AutomationProperties.Name="MiniWallpaper"
         Icon="Assets/MiniWallpaper.ico"
         Width="1240" Height="820" MinWidth="820" MinHeight="560"
@@ -408,11 +409,11 @@
                 </StackPanel>
                 <StackPanel>
                     <RadioButton x:Name="UsagePageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Usage" IsChecked="True"
-                                 Margin="0,0,0,4" Click="NavigatePage" ToolTip="使用概览" AutomationProperties.Name="使用概览">
+                                 Margin="0,0,0,4" Click="NavigatePage" ToolTip="使用时间" AutomationProperties.Name="使用时间">
                         <DockPanel>
                             <Rectangle DockPanel.Dock="Left" Width="18" Height="18" Margin="11,0" OpacityMask="{StaticResource Glyph.Usage}"
                                        Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
-                            <TextBlock Text="使用概览" Style="{StaticResource RailLabel}"
+                            <TextBlock Text="使用时间" Style="{StaticResource RailLabel}"
                                        Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
                         </DockPanel>
                     </RadioButton>
@@ -460,15 +461,22 @@
                                    Typography.NumeralAlignment="Tabular" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <RadioButton GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="今天" IsChecked="True" Click="UsageRangeChanged" />
-                        <RadioButton x:Name="UsageWeek" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="近 7 天" Click="UsageRangeChanged" />
-                        <RadioButton x:Name="UsageMonth" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="近 30 天" Click="UsageRangeChanged" />
+                        <RadioButton x:Name="UsageDay" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="按日" IsChecked="True" Click="UsageRangeChanged" />
+                        <RadioButton x:Name="UsageWeek" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="按周" Click="UsageRangeChanged" />
+                        <RadioButton x:Name="UsageMonth" GroupName="UsageRange" Style="{StaticResource UsageTab}" Content="按月" Click="UsageRangeChanged" />
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="使用概览" FontSize="26" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
-                        <TextBlock x:Name="UsageDate" Foreground="{StaticResource SecondaryInkBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="使用时间" Style="{StaticResource DashboardHeading}" />
                     </StackPanel>
                 </DockPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,17">
+                    <Button x:Name="PreviousPeriod" Style="{StaticResource FlatButton}" Content="‹" Click="StepUsagePeriod"
+                            ToolTip="上一时段" AutomationProperties.Name="上一时段" />
+                    <Button x:Name="UsageDate" Style="{StaticResource FlatButton}" Margin="5,0" Click="PickUsagePeriod"
+                            ToolTip="选择日期或月份" AutomationProperties.HelpText="点击快速选择时段" />
+                    <Button x:Name="NextPeriod" Style="{StaticResource FlatButton}" Content="›" Click="StepUsagePeriod"
+                            ToolTip="下一时段" AutomationProperties.Name="下一时段" />
+                </StackPanel>
 
                 <TextBlock x:Name="UsageError" Foreground="{StaticResource DangerInkBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
                            Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
@@ -503,7 +511,7 @@
                                 Click="ToggleUsage" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Grid>
-                <StackPanel x:Name="MonthlyCalendar" Visibility="Collapsed" AutomationProperties.Name="近 30 天日历">
+                <StackPanel x:Name="MonthlyCalendar" Visibility="Collapsed" AutomationProperties.Name="月历">
                     <UniformGrid Columns="7" Rows="1" Margin="0,3,0,8" TextElement.Foreground="{StaticResource SecondaryInkBrush}">
                         <TextBlock Text="周一" HorizontalAlignment="Center" />
                         <TextBlock Text="周二" HorizontalAlignment="Center" />
@@ -519,16 +527,29 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border x:Name="CalendarDay" Height="58" Margin="0,0,5,5" Padding="6,5" CornerRadius="6"
-                                        BorderThickness="1" BorderBrush="Transparent" Background="{Binding Fill}"
-                                        ToolTip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}">
-                                    <Grid>
+                                <Button x:Name="CalendarDay" Height="64" Margin="0,0,5,5" Padding="8,6"
+                                        Background="{Binding Fill}" ToolTip="{Binding Detail}"
+                                        AutomationProperties.Name="{Binding Detail}" Click="OpenCalendarDay">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Tile" CornerRadius="{StaticResource SurfaceRadius}" Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource SecondaryInkBrush}" /></Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Trigger>
+                                                <Trigger Property="IsEnabled" Value="True"><Setter Property="Cursor" Value="Hand" /></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <Grid TextElement.Foreground="{StaticResource InkBrush}">
                                         <TextBlock Text="{Binding Date}" FontSize="13" FontWeight="SemiBold"
                                                    VerticalAlignment="Top" HorizontalAlignment="Left" />
                                         <TextBlock x:Name="CalendarTime" Text="{Binding Time}" FontSize="12"
                                                    VerticalAlignment="Bottom" HorizontalAlignment="Right" />
                                     </Grid>
-                                </Border>
+                                </Button>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding HasDay}" Value="False"><Setter TargetName="CalendarDay" Property="Visibility" Value="Hidden" /></DataTrigger>
                                     <DataTrigger Binding="{Binding Today}" Value="True"><Setter TargetName="CalendarDay" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></DataTrigger>
@@ -546,11 +567,14 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,18,5">
-                                    <Ellipse Fill="{Binding Color}" Width="7" Height="7" Margin="0,0,6,0" />
-                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource SecondaryInkBrush}" />
-                                    <TextBlock Text="{Binding Time}" Margin="6,0,0,0" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
-                                </StackPanel>
+                                <Button Style="{StaticResource UsageRowButton}" Click="OpenUsageCategory" Margin="0,0,12,3"
+                                        ToolTip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Fill="{Binding Color}" Width="7" Height="7" Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource SecondaryInkBrush}" />
+                                        <TextBlock Text="{Binding Time}" Margin="6,0,0,0" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                                    </StackPanel>
+                                </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -1056,5 +1080,7 @@
                 </StackPanel>
             </Grid>
         </Grid>
+        <views:DetailDrawer x:Name="UsageDrawer" Grid.Column="1" Width="410" HorizontalAlignment="Right"
+                            Margin="8,10,10,10" Panel.ZIndex="2" />
     </Grid>
 </Window>

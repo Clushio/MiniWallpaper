@@ -210,14 +210,29 @@ internal sealed class UsageService
         Changed?.Invoke();
     }
 
-    internal async Task<UsageReport> ReadReportAsync(int days, DateTimeOffset now, TimeZoneInfo zone)
+    internal Task<UsageReport> ReadReportAsync(int days, DateTimeOffset now, TimeZoneInfo zone) =>
+        ReadReportAsync(UsageRange.Current(days, now, zone));
+
+    internal async Task<UsageReport> ReadReportAsync(UsageRange range) => (await ReadReportsAsync(range))[0];
+
+    internal async Task<UsageReport[]> ReadReportsAsync(params UsageRange[] ranges)
     {
-        var range = UsageRange.Current(days, now, zone);
         var live = pending.Concat(timeline.Spans).ToArray();
         var known = new Dictionary<string, UsageApp>(apps, StringComparer.Ordinal);
         var groups = categories.ToArray();
-        var stored = await store.ReadSpansAsync(range).ConfigureAwait(false);
-        return await Task.Run(() => UsageReport.Build(range, stored, live, known, groups)).ConfigureAwait(false);
+        var stored = await store.ReadSpansAsync(ranges).ConfigureAwait(false);
+        return await Task.Run(() => ranges.Select(range => UsageReport.Build(range, stored, live, known, groups)).ToArray())
+            .ConfigureAwait(false);
+    }
+
+    internal async Task<DateTimeOffset?> ReadLastActiveAsync(UsageApp app)
+    {
+        if (app.Excluded)
+            return null;
+        var live = pending.Concat(timeline.Spans).Where(span => span.Application == app.Key)
+            .Select(span => (DateTimeOffset?)span.EndUtc).Max();
+        var saved = await store.ReadLastActiveAsync(app.Key).ConfigureAwait(false);
+        return live is null || saved > live ? saved : live;
     }
 
     internal async Task ShutdownAsync()
