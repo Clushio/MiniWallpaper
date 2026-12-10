@@ -9,25 +9,26 @@ public partial class MainWindow
 {
     private DateOnly? distributionDate;
     private HomeData? homeData;
-    private bool animateHome = true;
+    private enum HomeTransition { None, FirstVisit, Return, Range }
+    private HomeTransition homeTransition = HomeTransition.FirstVisit;
 
     private sealed record HomeData(UsageReport Current, UsageReport Previous, UsageReport Week, UsageReport PreviousWeek,
         UsageReport Day, DateOnly Today);
 
-    private sealed record HomeRank(UsageRow Application, double Fraction, string Change)
+    private sealed record HomeRank(UsageRow Application, double Fraction, TimeSpan? Difference)
     {
         public string Name => Application.Name;
         public string Category => Application.CategoryName;
         public Brush Color => Application.Color;
-        public string Time => CompactDuration(Application.Duration);
-        public string Share => $"{Fraction:P0}";
+        public TimeSpan Duration => Application.Duration;
+        public string Change => Difference is { } delta ? ShortChange(delta, TimeSpan.Zero, true) : "—";
     }
 
     private void ConfigureHomePage()
     {
         HomePage.RangeChanged += () =>
         {
-            animateHome = true;
+            homeTransition = homeTransition == HomeTransition.FirstVisit ? homeTransition : HomeTransition.Range;
             RequestUsageRefresh();
         };
         HomePage.ChartModeChanged += DisplayHomeTrend;
@@ -52,7 +53,10 @@ public partial class MainWindow
         HomePage.CategoryRequested += item =>
         {
             if (item is CategorySummaryRow category)
+            {
+                HomePage.Composition.SelectGroup(category.Group);
                 OpenHomeCategory(category.Group);
+            }
         };
         HomePage.ApplicationRequested += item =>
         {
@@ -71,6 +75,8 @@ public partial class MainWindow
 
     private async Task RefreshHomeAsync()
     {
+        if (usage.Busy)
+            return;
         var now = DateTimeOffset.UtcNow;
         var zone = TimeZoneInfo.Local;
         var selectedDays = HomePage.Days;
@@ -94,10 +100,8 @@ public partial class MainWindow
         var topDay = MostActiveDay(report);
         HomePage.ReadError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         HomePage.PeriodLabel.Text = RangeLabel(report.Range);
-        var reveal = animateHome && report.Total > TimeSpan.Zero;
-        HomePage.SetTotal(report.Total, reveal);
-        HomePage.PeriodChange.Text = Compare(report.Total, previous.Total, previous.Total > TimeSpan.Zero);
-        HomePage.DailyAverage.Text = CompactDuration(Average(report.Total, report.Range.Days));
+        HomePage.SetMetrics(report.Total, Average(report.Total, report.Range.Days),
+            progress => Compare(report.Total, previous.Total, previous.Total > TimeSpan.Zero, progress: progress));
         HomePage.PeakDay.Text = topDay is { } best ? $"{best.Day:M/d}" : "—";
         HomePage.PeakDay.ToolTip = topDay is { } peak ? UsageChart.FormatDuration(peak.Total) : null;
         HomePage.RecordedDays.Text = $"{report.Days.Select(row => row.Date).Distinct().Count()} 天";
@@ -105,8 +109,7 @@ public partial class MainWindow
         HomePage.TrendScope.Text = report.Range.Days == 1 ? "按小时" : "按天";
         DisplayHomeTrend();
         var groups = report.Categories;
-        HomePage.Composition.SetGroups(groups, reveal);
-        HomePage.RingTotal.Text = CompactDuration(report.Total);
+        HomePage.Composition.SetGroups(groups);
         var categoryRows = groups.Select(group => new CategorySummaryRow(group, report.Total.Ticks)).ToArray();
         if (!HomePage.CategoryRows.Items.Cast<CategorySummaryRow>().SequenceEqual(categoryRows))
             HomePage.CategoryRows.ItemsSource = categoryRows;
@@ -119,7 +122,7 @@ public partial class MainWindow
         {
             var old = RankTime(previous, rank.App.Key);
             return new HomeRank(MakeRow(rank.App, rank.Category, rank.Duration), rank.Duration.Ticks / (double)report.Total.Ticks,
-                ShortChange(rank.Duration, old, previous.Total > TimeSpan.Zero));
+                previous.Total > TimeSpan.Zero ? rank.Duration - old : null);
         }).ToArray();
         if (!HomePage.TopApplications.Items.Cast<HomeRank>().SequenceEqual(rows))
             HomePage.TopApplications.ItemsSource = rows;
@@ -131,7 +134,11 @@ public partial class MainWindow
         var work = TimeSpan.FromTicks(day.Columns.Skip(9).Take(9).Sum(column => column.Ticks));
         var night = TimeSpan.FromTicks(day.Columns.Take(6).Concat(day.Columns.Skip(22)).Sum(column => column.Ticks));
         HomePage.DistributionSummary.Text = $"09:00–18:00  {CompactDuration(work)}　　22:00–06:00  {CompactDuration(night)}";
-        animateHome = false;
+        if (homeTransition == HomeTransition.Range)
+            HomePage.PlayRangeChange();
+        else if (homeTransition is HomeTransition.FirstVisit or HomeTransition.Return)
+            HomePage.PlayEntrance(homeTransition == HomeTransition.FirstVisit);
+        homeTransition = HomeTransition.None;
     }
 
     private void DisplayHomeTrend()

@@ -83,8 +83,9 @@ public partial class MainWindow
             StopPreview();
         if (appPage != target)
         {
-            UsageDrawer.Dismiss();
-            animateHome = target == AppPage.Home;
+            UsageDrawer.Dismiss(animate: false);
+            if (target == AppPage.Home && homeTransition != HomeTransition.FirstVisit)
+                homeTransition = HomeTransition.Return;
         }
         appPage = target;
         HomePage.Visibility = target == AppPage.Home ? Visibility.Visible : Visibility.Collapsed;
@@ -93,7 +94,7 @@ public partial class MainWindow
         WallpaperPage.Visibility = target == AppPage.Wallpaper ? Visibility.Visible : Visibility.Collapsed;
         if (target == AppPage.Usage)
             UpdateUsagePeriodLabel(UsagePeriod);
-        if (SystemParameters.ClientAreaAnimation)
+        if (target != AppPage.Home && InterfaceMotion.Enabled)
         {
             FrameworkElement page = target switch { AppPage.Home => HomePage, AppPage.Usage => UsagePage, AppPage.Categories => CategoriesPage, _ => WallpaperPage };
             page.BeginAnimation(OpacityProperty, new DoubleAnimation(.8, 1, (Duration)FindResource("SurfaceTransition")));

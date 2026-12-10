@@ -38,7 +38,5 @@ public partial class MainWindow
             ShowDateDetail(day);
     }
 
-    private static string CompactDuration(TimeSpan duration) => duration.TotalHours >= 1
-        ? $"{(int)duration.TotalHours} 时 {duration.Minutes:00} 分"
-        : UsageChart.FormatDuration(duration);
+    private static string CompactDuration(TimeSpan duration) => UsageChart.FormatCompactDuration(duration);
 }

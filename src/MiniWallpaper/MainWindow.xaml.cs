@@ -32,6 +32,7 @@ public partial class MainWindow : Window
         appIcons = new ApplicationIcons(Path.Combine(Path.GetDirectoryName(data.PathOnDisk)!, "Icons"));
         usage.AppUsed += appIcons.Observe;
         settings = store.Load(out var settingsNotice);
+        InterfaceMotion.Reduced = settings.ReduceAnimations;
         try
         {
             library = overrideLibrary ?? WallpaperLibrary.Resolve(settings.LibraryDirectory);

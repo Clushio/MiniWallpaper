@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
+using MiniWallpaper.Presentation;
 
 namespace MiniWallpaper.Usage;
 
@@ -22,6 +23,8 @@ public sealed class UsageChart : FrameworkElement
     private static readonly Brush Unclassified = ChartBrush("#656E7D");
     private static readonly Typeface Labels = new("Segoe UI, Microsoft YaHei UI");
     private static readonly double[] ScaleSteps = [15d, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
+    private static readonly DependencyProperty RevealProperty = DependencyProperty.Register(
+        "Reveal", typeof(double), typeof(UsageChart), new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsRender));
     private IReadOnlyList<UsageColumn> columns = [];
     private bool week;
     private bool trend;
@@ -30,6 +33,12 @@ public sealed class UsageChart : FrameworkElement
     private int selection = -1;
     internal event Action<int>? PointInvoked;
     internal static int PaletteSize => Palette.Length;
+    internal double Reveal { get => (double)GetValue(RevealProperty); set => SetValue(RevealProperty, value); }
+    internal void AnimateReveal()
+    {
+        if (InterfaceMotion.Enabled)
+            BeginAnimation(RevealProperty, InterfaceMotion.Ease(0, 1, 330));
+    }
 
     internal void SetReport(UsageReport report, bool totals = false) => SetSeries(report.Columns, report.Range.Days > 1, false, totals);
     internal void SetDailySeries(IReadOnlyList<UsageColumn> values, bool line = false, bool totals = false, Brush? stroke = null) =>
@@ -84,6 +93,7 @@ public sealed class UsageChart : FrameworkElement
         }
 
         Point[] points = trend ? new Point[columns.Count] : [];
+        var progress = Reveal;
         for (var i = 0; i < columns.Count; i++)
         {
             var center = Left + (i + .5) * unit;
@@ -94,12 +104,14 @@ public sealed class UsageChart : FrameworkElement
 
             if (trend)
                 points[i] = new(center, bottom - column.Ticks * scale);
-            else if (column.Ticks > 0)
+            else if (column.Ticks > 0 && progress > 0)
             {
-                if (totalsOnly)
-                    drawing.DrawRoundedRectangle(Highlight, null, new(center - barWidth / 2, bottom - column.Ticks * scale, barWidth, column.Ticks * scale), 3, 3);
-                else
-                    DrawBar(drawing, column, center, bottom, barWidth, scale);
+                var phase = .16 * i / Math.Max(1, columns.Count - 1);
+                var growth = Math.Clamp((progress - phase) / (1 - phase), 0, 1);
+                if (growth > 0 && totalsOnly)
+                    drawing.DrawRoundedRectangle(Highlight, null, new(center - barWidth / 2, bottom - column.Ticks * scale * growth, barWidth, column.Ticks * scale * growth), 3, 3);
+                else if (growth > 0)
+                    DrawBar(drawing, column, center, bottom, barWidth, scale * growth);
             }
 
             if (week ? i % Math.Max(1, (int)Math.Ceiling(45 / unit)) == 0 : i % 4 == 0)
@@ -108,11 +120,13 @@ public sealed class UsageChart : FrameworkElement
 
         if (trend)
         {
+            drawing.PushClip(new RectangleGeometry(new Rect(Left, 0, width * progress, ActualHeight)));
             var stroke = new Pen(lineBrush, 2) { LineJoin = PenLineJoin.Round };
             for (var i = 1; i < points.Length; i++)
                 drawing.DrawLine(stroke, points[i - 1], points[i]);
             for (var i = 0; i < points.Length; i++)
                 drawing.DrawEllipse(i == selection ? Brushes.White : lineBrush, null, points[i], i == selection ? 4 : 2.7, i == selection ? 4 : 2.7);
+            drawing.Pop();
         }
     }
 
@@ -211,6 +225,10 @@ public sealed class UsageChart : FrameworkElement
             ? $"{(int)time.TotalHours} 小时 {time.Minutes} 分钟"
             : $"{(int)time.TotalMinutes} 分钟";
     }
+
+    internal static string FormatCompactDuration(TimeSpan duration) => duration.TotalHours >= 1
+        ? $"{(int)duration.TotalHours} 时 {duration.Minutes:00} 分"
+        : FormatDuration(duration);
 
     internal static Brush ChartBrush(string color)
     {

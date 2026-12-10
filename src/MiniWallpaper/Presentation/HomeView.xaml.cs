@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media.Animation;
+using System.Windows.Media;
 using MiniWallpaper.Usage;
 
 namespace MiniWallpaper.Presentation;
@@ -8,8 +8,23 @@ namespace MiniWallpaper.Presentation;
 public partial class HomeView : UserControl
 {
     private int shownDays = 1;
-    public HomeView() => InitializeComponent();
+    private TimeSpan total;
+    private TimeSpan average;
+    private UsageGroup? focusedGroup;
+    private Func<double, string>? formatChange;
+    public HomeView()
+    {
+        InitializeComponent();
+        Composition.FocusGroupChanged += group =>
+        {
+            focusedGroup = group;
+            RenderMetrics();
+        };
+    }
 
+    public static readonly DependencyProperty AnimationProgressProperty = DependencyProperty.Register(
+        nameof(AnimationProgress), typeof(double), typeof(HomeView), new PropertyMetadata(1d, OnProgressChanged));
+    public double AnimationProgress => (double)GetValue(AnimationProgressProperty);
     internal event Action? RangeChanged;
     internal event Action? ChartModeChanged;
     internal event Action? RecordingRequested;
@@ -38,31 +53,78 @@ public partial class HomeView : UserControl
         if (sender is not RadioButton { Tag: string tag } || !int.TryParse(tag, out var days) || days == shownDays)
             return;
         shownDays = days;
+        Composition.ClearSelection();
         RangeChanged?.Invoke();
     }
 
-    internal void SetTotal(TimeSpan duration, bool animate)
+    internal void SetMetrics(TimeSpan duration, TimeSpan dailyAverage, Func<double, string> change)
     {
-        if (!animate || !SystemParameters.ClientAreaAnimation || duration <= TimeSpan.Zero)
-        {
-            BeginAnimation(TimeSpanSecondsProperty, null);
-            Total.Text = UsageChart.FormatDuration(duration);
-            return;
-        }
-        var animation = new DoubleAnimation(0, duration.TotalSeconds, TimeSpan.FromMilliseconds(450))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        BeginAnimation(TimeSpanSecondsProperty, animation);
+        total = duration;
+        average = dailyAverage;
+        formatChange = change;
+        RenderMetrics();
     }
 
-    private static readonly DependencyProperty TimeSpanSecondsProperty = DependencyProperty.Register(
-        "TimeSpanSeconds", typeof(double), typeof(HomeView), new PropertyMetadata(0d, UpdateTotal));
+    internal void PlayEntrance(bool firstVisit)
+    {
+        if (!InterfaceMotion.Enabled)
+        {
+            FinishMotion();
+            return;
+        }
+        BeginAnimation(AnimationProgressProperty, InterfaceMotion.Ease(0, 1, firstVisit ? 780 : 420));
+        AnimateSection(SummarySection, firstVisit ? 440 : 250, 0, firstVisit ? 8 : 4);
+        AnimateSection(ChartsSection, firstVisit ? 440 : 250, firstVisit ? 55 : 20, firstVisit ? 8 : 4);
+        AnimateSection(ApplicationsSection, firstVisit ? 440 : 250, firstVisit ? 110 : 40, firstVisit ? 8 : 4);
+    }
 
-    private static void UpdateTotal(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    internal void PlayRangeChange()
+    {
+        FinishMotion();
+        if (InterfaceMotion.Enabled)
+        {
+            AnimateSection(SummarySection, 170, 0, 0);
+            AnimateSection(ChartsSection, 200, 0, 0);
+            AnimateSection(ApplicationsSection, 200, 0, 0);
+        }
+    }
+
+    internal void FinishMotion()
+    {
+        BeginAnimation(AnimationProgressProperty, null);
+        foreach (var section in new FrameworkElement[] { SummarySection, ChartsSection, ApplicationsSection })
+        {
+            section.BeginAnimation(OpacityProperty, null);
+            section.RenderTransform = Transform.Identity;
+        }
+    }
+
+    private static void AnimateSection(FrameworkElement section, int duration, int delay, double offset)
+    {
+        var translation = new TranslateTransform();
+        section.RenderTransform = translation;
+        translation.BeginAnimation(TranslateTransform.YProperty, InterfaceMotion.Ease(offset, 0, duration, delay));
+        section.BeginAnimation(OpacityProperty, InterfaceMotion.Ease(offset > 0 ? .38 : .78, 1, duration, delay));
+    }
+
+    private static void OnProgressChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
     {
         var view = (HomeView)sender;
-        view.Total.Text = UsageChart.FormatDuration(TimeSpan.FromSeconds((double)e.NewValue));
+        var progress = (double)e.NewValue;
+        view.Trend.Reveal = progress;
+        view.Distribution.Reveal = progress;
+        view.Composition.Reveal = progress;
+        view.RenderMetrics();
+    }
+
+    private void RenderMetrics()
+    {
+        var progress = AnimationProgress;
+        Total.Text = UsageChart.FormatDuration(UsageCountText.Scale(total, progress));
+        DailyAverage.Text = UsageChart.FormatCompactDuration(UsageCountText.Scale(average, progress));
+        RingTotal.Text = UsageChart.FormatCompactDuration(UsageCountText.Scale(focusedGroup?.Duration ?? total, progress));
+        RingCaption.Text = focusedGroup is { } group ? group.Category?.Name ?? "未分类" : "活跃时长";
+        PeriodChange.Text = formatChange?.Invoke(progress) ?? "";
     }
 
     private void SelectChartMode(object sender, RoutedEventArgs e) => ChartModeChanged?.Invoke();

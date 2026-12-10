@@ -61,7 +61,7 @@ public partial class PopupWindow : Window
     protected override void OnContentRendered(EventArgs e)
     {
         base.OnContentRendered(e);
-        if (SystemParameters.ClientAreaAnimation && Content is UIElement panel)
+        if (InterfaceMotion.Enabled && Content is UIElement panel)
             panel.BeginAnimation(OpacityProperty, new DoubleAnimation(.78, 1, (Duration)FindResource("SurfaceTransition")));
     }
 

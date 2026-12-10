@@ -178,6 +178,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Entry" Property="Background" Value="#242B37" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Entry" Property="Opacity" Value=".68" /></Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Entry" Property="BorderBrush" Value="{StaticResource UsageBlue}" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -843,6 +844,15 @@
                         </DockPanel>
                         <TextBlock x:Name="StartupNotice" Foreground="{StaticResource DangerInkBrush}" TextWrapping="Wrap"
                                    Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,8,0,0" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="ReduceAnimationsCheckBox" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}"
+                                      Click="AnimationPreferenceChanged" AutomationProperties.Name="减少界面动画" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="减少界面动画" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="直接显示统计结果，并缩减页面与抽屉的过渡效果。应用也遵循 Windows 动画设置。" Style="{StaticResource SettingsHint}" />
+                            </StackPanel>
+                        </DockPanel>
                     </StackPanel>
                     <StackPanel x:Name="SettingsWallpaper" Visibility="Collapsed">
                         <TextBlock Text="壁纸播放" Style="{StaticResource SettingsHeading}" />
@@ -1091,7 +1101,6 @@
                 </StackPanel>
             </Grid>
         </Grid>
-        <views:DetailDrawer x:Name="UsageDrawer" Grid.Column="1" Width="410" HorizontalAlignment="Right"
-                            Margin="8,10,10,10" Panel.ZIndex="2" />
+        <views:DetailDrawer x:Name="UsageDrawer" Grid.Column="1" Panel.ZIndex="2" />
     </Grid>
 </Window>

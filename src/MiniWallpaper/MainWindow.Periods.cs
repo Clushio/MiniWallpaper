@@ -32,7 +32,7 @@ public partial class MainWindow
 
     private void OpenUsageDetails(DateOnly day, int days)
     {
-        UsageDrawer.Dismiss();
+        UsageDrawer.Dismiss(animate: false);
         usageDays = days;
         usageAnchor = day == Today ? null : day;
         var button = days switch { 1 => UsageDay, UsageRange.WeekDays => UsageWeek, _ => UsageMonth };

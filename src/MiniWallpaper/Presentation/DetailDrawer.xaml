@@ -2,8 +2,12 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Visibility="Collapsed" Focusable="False">
-    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1"
-            CornerRadius="{StaticResource PanelRadius}" ClipToBounds="True">
+    <Grid ClipToBounds="True">
+      <Border x:Name="Shade" Background="{StaticResource CanvasBrush}" Opacity=".20" IsHitTestVisible="False" />
+      <Border x:Name="DrawerPanel" Width="410" HorizontalAlignment="Right" Margin="8,10,10,10"
+              Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1"
+              CornerRadius="{StaticResource PanelRadius}" ClipToBounds="True">
+        <Border.RenderTransform><TranslateTransform x:Name="Slide" /></Border.RenderTransform>
         <DockPanel>
             <Border DockPanel.Dock="Top" Padding="18,14" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
                 <DockPanel LastChildFill="True">
@@ -18,5 +22,6 @@
                 <ContentControl x:Name="Body" Margin="18,15,18,18" HorizontalContentAlignment="Stretch" />
             </ScrollViewer>
         </DockPanel>
-    </Border>
+      </Border>
+    </Grid>
 </UserControl>

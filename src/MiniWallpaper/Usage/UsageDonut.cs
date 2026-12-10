@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 
 namespace MiniWallpaper.Usage;
 
@@ -15,20 +14,36 @@ public sealed class UsageDonut : FrameworkElement
     private IReadOnlyList<UsageGroup> groups = [];
     private long total;
     private int hovered = -1;
+    private string? selectedCategory;
+    private UsageGroup? focusedGroup;
     internal event Action<UsageGroup>? GroupInvoked;
+    internal event Action<UsageGroup?>? FocusGroupChanged;
+    internal double Reveal { get => (double)GetValue(RevealProperty); set => SetValue(RevealProperty, value); }
 
-    internal void SetGroups(IReadOnlyList<UsageGroup> values, bool animate = false)
+    internal void SetGroups(IReadOnlyList<UsageGroup> values)
     {
+        var hoverKey = hovered >= 0 ? CategoryKey(groups[hovered]) : null;
         groups = values;
         total = groups.Sum(group => group.Duration.Ticks);
-        if (hovered >= groups.Count)
-            Select(-1);
-        if (animate && SystemParameters.ClientAreaAnimation && total > 0)
-            BeginAnimation(RevealProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(475))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            });
+        hovered = FindGroup(hoverKey);
+        if (FindGroup(selectedCategory) < 0)
+            selectedCategory = null;
+        UpdateFocus();
         InvalidateVisual();
+    }
+
+    internal void SelectGroup(UsageGroup group)
+    {
+        selectedCategory = CategoryKey(group);
+        hovered = -1;
+        UpdateFocus();
+    }
+
+    internal void ClearSelection()
+    {
+        selectedCategory = null;
+        hovered = -1;
+        UpdateFocus();
     }
 
     private double Radius => Math.Max(0, (Math.Min(ActualWidth, ActualHeight) - Thickness - 8) / 2);
@@ -41,7 +56,7 @@ public sealed class UsageDonut : FrameworkElement
             return;
         drawing.DrawRectangle(Brushes.Transparent, null, new(0, 0, ActualWidth, ActualHeight));
         drawing.DrawEllipse(null, new Pen(Track, Thickness), Center, Radius, Radius);
-        var end = (double)GetValue(RevealProperty) * 360;
+        var end = Reveal * 360;
         var angle = 0d;
         for (var index = 0; index < groups.Count && angle < end; index++)
         {
@@ -49,7 +64,11 @@ public sealed class UsageDonut : FrameworkElement
             var sweep = group.Duration.Ticks * 360d / total;
             var visible = Math.Min(sweep, end - angle);
             var gap = groups.Count > 1 ? Math.Min(2, visible * .18) : 0;
-            var pen = new Pen(UsageChart.ColorFor(group.Category), Thickness + (index == hovered ? 4 : 0));
+            var active = focusedGroup == group;
+            var dimmed = focusedGroup is not null && !active;
+            var pen = new Pen(UsageChart.ColorFor(group.Category), Thickness + (active ? 4 : 0));
+            if (dimmed)
+                drawing.PushOpacity(.6);
             if (visible >= 359.9999)
                 drawing.DrawEllipse(null, pen, Center, Radius, Radius);
             else if (visible > 0)
@@ -63,6 +82,8 @@ public sealed class UsageDonut : FrameworkElement
                 }
                 drawing.DrawGeometry(null, pen, arc);
             }
+            if (dimmed)
+                drawing.Pop();
             angle += sweep;
         }
     }
@@ -79,6 +100,8 @@ public sealed class UsageDonut : FrameworkElement
         if (total == 0 || Math.Abs(delta.Length - Radius) > (Thickness + 8) / 2)
             return -1;
         var position = (Math.Atan2(delta.Y, delta.X) / Math.PI * 180 + 450) % 360;
+        if (position >= Reveal * 360)
+            return -1;
         var cumulative = 0L;
         for (var index = 0; index < groups.Count; index++)
         {
@@ -92,25 +115,28 @@ public sealed class UsageDonut : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        Select(HitGroup(e.GetPosition(this)));
+        Hover(HitGroup(e.GetPosition(this)));
         Cursor = hovered >= 0 && GroupInvoked is not null ? Cursors.Hand : Cursors.Arrow;
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-        Select(-1);
+        Hover(-1);
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
         var index = HitGroup(e.GetPosition(this));
-        if (index >= 0 && GroupInvoked is not null)
+        if (index >= 0)
         {
-            GroupInvoked.Invoke(groups[index]);
+            SelectGroup(groups[index]);
+            GroupInvoked?.Invoke(groups[index]);
             e.Handled = true;
         }
+        else
+            ClearSelection();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -120,26 +146,51 @@ public sealed class UsageDonut : FrameworkElement
             return;
         if (e.Key is Key.Left or Key.Right)
         {
-            Select(Math.Clamp(hovered + (e.Key == Key.Right ? 1 : -1), 0, groups.Count - 1));
+            var index = hovered >= 0 ? hovered : FindGroup(selectedCategory);
+            Hover(Math.Clamp(index + (e.Key == Key.Right ? 1 : -1), 0, groups.Count - 1));
             e.Handled = true;
         }
-        else if (e.Key is Key.Enter or Key.Space && hovered >= 0 && GroupInvoked is not null)
+        else if (e.Key is Key.Enter or Key.Space && hovered >= 0)
         {
-            GroupInvoked.Invoke(groups[hovered]);
+            SelectGroup(groups[hovered]);
+            GroupInvoked?.Invoke(groups[hovered]);
             e.Handled = true;
         }
     }
 
-    private void Select(int index)
+    private void Hover(int index)
     {
         if (hovered == index)
             return;
         hovered = index;
-        var tooltip = index < 0 ? null : GroupLabel(groups[index], total);
+        UpdateFocus();
+    }
+
+    private void UpdateFocus()
+    {
+        var index = hovered >= 0 ? hovered : FindGroup(selectedCategory);
+        var group = index < 0 ? null : groups[index];
+        var tooltip = group is null ? null : GroupLabel(group, total);
         ToolTip = tooltip;
         AutomationProperties.SetHelpText(this, tooltip ?? "用方向键选择分类。");
+        if (focusedGroup != group)
+        {
+            focusedGroup = group;
+            FocusGroupChanged?.Invoke(group);
+        }
         InvalidateVisual();
     }
+
+    private int FindGroup(string? key)
+    {
+        if (key is not null)
+            for (var index = 0; index < groups.Count; index++)
+                if (CategoryKey(groups[index]) == key)
+                    return index;
+        return -1;
+    }
+
+    private static string CategoryKey(UsageGroup group) => group.Category?.Id ?? "";
 
     internal static string GroupLabel(UsageGroup group, long total) =>
         $"{group.Category?.Name ?? "未分类"}　{UsageChart.FormatDuration(group.Duration)}　{group.Duration.Ticks / (double)total:P0}";

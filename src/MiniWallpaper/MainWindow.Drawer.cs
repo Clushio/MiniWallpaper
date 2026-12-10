@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using MiniWallpaper.Presentation;
 using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
@@ -26,7 +27,7 @@ public partial class MainWindow
         UsageDrawer.Dismissed += () => drawerRequest++;
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && UsageDrawer.Visibility == Visibility.Visible)
+            if (e.Key == Key.Escape && UsageDrawer.IsOpen)
             {
                 UsageDrawer.Dismiss();
                 e.Handled = true;
@@ -218,12 +219,12 @@ public partial class MainWindow
         {
             var content = await load();
             if (!closed && request == drawerRequest)
-                UsageDrawer.SetContent(content);
+                UsageDrawer.SetContent(title, content);
         }
         catch (Exception error) when (UsageService.IsStorageError(error))
         {
             if (!closed && request == drawerRequest)
-                UsageDrawer.SetContent(DrawerNote("无法读取本地使用记录。"));
+                UsageDrawer.SetContent(title, DrawerNote("无法读取本地使用记录。"));
         }
     }
 
@@ -308,7 +309,12 @@ public partial class MainWindow
         Text = label, Style = (Style)FindResource("SettingsHint"), Margin = new(0, 6, 0, 5),
     };
 
-    private static UsageChart NewDrawerChart() => new() { Height = 118, Focusable = true, Margin = new(0, 5, 0, 0) };
+    private static UsageChart NewDrawerChart()
+    {
+        var chart = new UsageChart { Height = 118, Focusable = true, Margin = new(0, 5, 0, 0) };
+        chart.Loaded += (_, _) => chart.AnimateReveal();
+        return chart;
+    }
 
     private void AddValueRow(Panel panel, string label, string value)
     {
@@ -332,7 +338,7 @@ public partial class MainWindow
     private static string Percent(TimeSpan value, TimeSpan total) => total <= TimeSpan.Zero ? "—" : $"{value.Ticks / (double)total.Ticks:P0}";
     private static string RangeLabel(UsageRange range) => range.Days == 1 ? $"{range.FirstDay:M/d}" : $"{range.FirstDay:M/d} 至 {range.FirstDay.AddDays(range.Days - 1):M/d}";
 
-    private static string Compare(TimeSpan current, TimeSpan previous, bool hasHistory, string previousLabel = "上期")
+    private static string Compare(TimeSpan current, TimeSpan previous, bool hasHistory, string previousLabel = "上期", double progress = 1)
     {
         if (!hasHistory)
             return $"{previousLabel}暂无记录";
@@ -340,7 +346,7 @@ public partial class MainWindow
         if (difference == TimeSpan.Zero)
             return $"与{previousLabel}持平";
         var direction = difference > TimeSpan.Zero ? "增加" : "减少";
-        var percentage = previous > TimeSpan.Zero ? $"（{Math.Abs(difference.Ticks / (double)previous.Ticks):P0}）" : "";
-        return $"较{previousLabel}{direction} {CompactDuration(difference.Duration())}{percentage}";
+        var percentage = previous > TimeSpan.Zero ? $"（{Math.Abs(difference.Ticks / (double)previous.Ticks) * progress:P0}）" : "";
+        return $"较{previousLabel}{direction} {CompactDuration(UsageCountText.Scale(difference.Duration(), progress))}{percentage}";
     }
 }

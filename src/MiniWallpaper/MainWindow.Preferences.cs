@@ -78,9 +78,22 @@ public partial class MainWindow
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
+        ReduceAnimationsCheckBox.IsChecked = settings.ReduceAnimations;
         OpenLibraryFolderButton.IsEnabled = ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
+    }
+
+    private void AnimationPreferenceChanged(object sender, RoutedEventArgs e)
+    {
+        var reduce = ReduceAnimationsCheckBox.IsChecked == true;
+        InterfaceMotion.Reduced = reduce;
+        if (reduce)
+        {
+            HomePage.FinishMotion();
+            UsageDrawer.FinishMotion();
+        }
+        ChangeSettings(settings with { ReduceAnimations = reduce });
     }
 
     private void RemovalPreferenceChanged(object sender, RoutedEventArgs e) =>
