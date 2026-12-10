@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -14,6 +16,7 @@ internal sealed class WindowsUsageSource
     private nint lastWindow;
     private uint lastProcess;
     private UsageApp? lastApp;
+    private readonly Dictionary<string, string?> descriptions = new(StringComparer.OrdinalIgnoreCase);
 
     internal string? ForegroundImagePath { get; private set; }
 
@@ -79,7 +82,7 @@ internal sealed class WindowsUsageSource
         return lastApp = app;
     }
 
-    private static UsageApp? Resolve(uint pid, out string? imagePath)
+    private UsageApp? Resolve(uint pid, out string? imagePath)
     {
         imagePath = null;
         using var process = OpenProcess(QueryLimitedInformation, false, pid);
@@ -88,45 +91,83 @@ internal sealed class WindowsUsageSource
         if (process.IsInvalid || !QueryFullProcessImageName(process, 0, image, ref size))
             return null;
 
-        imagePath = image.ToString();
-        var executable = Path.GetFileNameWithoutExtension(imagePath);
+        var actualPath = image.ToString();
+        var executable = Path.GetFileNameWithoutExtension(actualPath);
         var key = executable.ToLowerInvariant();
         if (key is "applicationframehost" or "searchhost" or "searchapp" or "startmenuexperiencehost"
             or "shellexperiencehost" or "lockapp" or "logonui" or "textinputhost")
             return null;
 
-        var label = key switch
-        {
-            "chrome" => "Google Chrome",
-            "msedge" => "Microsoft Edge",
-            "explorer" => "文件资源管理器",
-            "firefox" => "Firefox",
-            "code" => "Visual Studio Code",
-            "devenv" => "Visual Studio",
-            "winword" => "Microsoft Word",
-            "excel" => "Microsoft Excel",
-            "powerpnt" => "Microsoft PowerPoint",
-            "steam" => "Steam",
-            "wechat" => "微信",
-            "qq" => "QQ",
-            "notepad" => "记事本",
-            _ => executable,
-        };
-
+        var app = UsageAppIdentity.Normalize(new("exe:" + key, executable));
         var idLength = 0;
-        if (GetApplicationUserModelId(process, ref idLength, null) == InsufficientBuffer && idLength is > 0 and <= 512)
+        if (UsageAppIdentity.MainExecutables(app.Key).Count == 0
+            && GetApplicationUserModelId(process, ref idLength, null) == InsufficientBuffer && idLength is > 0 and <= 512)
         {
             var appId = new StringBuilder(idLength);
             if (GetApplicationUserModelId(process, ref idLength, appId) == 0)
-                return new("package:" + appId.ToString().ToLowerInvariant(), label);
+                app = UsageAppIdentity.Normalize(app with { Key = "package:" + appId.ToString().ToLowerInvariant() });
         }
-        return new(ApplicationFromImage(imagePath).Key, label);
+        if (app.Name == executable)
+        {
+            if (!descriptions.TryGetValue(actualPath, out var description))
+            {
+                if (descriptions.Count >= 256)
+                    descriptions.Clear();
+                descriptions[actualPath] = description = ReadDescription(actualPath, executable);
+            }
+            if (description is not null)
+                app = app with { Name = description };
+        }
+        imagePath = PreferredImagePath(actualPath, app.Key, executable);
+        return app;
     }
 
     internal static UsageApp ApplicationFromImage(string path)
     {
         var name = Path.GetFileNameWithoutExtension(path);
-        return new("exe:" + name.ToLowerInvariant(), name);
+        var app = UsageAppIdentity.Normalize(new("exe:" + name.ToLowerInvariant(), name));
+        return app.Name != name ? app : app with { Name = ReadDescription(path, name) ?? name };
+    }
+
+    private static string? ReadDescription(string path, string executable)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(path);
+            if (root is not { Length: 3 } || root[1] != ':' || new DriveInfo(root).DriveType == DriveType.Network)
+                return null;
+            var version = FileVersionInfo.GetVersionInfo(path);
+            return Friendly(version.FileDescription) ?? Friendly(version.ProductName);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or System.Security.SecurityException)
+        {
+            return null;
+        }
+
+        string? Friendly(string? value)
+        {
+            var text = value?.Trim();
+            return text is { Length: > 1 and <= 80 } && !text.Any(char.IsControl)
+                && !string.Equals(text, executable, StringComparison.OrdinalIgnoreCase)
+                && !text.Equals(executable + ".exe", StringComparison.OrdinalIgnoreCase) ? text : null;
+        }
+    }
+
+    private static string? PreferredImagePath(string path, string key, string executable)
+    {
+        var main = UsageAppIdentity.MainExecutables(key);
+        if (main.Count == 0 || main.Contains(executable + ".exe", StringComparer.OrdinalIgnoreCase)
+            || executable.StartsWith("MobaXterm_", StringComparison.OrdinalIgnoreCase))
+            return path;
+        var directory = Path.GetDirectoryName(path);
+        for (var depth = 0; depth < 4 && directory is not null; depth++, directory = Path.GetDirectoryName(directory))
+            foreach (var program in main)
+            {
+                var candidate = Path.Combine(directory, program);
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+        return null;
     }
 
     [StructLayout(LayoutKind.Sequential)]

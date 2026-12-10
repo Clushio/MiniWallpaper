@@ -106,6 +106,61 @@ internal static class StorageChecks
             "clearing history preserves app settings");
 
         await VerifyUpgradeAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-v1.db"));
+        await VerifyAppFamiliesAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-families.db"));
+    }
+
+    private static async Task VerifyAppFamiliesAsync(string file)
+    {
+        var store = new UsageStore(file);
+        var weixin = new UsageApp("exe:weixin", "Weixin");
+        var helper = new UsageApp("exe:wechatappex", "WeChatAppEx");
+        var packaged = new UsageApp("package:tencent.wechat_demo!app", "WeChat");
+        var work = new UsageApp("exe:wxwork", "WXWork");
+        var date = new DateOnly(2026, 12, 10);
+        var range = new UsageRange(date, 1, TimeZoneInfo.Utc);
+        var start = range.StartUtc.AddHours(10);
+        var spans = new[] { weixin, helper, packaged, work }.Select((app, index) => new UsageSpan(
+            app.Key, start.AddMinutes(index * 5), start.AddMinutes((index + 1) * 5)) { Id = Guid.NewGuid() }).ToArray();
+        await store.SaveUsageAsync(spans, [weixin, helper, packaged, work]);
+        await store.AssignCategoryAsync([weixin], "communication");
+        await store.SaveAppIdleAsync(helper, 30);
+        await store.SaveAppExclusionAsync(helper, true);
+
+        var catalog = await store.LoadAsync();
+        var families = UsageAppIdentity.Group(catalog.Apps).ToArray();
+        var family = families.Single(item => item.App.Key == "exe:wechat");
+        UsageReport Report(IEnumerable<UsageAppIdentity.AppFamily> items)
+        {
+            var aliases = items.SelectMany(item => item.Aliases.Select(alias => (alias.Key, Canonical: item.App.Key)))
+                .ToDictionary(item => item.Key, item => item.Canonical);
+            return UsageReport.Build(range, spans, [], items.ToDictionary(item => item.App.Key, item => item.App), catalog.Categories, aliases);
+        }
+
+        var blocked = Report(families);
+        Program.Check(family.App.Name == "微信" && family.App.CategoryId == "communication" && family.App.IdleMinutes == 30
+            && family.App.Excluded && blocked.Rankings.Single().App.Name == "企业微信",
+            "WeChat merges main, helper and old packaged identities and honors the most restrictive privacy setting");
+
+        var savedFamily = new[] { family.App }.Concat(family.Aliases).ToArray();
+        await store.SaveAppExclusionAsync(savedFamily, false);
+        await store.SaveAppIdleAsync(savedFamily, null);
+        var refreshed = await store.LoadAsync();
+        var visible = Report(UsageAppIdentity.Group(refreshed.Apps).ToArray());
+        Program.Check(visible.Total == TimeSpan.FromMinutes(20)
+            && visible.Rankings.First().App.Name == "微信" && visible.Rankings.First().Duration == TimeSpan.FromMinutes(15)
+            && visible.Rankings.First().App.IdleMinutes is null && visible.Days.Count == 2,
+            "restoring the family reveals original legacy spans in both rankings and export rows");
+        Program.Check((await store.ReadSpansAsync(range)).SequenceEqual(spans)
+            && await store.ReadLastActiveAsync(savedFamily.Select(app => app.Key).ToArray()) == spans[2].EndUtc,
+            "grouping preserves IDs, raw process keys, times and the most recent helper activity");
+
+        Program.Check(UsageAppIdentity.Normalize(new("exe:mobaxterm_personal_25.3", "MobaXterm_Personal_25.3")).Key == "exe:mobaxterm"
+            && UsageAppIdentity.KeyFor("exe:xwin_mobax") == "exe:mobaxterm"
+            && UsageAppIdentity.KeyFor("exe:mobaxterm_personal_notes") == "exe:mobaxterm_personal_notes"
+            && UsageAppIdentity.Normalize(new("exe:taskmgr", "Taskmgr")).Name == "任务管理器"
+            && UsageAppIdentity.KeyFor("exe:7zg") == "exe:7zfm"
+            && UsageAppIdentity.KeyFor("exe:wpspdf") != UsageAppIdentity.KeyFor("exe:wps"),
+            "known families and friendly names leave similarly named independent apps separate");
     }
 
     private static async Task VerifyUpgradeAsync(string file)

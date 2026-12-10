@@ -90,7 +90,8 @@ internal sealed record UsageReport(
     }
 
     internal static UsageReport Build(UsageRange range, IReadOnlyList<UsageSpan> stored, IReadOnlyList<UsageSpan> live,
-        IReadOnlyDictionary<string, UsageApp> apps, IReadOnlyList<UsageCategory> categories)
+        IReadOnlyDictionary<string, UsageApp> apps, IReadOnlyList<UsageCategory> categories,
+        IReadOnlyDictionary<string, string>? aliases = null)
     {
         var spans = stored.ToDictionary(span => span.Id);
         foreach (var span in live)
@@ -111,7 +112,8 @@ internal sealed record UsageReport(
         {
             var from = span.StartUtc < start ? start : span.StartUtc;
             var to = span.EndUtc > end ? end : span.EndUtc;
-            if (to <= from || !apps.TryGetValue(span.Application, out var app) || app.Excluded)
+            var key = aliases?.GetValueOrDefault(span.Application) ?? UsageAppIdentity.KeyFor(span.Application);
+            if (to <= from || !apps.TryGetValue(key, out var app) || app.Excluded)
                 continue;
 
             byApp[app.Key] = byApp.GetValueOrDefault(app.Key) + (to - from).Ticks;
@@ -130,8 +132,8 @@ internal sealed record UsageReport(
                         hourBuckets.Add(coordinate, hour = []);
                     hour[category] = hour.GetValueOrDefault(category) + slice.Duration.Ticks;
                 }
-                var key = (slice.Day, app.Key);
-                byDay[key] = byDay.GetValueOrDefault(key) + slice.Duration.Ticks;
+                var dayKey = (slice.Day, app.Key);
+                byDay[dayKey] = byDay.GetValueOrDefault(dayKey) + slice.Duration.Ticks;
             }
         }
 

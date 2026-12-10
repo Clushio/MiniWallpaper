@@ -128,26 +128,42 @@ internal sealed class UsageStore(string path)
             ON CONFLICT(id) DO UPDATE SET name=excluded.name, color=excluded.color
             """, null, ("$id", category.Id), ("$name", category.Name), ("$color", category.ColorIndex)));
 
-    internal Task<DateTimeOffset?> ReadLastActiveAsync(string key) => RunAsync<DateTimeOffset?>(() =>
+    internal Task<DateTimeOffset?> ReadLastActiveAsync(IReadOnlyList<string> keys) => RunAsync<DateTimeOffset?>(() =>
     {
         if (!File.Exists(path))
             return null;
         using var connection = Open();
-        using var command = Create(connection, "SELECT MAX(end_ticks) FROM spans WHERE app_key=$key", ("$key", key));
+        var parameters = keys.Select((key, index) => (Name: $"$key{index}", Value: (object?)key)).ToArray();
+        using var command = Create(connection,
+            $"SELECT MAX(end_ticks) FROM spans WHERE app_key IN ({string.Join(", ", parameters.Select(parameter => parameter.Name))})",
+            parameters);
         return command.ExecuteScalar() is long ticks ? new DateTimeOffset(ticks, TimeSpan.Zero) : null;
     });
 
-    internal Task DeleteCategoryAsync(string id) => WriteAsync(connection =>
-        Execute(connection, "DELETE FROM categories WHERE id=$id", null, ("$id", id)));
+    internal Task DeleteCategoryAsync(string id, IReadOnlyList<string>? aliases = null) => WriteAsync(connection =>
+    {
+        using var transaction = connection.BeginTransaction();
+        Execute(connection, "DELETE FROM categories WHERE id=$id", transaction, ("$id", id));
+        if (aliases is not null)
+            foreach (var key in aliases)
+                Execute(connection, "UPDATE apps SET category_id=NULL WHERE key=$key", transaction, ("$key", key));
+        transaction.Commit();
+    });
 
     internal Task AssignCategoryAsync(IReadOnlyList<UsageApp> apps, string? categoryId) =>
         UpdateAppsAsync(apps, "UPDATE apps SET category_id=$value WHERE key=$key", categoryId);
 
     internal Task SaveAppIdleAsync(UsageApp app, int? minutes) =>
-        UpdateAppsAsync([app], "UPDATE apps SET idle_minutes=$value WHERE key=$key", minutes);
+        SaveAppIdleAsync([app], minutes);
+
+    internal Task SaveAppIdleAsync(IReadOnlyList<UsageApp> apps, int? minutes) =>
+        UpdateAppsAsync(apps, "UPDATE apps SET idle_minutes=$value WHERE key=$key", minutes);
 
     internal Task SaveAppExclusionAsync(UsageApp app, bool excluded) =>
-        UpdateAppsAsync([app], "UPDATE apps SET excluded=$value WHERE key=$key", excluded);
+        SaveAppExclusionAsync([app], excluded);
+
+    internal Task SaveAppExclusionAsync(IReadOnlyList<UsageApp> apps, bool excluded) =>
+        UpdateAppsAsync(apps, "UPDATE apps SET excluded=$value WHERE key=$key", excluded);
 
     internal Task ClearAsync() => WriteAsync(connection =>
         Execute(connection, "DELETE FROM spans", null));
@@ -164,7 +180,10 @@ internal sealed class UsageStore(string path)
     });
 
     private static void EnsureApp(SqliteConnection connection, SqliteTransaction transaction, UsageApp app) =>
-        Execute(connection, "INSERT OR IGNORE INTO apps(key, name) VALUES($key, $name)",
+        Execute(connection, """
+            INSERT INTO apps(key, name) VALUES($key, $name)
+            ON CONFLICT(key) DO UPDATE SET name=excluded.name WHERE apps.name<>excluded.name
+            """,
             transaction, ("$key", app.Key), ("$name", app.Name));
 
     private Task WriteAsync(Action<SqliteConnection> action) => RunAsync(() =>
