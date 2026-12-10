@@ -78,23 +78,41 @@ public partial class MainWindow
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
-        ReduceAnimationsCheckBox.IsChecked = settings.ReduceAnimations;
+        AnimationModeChoice.SelectedIndex = (int)InterfaceMotion.Mode;
+        UpdateAnimationModeStatus();
         OpenLibraryFolderButton.IsEnabled = ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
     }
 
-    private void AnimationPreferenceChanged(object sender, RoutedEventArgs e)
+    private void AnimationPreferenceChanged(object sender, SelectionChangedEventArgs e)
     {
-        var reduce = ReduceAnimationsCheckBox.IsChecked == true;
-        InterfaceMotion.Reduced = reduce;
-        if (reduce)
+        if (sender is not ComboBox { SelectedIndex: >= 0 } choice || AnimationModeStatus is null)
+            return;
+        var mode = (InterfaceMotionMode)choice.SelectedIndex;
+        if (mode == InterfaceMotion.Mode)
+            return;
+        InterfaceMotion.Mode = mode;
+        if (!InterfaceMotion.Enabled)
         {
             HomePage.FinishMotion();
             UsageDrawer.FinishMotion();
         }
-        ChangeSettings(settings with { ReduceAnimations = reduce });
+        ChangeSettings(settings with
+        {
+            ForceAnimations = mode == InterfaceMotionMode.On,
+            ReduceAnimations = mode == InterfaceMotionMode.Off,
+        });
+        UpdateAnimationModeStatus();
     }
+
+    private void UpdateAnimationModeStatus() => AnimationModeStatus.Text = InterfaceMotion.Mode switch
+    {
+        InterfaceMotionMode.On => "MiniWallpaper 单独播放动画。",
+        InterfaceMotionMode.Off => "图表和数值直接显示结果。",
+        _ when InterfaceMotion.Enabled => "跟随 Windows 播放动画。",
+        _ => "Windows 动画已关闭，图表和数值直接显示结果。",
+    };
 
     private void RemovalPreferenceChanged(object sender, RoutedEventArgs e) =>
         ChangeSettings(settings with { SkipRemovalConfirmation = ConfirmRemovalCheckBox.IsChecked != true });

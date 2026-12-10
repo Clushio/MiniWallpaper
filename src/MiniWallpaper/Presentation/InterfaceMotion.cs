@@ -3,13 +3,31 @@ using System.Windows.Media.Animation;
 
 namespace MiniWallpaper.Presentation;
 
+internal enum InterfaceMotionMode { FollowWindows, On, Off }
+
 internal static class InterfaceMotion
 {
     private static readonly CubicEase EaseOut = new() { EasingMode = EasingMode.EaseOut };
-    internal static bool Reduced { get; set; }
-    internal static bool Enabled => !Reduced && SystemParameters.ClientAreaAnimation;
+    private static readonly QuadraticEase DataEaseOut = new() { EasingMode = EasingMode.EaseOut };
+    internal static InterfaceMotionMode Mode { get; set; }
+    internal static bool Enabled => Mode switch
+    {
+        InterfaceMotionMode.On => true,
+        InterfaceMotionMode.Off => false,
+        _ => SystemParameters.ClientAreaAnimation,
+    };
 
-    static InterfaceMotion() => EaseOut.Freeze();
+    static InterfaceMotion()
+    {
+        EaseOut.Freeze();
+        DataEaseOut.Freeze();
+    }
+
+    internal static DoubleAnimation Reveal(double from, int milliseconds) =>
+        new(from, 1, TimeSpan.FromMilliseconds(milliseconds))
+        {
+            EasingFunction = DataEaseOut, FillBehavior = FillBehavior.Stop,
+        };
 
     internal static AnimationTimeline Ease(double from, double to, int milliseconds, int delay = 0)
     {

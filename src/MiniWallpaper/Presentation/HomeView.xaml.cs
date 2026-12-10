@@ -24,6 +24,8 @@ public partial class HomeView : UserControl
 
     public static readonly DependencyProperty AnimationProgressProperty = DependencyProperty.Register(
         nameof(AnimationProgress), typeof(double), typeof(HomeView), new PropertyMetadata(1d, OnProgressChanged));
+    private static readonly DependencyProperty RangeRevealProperty = DependencyProperty.Register(
+        "RangeReveal", typeof(double), typeof(HomeView), new PropertyMetadata(1d, OnRangeRevealChanged));
     public double AnimationProgress => (double)GetValue(AnimationProgressProperty);
     internal event Action? RangeChanged;
     internal event Action? ChartModeChanged;
@@ -67,12 +69,10 @@ public partial class HomeView : UserControl
 
     internal void PlayEntrance(bool firstVisit)
     {
+        FinishMotion();
         if (!InterfaceMotion.Enabled)
-        {
-            FinishMotion();
             return;
-        }
-        BeginAnimation(AnimationProgressProperty, InterfaceMotion.Ease(0, 1, firstVisit ? 780 : 420));
+        BeginAnimation(AnimationProgressProperty, InterfaceMotion.Reveal(0, firstVisit ? 950 : 780));
         AnimateSection(SummarySection, firstVisit ? 440 : 250, 0, firstVisit ? 8 : 4);
         AnimateSection(ChartsSection, firstVisit ? 440 : 250, firstVisit ? 55 : 20, firstVisit ? 8 : 4);
         AnimateSection(ApplicationsSection, firstVisit ? 440 : 250, firstVisit ? 110 : 40, firstVisit ? 8 : 4);
@@ -81,17 +81,17 @@ public partial class HomeView : UserControl
     internal void PlayRangeChange()
     {
         FinishMotion();
-        if (InterfaceMotion.Enabled)
-        {
-            AnimateSection(SummarySection, 170, 0, 0);
-            AnimateSection(ChartsSection, 200, 0, 0);
-            AnimateSection(ApplicationsSection, 200, 0, 0);
-        }
+        if (!InterfaceMotion.Enabled)
+            return;
+        BeginAnimation(RangeRevealProperty, InterfaceMotion.Reveal(.35, 480));
+        AnimateSection(SummarySection, 170, 0, 0);
+        AnimateSection(ApplicationsSection, 200, 0, 0);
     }
 
     internal void FinishMotion()
     {
         BeginAnimation(AnimationProgressProperty, null);
+        BeginAnimation(RangeRevealProperty, null);
         foreach (var section in new FrameworkElement[] { SummarySection, ChartsSection, ApplicationsSection })
         {
             section.BeginAnimation(OpacityProperty, null);
@@ -110,11 +110,19 @@ public partial class HomeView : UserControl
     private static void OnProgressChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
     {
         var view = (HomeView)sender;
-        var progress = (double)e.NewValue;
-        view.Trend.Reveal = progress;
-        view.Distribution.Reveal = progress;
-        view.Composition.Reveal = progress;
+        view.UpdateChartReveal();
+        view.Distribution.Reveal = view.AnimationProgress;
         view.RenderMetrics();
+    }
+
+    private static void OnRangeRevealChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e) =>
+        ((HomeView)sender).UpdateChartReveal();
+
+    private void UpdateChartReveal()
+    {
+        var progress = Math.Min(AnimationProgress, (double)GetValue(RangeRevealProperty));
+        Trend.Reveal = progress;
+        Composition.Reveal = progress;
     }
 
     private void RenderMetrics()

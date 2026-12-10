@@ -846,11 +846,15 @@
                                    Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,8,0,0" />
                         <DockPanel Style="{StaticResource SettingsRow}">
-                            <CheckBox x:Name="ReduceAnimationsCheckBox" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}"
-                                      Click="AnimationPreferenceChanged" AutomationProperties.Name="减少界面动画" />
+                            <ComboBox x:Name="AnimationModeChoice" DockPanel.Dock="Right" Style="{StaticResource UsageCombo}" Width="122"
+                                      VerticalAlignment="Center" SelectionChanged="AnimationPreferenceChanged" AutomationProperties.Name="界面动画">
+                                <ComboBoxItem Content="跟随 Windows" />
+                                <ComboBoxItem Content="开启" />
+                                <ComboBoxItem Content="关闭" />
+                            </ComboBox>
                             <StackPanel Margin="0,0,10,0">
-                                <TextBlock Text="减少界面动画" Style="{StaticResource SettingsLabel}" />
-                                <TextBlock Text="直接显示统计结果，并缩减页面与抽屉的过渡效果。应用也遵循 Windows 动画设置。" Style="{StaticResource SettingsHint}" />
+                                <TextBlock Text="界面动画" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock x:Name="AnimationModeStatus" Style="{StaticResource SettingsHint}" />
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>

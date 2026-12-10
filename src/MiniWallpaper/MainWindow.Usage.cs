@@ -69,6 +69,11 @@ public partial class MainWindow
     {
         if (sender is not RadioButton { Tag: string route } || !Enum.TryParse<AppPage>(route, out var target))
             return;
+        if (target == AppPage.Home && appPage == AppPage.Home && !UsageDrawer.IsOpen && homeData?.Current.Range.Days == HomePage.Days)
+        {
+            HomePage.PlayEntrance(firstVisit: false);
+            return;
+        }
         SwitchPage(target);
     }
 
