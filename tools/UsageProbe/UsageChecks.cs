@@ -77,6 +77,33 @@ internal static class UsageChecks
             new HourUsage(new DateOnly(2026, 1, 21), 13, TimeSpan.FromMinutes(10)),
             new HourUsage(new DateOnly(2026, 1, 21), 14, TimeSpan.FromMinutes(20)),
         }), "13:50–14:20 is credited as 10 minutes plus 20 minutes");
+
+        var now = new DateTimeOffset(2026, 12, 10, 3, 24, 0, TimeSpan.Zero);
+        var thisWeek = UsageRange.WeekToDate(now, shanghai);
+        var lastWeek = thisWeek.Previous(7);
+        Program.Check(thisWeek.FirstDay == new DateOnly(2026, 12, 7) && thisWeek.Days == 4 && thisWeek.EndUtc == now
+            && lastWeek.FirstDay == new DateOnly(2026, 11, 30) && lastWeek.Days == 4 && lastWeek.EndUtc == now.AddDays(-7),
+            "Thursday week-to-date compares to last Thursday at the same local time");
+        var comparison = (UsageRange.Current(30, now, shanghai) with { Through = now }).Previous();
+        Program.Check(comparison.Days == 30 && comparison.EndUtc == now.AddDays(-30), "rolling ranges compare equal elapsed local periods");
+        var leapMonth = UsageRange.CalendarMonth(new(2024, 2, 14), shanghai);
+        Program.Check(leapMonth.FirstDay.Day == 1 && leapMonth.Days == 29 && leapMonth.StartUtc.AddDays(29) == leapMonth.EndUtc,
+            "calendar month covers every February date including leap day");
+
+        var overnight = new UsageRecordingWindow(22 * 60, 6 * 60);
+        var daytime = new UsageRecordingWindow(9 * 60, 18 * 60);
+        Program.Check(overnight.Contains(new(2026, 12, 10, 22, 0, 0)) && overnight.Contains(new(2026, 12, 11, 5, 59, 59))
+            && !overnight.Contains(new(2026, 12, 11, 6, 0, 0)) && !overnight.Contains(new(2026, 12, 11, 21, 59, 59))
+            && daytime.Contains(new(2026, 12, 10, 9, 0, 0)) && !daytime.Contains(new(2026, 12, 10, 18, 0, 0)),
+            "local recording windows are start-inclusive and stop at the end, including overnight");
+        var gated = new UsageTimeline();
+        Observe(gated, 0, "reader");
+        Observe(gated, 1, "reader");
+        gated.Discontinue();
+        Observe(gated, 2, "reader");
+        gated.Interrupt(At(3));
+        Program.Check(gated.Spans.Select(span => span.Duration.TotalSeconds).SequenceEqual(new[] { 1d, 1d }),
+            "recording interruption does not credit an unobserved interval");
     }
 
     private static UsageClock At(double time, double wallShift = 0) =>

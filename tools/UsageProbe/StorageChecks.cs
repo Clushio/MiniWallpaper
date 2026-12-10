@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Data.Sqlite;
 using MiniWallpaper.Usage;
 using MiniWallpaper.Presentation;
 
@@ -75,10 +76,67 @@ internal static class StorageChecks
         Program.Check(daily.Total == TimeSpan.FromMinutes(4) && daily.Columns[0].Ticks == daily.Total.Ticks,
             "today clips previous-day activity before ranking and charting");
 
+        var controls = new UsagePreferences(RecordingPreference.Enabled, 5, true, new(1320, 360));
+        await store.SavePreferencesAsync(controls);
+        await store.SaveAppExclusionAsync(app, true);
+        var excluded = await new UsageStore(file).LoadAsync();
+        var hidden = UsageReport.Build(range, stored, [extended], excluded.Apps.ToDictionary(item => item.Key), excluded.Categories);
+        Program.Check(excluded.Preferences == controls && excluded.Apps.Single(item => item.Key == app.Key).Excluded
+            && hidden.Total == TimeSpan.Zero && hidden.Rankings.Count == 0 && hidden.Days.Count == 0
+            && hidden.Hours.SelectMany(day => day.Hours).All(groups => groups.Count == 0)
+            && (await store.ReadSpansAsync(range)).Single().Id == extended.Id,
+            "an excluded app is removed from every report and export without deleting stored time");
+        await store.SaveAppExclusionAsync(app, false);
+        await store.SaveCategoryAsync(group with { ColorIndex = 7 });
+        var restored = await store.LoadAsync();
+        var visible = UsageReport.Build(range, await store.ReadSpansAsync(range), [], restored.Apps.ToDictionary(item => item.Key), restored.Categories);
+        Program.Check(visible.Total == report.Total && visible.Categories.Single().Category?.ColorIndex == 7,
+            "restoring an app reveals its original history and reports use the saved palette color");
+
+        var selectedHour = today with { Through = today.StartUtc.AddMinutes(2) };
+        var clipped = UsageReport.Build(selectedHour, stored, [], restored.Apps.ToDictionary(item => item.Key), restored.Categories);
+        Program.Check(clipped.Total == TimeSpan.FromMinutes(2) && clipped.Total.Ticks == clipped.Columns.Sum(column => column.Ticks)
+            && clipped.Days.Sum(row => row.Duration.Ticks) == clipped.Total.Ticks,
+            "a partial period applies its cutoff consistently to totals, ranks and charts");
+
         await store.DeleteCategoryAsync(group.Id);
         Program.Check((await store.LoadAsync()).Apps.All(item => item.CategoryId is null), "category deletion returns apps to uncategorized");
         await store.ClearAsync();
         Program.Check((await store.ReadSpansAsync(range)).Count == 0 && (await store.LoadAsync()).Apps.Count == 2,
             "clearing history preserves app settings");
+
+        await VerifyUpgradeAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-v1.db"));
+    }
+
+    private static async Task VerifyUpgradeAsync(string file)
+    {
+        using (var connection = new SqliteConnection($"Data Source={file};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE preferences(id INTEGER PRIMARY KEY, recording INTEGER, idle_minutes INTEGER);
+                CREATE TABLE categories(id TEXT PRIMARY KEY, name TEXT, color INTEGER);
+                CREATE TABLE apps(key TEXT PRIMARY KEY, name TEXT, category_id TEXT, idle_minutes INTEGER);
+                CREATE TABLE spans(id TEXT PRIMARY KEY, app_key TEXT, start_ticks INTEGER, end_ticks INTEGER);
+                INSERT INTO preferences VALUES(1, 1, 5);
+                INSERT INTO categories VALUES('legacy', '旧分类', 3);
+                INSERT INTO apps VALUES('exe:legacy', 'Legacy', 'legacy', 30);
+                INSERT INTO spans VALUES('00000000000000000000000000000001', 'exe:legacy', $start, $end);
+                PRAGMA user_version=1;
+                """;
+            var start = new DateTimeOffset(2026, 12, 10, 1, 0, 0, TimeSpan.Zero);
+            command.Parameters.AddWithValue("$start", start.UtcTicks);
+            command.Parameters.AddWithValue("$end", start.AddMinutes(5).UtcTicks);
+            command.ExecuteNonQuery();
+        }
+        var store = new UsageStore(file);
+        var result = await store.LoadAsync();
+        var history = await store.ReadSpansAsync(new UsageRange(new(2026, 12, 10), 1, TimeZoneInfo.Utc));
+        Program.Check(result.Preferences == new UsagePreferences(RecordingPreference.Enabled, 5)
+            && result.Apps.Single() == new UsageApp("exe:legacy", "Legacy", "legacy", 30)
+            && result.Categories.Single() == new UsageCategory("legacy", "旧分类", 3)
+            && history.Single().Duration == TimeSpan.FromMinutes(5),
+            "upgrading a v2.1 database preserves consent, preferences, categories and real history");
     }
 }
