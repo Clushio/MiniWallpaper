@@ -4,8 +4,8 @@
              xmlns:usage="clr-namespace:MiniWallpaper.Usage">
     <ScrollViewer x:Name="HomeScroll" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="30,25,30,30">
-            <DockPanel Margin="0,0,0,20">
+        <StackPanel x:Name="HomeContent" Margin="28,22,28,28" MaxWidth="1512">
+            <DockPanel Margin="0,0,0,16">
                 <StackPanel DockPanel.Dock="Right" Margin="18,0,0,0">
                     <TextBlock x:Name="CurrentDate" HorizontalAlignment="Right" Style="{StaticResource SettingsHint}" />
                     <TextBlock x:Name="CurrentTime" HorizontalAlignment="Right" Style="{StaticResource DashboardNumber}" FontSize="25" />
@@ -28,95 +28,113 @@
             </DockPanel>
             <TextBlock x:Name="ReadError" Style="{StaticResource SettingsHint}" Foreground="{StaticResource DangerInkBrush}"
                        Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" Margin="0,0,0,10" />
-            <Border Style="{StaticResource DashboardCard}" Margin="0,0,0,14">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.7*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="活跃使用时长" Style="{StaticResource SettingsHint}" />
-                        <TextBlock x:Name="Total" Text="0 分钟" FontSize="42" Style="{StaticResource DashboardNumber}" Margin="0,2,0,4" />
-                        <TextBlock x:Name="PeriodChange" Style="{StaticResource SettingsHint}" />
-                    </StackPanel>
-                    <Grid Grid.Column="1" Margin="12,0,0,0">
-                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="日均活跃" Style="{StaticResource SettingsHint}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="DailyAverage" Grid.Column="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Center" />
-                        <TextBlock Text="最活跃的一天" Grid.Row="1" Style="{StaticResource SettingsHint}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="PeakDay" Grid.Row="1" Grid.Column="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Center" />
-                        <TextBlock Text="有记录的天数" Grid.Row="2" Style="{StaticResource SettingsHint}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="RecordedDays" Grid.Row="2" Grid.Column="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Center" />
-                    </Grid>
-                </Grid>
-            </Border>
-
-            <Grid Margin="0,0,0,14">
+            <Grid x:Name="SummarySection" Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.7*" />
-                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="1.65*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource DashboardCard}" Padding="16,12">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="活跃使用时长" Style="{StaticResource SettingsHint}" Margin="0" />
+                        <Viewbox StretchDirection="DownOnly" Height="50" HorizontalAlignment="Left">
+                            <TextBlock x:Name="Total" Text="0 分钟" FontSize="35" Style="{StaticResource DashboardNumber}" />
+                        </Viewbox>
+                        <Border Background="{StaticResource RaisedBrush}" CornerRadius="{StaticResource ControlRadius}"
+                                HorizontalAlignment="Left" Padding="7,3">
+                            <TextBlock x:Name="PeriodChange" FontSize="12" Foreground="{StaticResource SecondaryInkBrush}"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource DashboardCard}" Padding="16,12">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="周期概览" FontWeight="SemiBold" />
+                        <UniformGrid Columns="3" Margin="0,8,0,7">
+                            <StackPanel>
+                                <TextBlock x:Name="DailyAverage" Style="{StaticResource DashboardNumber}" FontSize="17" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="日均活跃" Style="{StaticResource SettingsHint}" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock x:Name="PeakDay" Style="{StaticResource DashboardNumber}" FontSize="17" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="最活跃日" Style="{StaticResource SettingsHint}" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock x:Name="RecordedDays" Style="{StaticResource DashboardNumber}" FontSize="17" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="记录天数" Style="{StaticResource SettingsHint}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock x:Name="Insights" FontSize="12" Foreground="{StaticResource SecondaryInkBrush}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="ChartsSection" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.55*" />
+                    <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource DashboardCard}">
                     <StackPanel>
-                        <StackPanel>
-                            <TextBlock Text="本周使用趋势" Style="{StaticResource DashboardSectionTitle}" />
-                            <TextBlock x:Name="WeekLabel" Style="{StaticResource SettingsHint}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                            <RadioButton Style="{DynamicResource UsageTab}" GroupName="HomeChart" Content="分类堆叠" IsChecked="True" Click="SelectChartMode" />
-                            <RadioButton x:Name="DailyTotals" Style="{DynamicResource UsageTab}" GroupName="HomeChart" Content="每日总量" Click="SelectChartMode" />
-                        </StackPanel>
-                        <usage:UsageChart x:Name="Trend" Height="182" Margin="0,12,0,0" Focusable="True"
-                                          AutomationProperties.Name="本周使用趋势，按 Enter 查看当天详情" />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <RadioButton Style="{DynamicResource UsageTab}" GroupName="HomeChart" Content="分类" IsChecked="True" Click="SelectChartMode" />
+                                <RadioButton x:Name="DailyTotals" Style="{DynamicResource UsageTab}" GroupName="HomeChart" Content="总量" Click="SelectChartMode" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="使用趋势" Style="{StaticResource DashboardSectionTitle}" />
+                                <TextBlock x:Name="TrendScope" Style="{StaticResource SettingsHint}" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                        <usage:UsageChart x:Name="Trend" Height="164" Margin="0,10,0,0" Focusable="True"
+                                          AutomationProperties.Name="当前周期使用趋势，按 Enter 查看详情" />
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource DashboardCard}">
                     <StackPanel>
                         <TextBlock Text="分类占比" Style="{StaticResource DashboardSectionTitle}" />
-                        <Grid Margin="0,5,0,6" Height="145">
-                            <usage:UsageDonut x:Name="Composition" AutomationProperties.Name="使用时间分类占比" Focusable="True" />
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                                <TextBlock x:Name="RingTotal" Text="0 分钟" Style="{StaticResource DashboardNumber}" FontSize="16" HorizontalAlignment="Center" />
-                                <TextBlock Text="活跃时长" Style="{StaticResource SettingsHint}" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Grid>
-                        <ItemsControl x:Name="CategoryRows">
+                        <Grid x:Name="CategoryLayout" Margin="0,8,0,0" SizeChanged="ArrangeCategories">
+                            <Grid.ColumnDefinitions><ColumnDefinition x:Name="RingColumn" Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <Grid x:Name="Ring" Width="164" Height="164" HorizontalAlignment="Center">
+                                <usage:UsageDonut x:Name="Composition" AutomationProperties.Name="使用时间分类占比" Focusable="True" />
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" MaxWidth="108">
+                                    <TextBlock x:Name="RingTotal" Text="0 分钟" Style="{StaticResource DashboardNumber}" FontSize="16"
+                                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="RingCaption" Text="活跃时长" Style="{StaticResource SettingsHint}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid x:Name="CategoryLegend" Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="164">
+                                <ItemsControl x:Name="CategoryRows">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{DynamicResource UsageRowButton}" Click="OpenCategory" ToolTip="{Binding Detail}"
+                                    <Button Style="{DynamicResource UsageRowButton}" Padding="5,3" Click="OpenCategory" ToolTip="{Binding Detail}"
                                             AutomationProperties.Name="{Binding Detail}">
                                         <DockPanel>
                                             <Ellipse DockPanel.Dock="Left" Fill="{Binding Color}" Width="8" Height="8" Margin="0,0,7,0" />
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Share}" Style="{StaticResource DashboardNumber}"
                                                        TextAlignment="Right" Width="34" Margin="7,0,0,0" />
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" FontSize="11"
-                                                       Foreground="{StaticResource SecondaryInkBrush}" Margin="7,1,0,0" />
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Time}" FontSize="11" Foreground="{StaticResource SecondaryInkBrush}" />
+                                            </StackPanel>
                                         </DockPanel>
                                     </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock x:Name="CategoryEmpty" Text="该时段暂无分类数据。" Style="{StaticResource SettingsHint}" TextAlignment="Center" />
+                                </ItemsControl>
+                              </ScrollViewer>
+                              <TextBlock x:Name="CategoryEmpty" Text="暂无分类记录" Style="{StaticResource SettingsHint}" TextAlignment="Center" />
+                            </Grid>
+                        </Grid>
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <Border Style="{StaticResource DashboardCard}" Margin="0,0,0,14">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="完整周报" Style="{StaticResource FlatButton}"
-                            Margin="10,0,0,0" Click="OpenWeeklyReport" />
-                    <StackPanel>
-                        <TextBlock Text="本周分析" Style="{StaticResource DashboardSectionTitle}" />
-                        <TextBlock x:Name="Insights" Style="{StaticResource SettingsHint}" />
-                        <TextBlock x:Name="WeeklyHighlight" Style="{StaticResource SettingsHint}" />
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-
-            <Border Style="{StaticResource DashboardCard}" Margin="0,0,0,14">
+            <Border x:Name="ApplicationsSection" Style="{StaticResource DashboardCard}" Margin="0,0,0,12" Padding="16,11">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <Button DockPanel.Dock="Right" Content="查看全部" Style="{StaticResource FlatButton}" Click="OpenAllApplications" />
@@ -126,19 +144,21 @@
                     <ItemsControl x:Name="TopApplications">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Style="{DynamicResource UsageRowButton}" Click="OpenApp" AutomationProperties.Name="{Binding Name}">
-                                    <Grid MinHeight="34">
+                                <Button Style="{DynamicResource UsageRowButton}" Padding="6,2" Click="OpenApp" AutomationProperties.Name="{Binding Name}">
+                                    <Grid MinHeight="29">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="38" />
+                                            <ColumnDefinition Width="34" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="105" />
-                                            <ColumnDefinition Width="82" />
-                                            <ColumnDefinition Width="52" />
-                                            <ColumnDefinition Width="115" />
+                                            <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="78" />
+                                            <ColumnDefinition Width="42" />
+                                            <ColumnDefinition Width="96" />
                                         </Grid.ColumnDefinitions>
                                         <ContentControl Content="{Binding Application}" ContentTemplate="{DynamicResource UsageAppIcon}" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                   FontWeight="SemiBold" Margin="0,0,6,0" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                                            <usage:UsageRankBar Ratio="{Binding Fraction}" Height="2" MaxWidth="320" Margin="0,3,0,0" HorizontalAlignment="Stretch" />
+                                        </StackPanel>
                                         <DockPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,6,0">
                                             <Ellipse DockPanel.Dock="Left" Fill="{Binding Color}" Width="7" Height="7" Margin="0,0,7,0" />
                                             <TextBlock Text="{Binding Category}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource SecondaryInkBrush}" />
@@ -155,7 +175,8 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource DashboardCard}">
+            <Expander Foreground="{StaticResource SecondaryInkBrush}" Header="24 小时分布" FontWeight="SemiBold">
+              <Border Style="{StaticResource DashboardCard}" Margin="0,8,0,0">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,10">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -165,12 +186,13 @@
                             <Button x:Name="NextDay" Style="{StaticResource FlatButton}" Content="›" Click="NextDistribution"
                                     AutomationProperties.Name="查看后一天的时间分布" />
                         </StackPanel>
-                        <TextBlock Text="24 小时分布" Style="{StaticResource DashboardSectionTitle}" VerticalAlignment="Center" />
+                        <TextBlock Text="按天查看" Style="{StaticResource SettingsHint}" VerticalAlignment="Center" />
                     </DockPanel>
                     <usage:UsageChart x:Name="Distribution" Height="155" Focusable="True" AutomationProperties.Name="当天 24 小时使用时间" />
                     <TextBlock x:Name="DistributionSummary" Style="{StaticResource SettingsHint}" />
                 </StackPanel>
-            </Border>
+              </Border>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

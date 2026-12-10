@@ -21,6 +21,18 @@ public partial class HomeView : UserControl
     internal int Days => shownDays;
     internal bool ShowTotals => DailyTotals.IsChecked == true;
 
+    private void ArrangeCategories(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged)
+            return;
+        var stacked = e.NewSize.Width < 298;
+        Grid.SetColumnSpan(Ring, stacked ? 2 : 1);
+        Grid.SetColumnSpan(CategoryLegend, stacked ? 2 : 1);
+        Grid.SetColumn(CategoryLegend, stacked ? 0 : 1);
+        Grid.SetRow(CategoryLegend, stacked ? 1 : 0);
+        CategoryLegend.Margin = stacked ? new Thickness(0, 4, 0, 0) : new Thickness(10, 0, 0, 0);
+    }
+
     private void SelectRange(object sender, RoutedEventArgs e)
     {
         if (sender is not RadioButton { Tag: string tag } || !int.TryParse(tag, out var days) || days == shownDays)

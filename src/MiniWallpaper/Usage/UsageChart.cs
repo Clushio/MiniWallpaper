@@ -31,7 +31,7 @@ public sealed class UsageChart : FrameworkElement
     internal event Action<int>? PointInvoked;
     internal static int PaletteSize => Palette.Length;
 
-    internal void SetReport(UsageReport report) => SetSeries(report.Columns, report.Range.Days > 1, false);
+    internal void SetReport(UsageReport report, bool totals = false) => SetSeries(report.Columns, report.Range.Days > 1, false, totals);
     internal void SetDailySeries(IReadOnlyList<UsageColumn> values, bool line = false, bool totals = false, Brush? stroke = null) =>
         SetSeries(values, true, line, totals, stroke);
 

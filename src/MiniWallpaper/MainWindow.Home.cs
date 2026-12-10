@@ -14,12 +14,13 @@ public partial class MainWindow
     private sealed record HomeData(UsageReport Current, UsageReport Previous, UsageReport Week, UsageReport PreviousWeek,
         UsageReport Day, DateOnly Today);
 
-    private sealed record HomeRank(UsageRow Application, string Share, string Change)
+    private sealed record HomeRank(UsageRow Application, double Fraction, string Change)
     {
         public string Name => Application.Name;
         public string Category => Application.CategoryName;
         public Brush Color => Application.Color;
         public string Time => CompactDuration(Application.Duration);
+        public string Share => $"{Fraction:P0}";
     }
 
     private void ConfigureHomePage()
@@ -35,8 +36,12 @@ public partial class MainWindow
         HomePage.AllApplicationsRequested += ShowAllHomeApplications;
         HomePage.Trend.PointInvoked += index =>
         {
-            if (homeData is { } data)
-                ShowDateDetail(data.Week.Range.FirstDay.AddDays(index));
+            if (homeData is not { Current.Range: var range } || range.Days != HomePage.Days)
+                return;
+            if (range.Days == 1)
+                ShowDateDetail(range.FirstDay, index);
+            else
+                ShowDateDetail(range.FirstDay.AddDays(index));
         };
         HomePage.Distribution.PointInvoked += hour =>
         {
@@ -93,10 +98,11 @@ public partial class MainWindow
         HomePage.SetTotal(report.Total, reveal);
         HomePage.PeriodChange.Text = Compare(report.Total, previous.Total, previous.Total > TimeSpan.Zero);
         HomePage.DailyAverage.Text = CompactDuration(Average(report.Total, report.Range.Days));
-        HomePage.PeakDay.Text = topDay is { } best ? $"{best.Day:M/d}　{CompactDuration(best.Total)}" : "—";
+        HomePage.PeakDay.Text = topDay is { } best ? $"{best.Day:M/d}" : "—";
+        HomePage.PeakDay.ToolTip = topDay is { } peak ? UsageChart.FormatDuration(peak.Total) : null;
         HomePage.RecordedDays.Text = $"{report.Days.Select(row => row.Date).Distinct().Count()} 天";
 
-        HomePage.WeekLabel.Text = RangeLabel(data.Week.Range);
+        HomePage.TrendScope.Text = report.Range.Days == 1 ? "按小时" : "按天";
         DisplayHomeTrend();
         var groups = report.Categories;
         HomePage.Composition.SetGroups(groups, reveal);
@@ -106,13 +112,13 @@ public partial class MainWindow
             HomePage.CategoryRows.ItemsSource = categoryRows;
         HomePage.CategoryEmpty.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        HomePage.Insights.Text = WeeklyOverviewText(data);
-        HomePage.WeeklyHighlight.Text = WeeklyHighlightText(data);
-        HomePage.WeeklyHighlight.Visibility = string.IsNullOrEmpty(HomePage.WeeklyHighlight.Text) ? Visibility.Collapsed : Visibility.Visible;
+        HomePage.Insights.Text = data.Week.Categories.FirstOrDefault() is { } leading
+            ? $"本周使用最多 · {leading.Category?.Name ?? "未分类"} {Percent(leading.Duration, data.Week.Total)}"
+            : "本周暂无记录";
         var rows = report.Rankings.Take(5).Select(rank =>
         {
             var old = RankTime(previous, rank.App.Key);
-            return new HomeRank(MakeRow(rank.App, rank.Category, rank.Duration), Percent(rank.Duration, report.Total),
+            return new HomeRank(MakeRow(rank.App, rank.Category, rank.Duration), rank.Duration.Ticks / (double)report.Total.Ticks,
                 ShortChange(rank.Duration, old, previous.Total > TimeSpan.Zero));
         }).ToArray();
         if (!HomePage.TopApplications.Items.Cast<HomeRank>().SequenceEqual(rows))
@@ -130,13 +136,8 @@ public partial class MainWindow
 
     private void DisplayHomeTrend()
     {
-        if (homeData is not { } data)
-            return;
-        var weekdays = data.Week.Columns.Select((column, index) => column with
-        {
-            Label = data.Week.Range.FirstDay.AddDays(index).ToDateTime(TimeOnly.MinValue).ToString("ddd", ClockCulture),
-        }).ToArray();
-        HomePage.Trend.SetDailySeries(weekdays, totals: HomePage.ShowTotals);
+        if (homeData is { } data)
+            HomePage.Trend.SetReport(data.Current, HomePage.ShowTotals);
     }
 
     private void OpenHomeCategory(UsageGroup group)

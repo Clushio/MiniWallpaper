@@ -168,11 +168,12 @@
         <Style x:Key="UsageRowButton" TargetType="Button">
             <Setter Property="Foreground" Value="#EDF1F7" />
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="7,4" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Entry" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent"
-                                Background="{TemplateBinding Background}" Padding="7,4">
+                                Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Stretch" />
                         </Border>
                         <ControlTemplate.Triggers>
