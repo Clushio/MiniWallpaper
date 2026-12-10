@@ -152,8 +152,9 @@ public sealed class UsageDonut : FrameworkElement
         }
         else if (e.Key is Key.Enter or Key.Space && hovered >= 0)
         {
-            SelectGroup(groups[hovered]);
-            GroupInvoked?.Invoke(groups[hovered]);
+            var group = groups[hovered];
+            SelectGroup(group);
+            GroupInvoked?.Invoke(group);
             e.Handled = true;
         }
     }

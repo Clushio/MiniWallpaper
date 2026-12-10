@@ -24,7 +24,6 @@ public partial class MainWindow
         public string Time => CompactDuration(Group.Duration);
         public TimeSpan Duration => Group.Duration;
         public double Fraction => Group.Duration.Ticks / (double)Total;
-        public string Share => $"{Group.Duration.Ticks / (double)Total:P0}";
     }
 
     private void RefreshOverviewClock()
