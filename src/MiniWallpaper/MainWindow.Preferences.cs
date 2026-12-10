@@ -23,6 +23,7 @@ public partial class MainWindow
 
         InitializeStartupSetting();
         UpdatePreferencesControls();
+        UpdatePrivacyControls();
         if (PreferencesPanel.Parent is Panel host)
             host.Children.Remove(PreferencesPanel);
         PreferencesPanel.Visibility = Visibility.Visible;

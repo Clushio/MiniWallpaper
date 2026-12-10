@@ -76,7 +76,7 @@ internal sealed record UsageReport(
         {
             var from = span.StartUtc < start ? start : span.StartUtc;
             var to = span.EndUtc > end ? end : span.EndUtc;
-            if (to <= from || !apps.TryGetValue(span.Application, out var app))
+            if (to <= from || !apps.TryGetValue(span.Application, out var app) || app.Excluded)
                 continue;
 
             byApp[app.Key] = byApp.GetValueOrDefault(app.Key) + (to - from).Ticks;

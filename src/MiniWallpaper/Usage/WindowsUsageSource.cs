@@ -120,7 +120,13 @@ internal sealed class WindowsUsageSource
             if (GetApplicationUserModelId(process, ref idLength, appId) == 0)
                 return new("package:" + appId.ToString().ToLowerInvariant(), label);
         }
-        return new("exe:" + key, label);
+        return new(ApplicationFromImage(imagePath).Key, label);
+    }
+
+    internal static UsageApp ApplicationFromImage(string path)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        return new("exe:" + name.ToLowerInvariant(), name);
     }
 
     [StructLayout(LayoutKind.Sequential)]

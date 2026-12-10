@@ -30,7 +30,7 @@ public partial class MainWindow
     private void UpdateRailRecording(RecordingPreference preference, string action)
     {
         UsageStateText.Text = usage.State;
-        var recording = preference == RecordingPreference.Enabled && usage.Error is null;
+        var recording = preference == RecordingPreference.Enabled && usage.Error is null && !usage.PrivacyMode;
         var active = usage.IsRecording;
         UsageStateDot.Fill = (Brush)FindResource(active ? "ActivityBrush" : "SecondaryInkBrush");
         UsageToggleLabel.Text = action;

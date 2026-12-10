@@ -25,6 +25,7 @@ internal sealed class UsageService
     private bool waitingForInput;
     private uint? inputBeforeResume;
     private bool shuttingDown;
+    private bool outsideSchedule;
 
     internal UsageService(UsageStore store)
     {
@@ -41,13 +42,16 @@ internal sealed class UsageService
     internal string? Error { get; private set; }
     internal string DataPath => store.PathOnDisk;
     internal bool IsSampling => sampler.IsEnabled;
-    internal bool IsRecording => sampler.IsEnabled && !waitingForInput;
+    internal bool IsRecording => sampler.IsEnabled && !waitingForInput && !outsideSchedule;
+    internal bool PrivacyMode { get; private set; }
     internal string State => Error is not null ? "记录出错" : Preferences.Recording switch
     {
+        _ when PrivacyMode => "隐私模式",
         RecordingPreference.Off => "尚未记录",
         RecordingPreference.Paused => "已暂停",
         _ when locked => "锁屏暂停",
         _ when suspended => "睡眠暂停",
+        _ when outsideSchedule => "等待记录时段",
         _ when waitingForInput => "等待活动",
         _ => "记录中",
     };
@@ -93,6 +97,40 @@ internal sealed class UsageService
         var updated = Preferences with { IdleMinutes = minutes };
         await store.SavePreferencesAsync(updated);
         Preferences = updated;
+    });
+
+    internal Task SetPrivacyModeAsync(bool active) => ChangeAsync(async () =>
+    {
+        if (PrivacyMode == active)
+            return;
+        PrivacyMode = active;
+        if (active)
+        {
+            sampler.Stop();
+            Interrupt();
+            await FlushAsync();
+        }
+    });
+
+    internal Task SetRecordingControlsAsync(bool hotkey, UsageRecordingWindow? schedule) => ChangeAsync(async () =>
+    {
+        if (schedule != Preferences.Schedule)
+        {
+            sampler.Stop();
+            Interrupt();
+            await FlushAsync();
+        }
+        var updated = Preferences with { HotkeyEnabled = hotkey, Schedule = schedule };
+        await store.SavePreferencesAsync(updated);
+        Preferences = updated;
+    });
+
+    internal Task SetAppExclusionAsync(UsageApp app, bool excluded) => ChangeAsync(async () =>
+    {
+        sampler.Stop();
+        Interrupt();
+        await store.SaveAppExclusionAsync(app, excluded);
+        apps[app.Key] = (apps.GetValueOrDefault(app.Key) ?? app) with { Excluded = excluded };
     });
 
     internal Task SaveCategoryAsync(UsageCategory category) => ChangeAsync(async () =>
@@ -194,7 +232,7 @@ internal sealed class UsageService
 
     private void UpdateSampler()
     {
-        if (!initialized || Busy || shuttingDown || locked || suspended || Error is not null
+        if (!initialized || Busy || shuttingDown || locked || suspended || PrivacyMode || Error is not null
             || Preferences.Recording != RecordingPreference.Enabled)
             return;
         if (!sampler.IsEnabled)
@@ -219,6 +257,17 @@ internal sealed class UsageService
     private void Sample()
     {
         var instant = Now();
+        var outside = Preferences.Schedule is { } schedule && !schedule.Contains(instant.Utc.LocalDateTime);
+        if (outside != outsideSchedule)
+        {
+            outsideSchedule = outside;
+            Changed?.Invoke();
+        }
+        if (outside)
+        {
+            timeline.Discontinue();
+            return;
+        }
         if (WindowsUsageSource.ReadInput() is not { } input)
         {
             timeline.Interrupt(instant);
@@ -236,6 +285,8 @@ internal sealed class UsageService
         var app = source.ReadForeground();
         if (app is not null && apps.TryGetValue(app.Key, out var known))
             app = known;
+        if (app?.Excluded == true)
+            app = null;
         var idleLimit = TimeSpan.FromMinutes(app?.IdleMinutes ?? Preferences.IdleMinutes);
         if (app is not null && input.Idle < idleLimit)
         {

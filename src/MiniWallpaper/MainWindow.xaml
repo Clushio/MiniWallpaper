@@ -731,6 +731,47 @@
                                 <TextBlock Text="可在应用详情中为阅读器或播放器设置更长的时间。" Style="{StaticResource SettingsHint}" />
                             </StackPanel>
                         </DockPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="TemporaryPrivacy" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}"
+                                      Click="ChangeTemporaryPrivacy" AutomationProperties.Name="临时隐私模式" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="临时隐私模式" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="暂停本次运行的记录，直到关闭隐私模式或退出应用。" Style="{StaticResource SettingsHint}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="UsageHotkey" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}"
+                                      Click="ChangeUsageHotkey" AutomationProperties.Name="全局暂停和恢复快捷键" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="暂停和恢复快捷键" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock x:Name="UsageHotkeyStatus" Text="Ctrl + Alt + P" Style="{StaticResource SettingsHint}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <TextBlock Text="自动记录时段" Style="{StaticResource SettingsLabel}" Margin="0,14,0,0" />
+                        <TextBlock Text="开启使用记录后，按每天的本地时间生效。可跨午夜。" Style="{StaticResource SettingsHint}" />
+                        <WrapPanel Margin="0,7,0,9">
+                            <TextBox x:Name="ScheduleStart" Style="{StaticResource FlatField}" Text="09:00" Width="65"
+                                     MaxLength="5" AutomationProperties.Name="开始时间，24 小时制" />
+                            <TextBlock Text="至" VerticalAlignment="Center" Margin="7,0" />
+                            <TextBox x:Name="ScheduleEnd" Style="{StaticResource FlatField}" Text="18:00" Width="65"
+                                     MaxLength="5" AutomationProperties.Name="结束时间，24 小时制" />
+                            <Button x:Name="SaveScheduleButton" Content="启用时段" Style="{StaticResource FlatButton}" Margin="8,0,0,0" Click="SaveSchedule" />
+                            <Button x:Name="ClearScheduleButton" Content="全天记录" Style="{StaticResource FlatButton}" Margin="5,0,0,0" Click="ClearSchedule" />
+                        </WrapPanel>
+                        <TextBlock x:Name="ScheduleStatus" Style="{StaticResource SettingsHint}" AutomationProperties.LiveSetting="Polite" />
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,13,0,0" />
+                        <TextBlock Text="排除指定应用" Style="{StaticResource SettingsLabel}" Margin="0,14,0,0" />
+                        <TextBlock Text="排除期间停止累计，历史时长会隐藏。恢复统计时会重新显示历史记录。" Style="{StaticResource SettingsHint}" />
+                        <ComboBox x:Name="PrivacyApps" Style="{StaticResource UsageCombo}" Margin="0,8,0,7"
+                                  DisplayMemberPath="Label" SelectedValuePath="Key" SelectionChanged="PrivacyAppChanged"
+                                  AutomationProperties.Name="选择要排除或恢复统计的应用" />
+                        <WrapPanel>
+                            <Button x:Name="ExcludeApplicationButton" Style="{StaticResource FlatButton}" Click="ToggleAppExclusion" Content="排除统计" />
+                            <Button x:Name="BrowseExcludedApplicationButton" Style="{StaticResource FlatButton}" Click="BrowseExcludedApplication"
+                                    Content="选择程序…" Margin="7,0,0,0" />
+                        </WrapPanel>
                     </StackPanel>
                     <StackPanel x:Name="SettingsData" Visibility="Collapsed">
                         <TextBlock Text="数据管理" Style="{StaticResource SettingsHeading}" />

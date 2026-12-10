@@ -44,6 +44,7 @@ internal sealed class UsageTimeline
     }
 
     internal void Interrupt(UsageClock clock) => Observe(clock, null, null);
+    internal void Discontinue() => previous = null;
 
     internal UsageSpan[] Drain()
     {

@@ -73,7 +73,7 @@ public partial class MainWindow
                 ShowControls();
                 break;
             case ContextMenuMessage:
-                ExecuteTrayCommand(NativeMethods.ShowTrayMenu(hwnd, DesktopRequested, usage.Error is null ? (int)usage.Preferences.Recording : 2));
+                ExecuteTrayCommand(NativeMethods.ShowTrayMenu(hwnd, DesktopRequested, usage.Error is null && !usage.PrivacyMode ? (int)usage.Preferences.Recording : 2));
                 break;
         }
     }
@@ -90,7 +90,7 @@ public partial class MainWindow
                 break;
             case TrayCommand.ToggleUsage:
                 RegisterDesktopSessionNotifications();
-                await usage.ToggleAsync();
+                await ToggleUsageRecordingAsync();
                 break;
             case TrayCommand.Exit:
                 exitRequested = true;

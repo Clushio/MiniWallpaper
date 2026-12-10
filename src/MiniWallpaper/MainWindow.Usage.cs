@@ -112,7 +112,7 @@ public partial class MainWindow
         if (closed)
             return;
         var preference = usage.Preferences.Recording;
-        var action = usage.Error is not null ? "重试记录" : preference switch
+        var action = usage.Error is not null ? "重试记录" : usage.PrivacyMode ? "退出隐私模式" : preference switch
         {
             RecordingPreference.Off => "开始记录",
             RecordingPreference.Paused => "继续记录",
@@ -131,6 +131,7 @@ public partial class MainWindow
         UsageIdleChoice.SelectedIndex = usage.Preferences.IdleMinutes switch { 1 => 0, 5 => 2, _ => 1 };
         updatingUsageControls = false;
         UsageIdleChoice.IsEnabled = !usage.Busy;
+        UpdatePrivacyControls();
         RefreshSelectionActions();
         if (!usage.Busy && usageRefresh.IsEnabled)
             RequestUsageRefresh();
@@ -290,7 +291,7 @@ public partial class MainWindow
     private async void ToggleUsage(object sender, RoutedEventArgs e)
     {
         RegisterDesktopSessionNotifications();
-        await usage.ToggleAsync();
+        await ToggleUsageRecordingAsync();
     }
 
     private async void UsageIdleChanged(object sender, SelectionChangedEventArgs e)

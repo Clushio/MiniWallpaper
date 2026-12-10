@@ -5,9 +5,19 @@ namespace MiniWallpaper.Usage;
 
 internal enum RecordingPreference { Off, Enabled, Paused }
 
-internal sealed record UsagePreferences(RecordingPreference Recording = RecordingPreference.Off, int IdleMinutes = 3);
+internal readonly record struct UsageRecordingWindow(int Start, int End)
+{
+    internal bool Contains(DateTime localTime)
+    {
+        var minutes = localTime.Hour * 60 + localTime.Minute;
+        return Start < End ? minutes >= Start && minutes < End : minutes >= Start || minutes < End;
+    }
+}
+
+internal sealed record UsagePreferences(RecordingPreference Recording = RecordingPreference.Off, int IdleMinutes = 3,
+    bool HotkeyEnabled = false, UsageRecordingWindow? Schedule = null);
 internal sealed record UsageCategory(string Id, string Name, int ColorIndex);
-internal sealed record UsageApp(string Key, string Name, string? CategoryId = null, int? IdleMinutes = null);
+internal sealed record UsageApp(string Key, string Name, string? CategoryId = null, int? IdleMinutes = null, bool Excluded = false);
 internal sealed record UsageCatalog(UsagePreferences Preferences, IReadOnlyList<UsageCategory> Categories, IReadOnlyList<UsageApp> Apps);
 
 internal sealed class UsageStore(string path)
@@ -38,24 +48,28 @@ internal sealed class UsageStore(string path)
             while (reader.Read())
                 categories.Add(new(reader.GetString(0), reader.GetString(1), reader.GetInt32(2)));
 
-        using (var command = Create(connection, "SELECT key, name, category_id, idle_minutes FROM apps"))
+        using (var command = Create(connection, "SELECT key, name, category_id, idle_minutes, excluded FROM apps"))
         using (var reader = command.ExecuteReader())
             while (reader.Read())
                 apps.Add(new(reader.GetString(0), reader.GetString(1),
                     reader.IsDBNull(2) ? null : reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetInt32(3)));
+                    reader.IsDBNull(3) ? null : reader.GetInt32(3), reader.GetBoolean(4)));
 
-        using var settings = Create(connection, "SELECT recording, idle_minutes FROM preferences WHERE id=1");
+        using var settings = Create(connection, "SELECT recording, idle_minutes, hotkey_enabled, schedule_start, schedule_end FROM preferences WHERE id=1");
         using var values = settings.ExecuteReader();
-        var preferences = values.Read() ? new UsagePreferences((RecordingPreference)values.GetInt32(0), values.GetInt32(1)) : new();
+        var preferences = values.Read() ? new UsagePreferences((RecordingPreference)values.GetInt32(0), values.GetInt32(1),
+            values.GetBoolean(2), values.IsDBNull(3) || values.IsDBNull(4) ? null : new(values.GetInt32(3), values.GetInt32(4))) : new();
         return new UsageCatalog(preferences, categories, apps);
     });
 
     internal Task SavePreferencesAsync(UsagePreferences settings) => WriteAsync(connection =>
         Execute(connection, """
-            INSERT INTO preferences(id, recording, idle_minutes) VALUES(1, $recording, $idle)
-            ON CONFLICT(id) DO UPDATE SET recording=excluded.recording, idle_minutes=excluded.idle_minutes
-            """, null, ("$recording", (int)settings.Recording), ("$idle", settings.IdleMinutes)));
+            INSERT INTO preferences(id, recording, idle_minutes, hotkey_enabled, schedule_start, schedule_end)
+            VALUES(1, $recording, $idle, $hotkey, $start, $end)
+            ON CONFLICT(id) DO UPDATE SET recording=excluded.recording, idle_minutes=excluded.idle_minutes,
+                hotkey_enabled=excluded.hotkey_enabled, schedule_start=excluded.schedule_start, schedule_end=excluded.schedule_end
+            """, null, ("$recording", (int)settings.Recording), ("$idle", settings.IdleMinutes),
+            ("$hotkey", settings.HotkeyEnabled), ("$start", settings.Schedule?.Start), ("$end", settings.Schedule?.End)));
 
     internal Task SaveUsageAsync(IReadOnlyList<UsageSpan> spans, IReadOnlyList<UsageApp> apps) =>
         WriteAsync(connection =>
@@ -116,6 +130,9 @@ internal sealed class UsageStore(string path)
     internal Task SaveAppIdleAsync(UsageApp app, int? minutes) =>
         UpdateAppsAsync([app], "UPDATE apps SET idle_minutes=$value WHERE key=$key", minutes);
 
+    internal Task SaveAppExclusionAsync(UsageApp app, bool excluded) =>
+        UpdateAppsAsync([app], "UPDATE apps SET excluded=$value WHERE key=$key", excluded);
+
     internal Task ClearAsync() => WriteAsync(connection =>
         Execute(connection, "DELETE FROM spans", null));
 
@@ -165,7 +182,9 @@ internal sealed class UsageStore(string path)
             var version = (long)versionCommand.ExecuteScalar()!;
             if (version == 0)
                 CreateSchema(connection);
-            else if (version != 1)
+            if (version is 0 or 1)
+                MigratePrivacy(connection);
+            else if (version != 2)
                 throw new InvalidDataException("使用时间数据库版本较新。");
             return connection;
         }
@@ -174,6 +193,19 @@ internal sealed class UsageStore(string path)
             connection.Dispose();
             throw;
         }
+    }
+
+    private static void MigratePrivacy(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        Execute(connection, """
+            ALTER TABLE apps ADD COLUMN excluded INTEGER NOT NULL DEFAULT 0 CHECK (excluded IN (0,1));
+            ALTER TABLE preferences ADD COLUMN hotkey_enabled INTEGER NOT NULL DEFAULT 0 CHECK (hotkey_enabled IN (0,1));
+            ALTER TABLE preferences ADD COLUMN schedule_start INTEGER CHECK (schedule_start BETWEEN 0 AND 1439);
+            ALTER TABLE preferences ADD COLUMN schedule_end INTEGER CHECK (schedule_end BETWEEN 0 AND 1439 AND schedule_end != schedule_start);
+            PRAGMA user_version=2;
+            """, transaction);
+        transaction.Commit();
     }
 
     private static void CreateSchema(SqliteConnection connection)
