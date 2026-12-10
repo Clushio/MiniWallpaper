@@ -346,18 +346,60 @@ public partial class MainWindow
 
     private async Task EditCategoryAsync(UsageCategory? category)
     {
-        var name = AskName(category is null ? "新建分类" : "重命名分类", category?.Name ?? "", "分类名称");
-        if (name is null)
+        var settings = PromptCategorySettings(category);
+        if (settings is null)
             return;
-        if (name == "未分类" || usage.Categories.Any(c => c.Id != category?.Id && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            UsageCatalogStatus.Text = "此名称已用于其他分类。";
-            return;
-        }
-        var updated = category is null ? new UsageCategory(Guid.NewGuid().ToString("N"), name, usage.Categories.Count % 4)
-            : category with { Name = name };
+        var updated = new UsageCategory(category?.Id ?? Guid.NewGuid().ToString("N"), settings.Value.Name, settings.Value.Color);
         await usage.SaveCategoryAsync(updated);
         ManageCategoryChoice.SelectedValue = updated.Id;
+    }
+
+    private (string Name, int Color)? PromptCategorySettings(UsageCategory? category)
+    {
+        var dialog = new PopupWindow(category is null ? "新建分类" : "编辑分类", this, 380);
+        var body = new StackPanel();
+        var name = new TextBox { Style = (Style)FindResource("FlatField"), Text = category?.Name ?? "", MaxLength = 45 };
+        body.Children.Add(CategoryLabel("分类名称"));
+        body.Children.Add(name);
+        body.Children.Add(CategoryLabel("分类颜色"));
+        var palette = new ComboBox { Style = (Style)FindResource("UsageCombo") };
+        var colors = new[] { "蓝色", "薄荷绿", "珊瑚红", "橙色", "紫色", "青色", "粉色", "黄绿色" };
+        for (var index = 0; index < UsageChart.PaletteSize; index++)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = UsageChart.ColorAt(index), Margin = new(0, 0, 7, 0) });
+            row.Children.Add(new TextBlock { Text = colors[index] });
+            palette.Items.Add(new ComboBoxItem { Content = row, Tag = index, ToolTip = colors[index] });
+        }
+        var occupied = usage.Categories.ToLookup(item => (int)((uint)item.ColorIndex % (uint)UsageChart.PaletteSize));
+        palette.SelectedIndex = category is null
+            ? Enumerable.Range(0, UsageChart.PaletteSize).MinBy(index => occupied[index].Count())
+            : (int)((uint)category.ColorIndex % (uint)UsageChart.PaletteSize);
+        body.Children.Add(palette);
+        var validation = CategoryLabel("");
+        validation.Foreground = (Brush)FindResource("DangerInkBrush");
+        body.Children.Add(validation);
+        dialog.Body.Content = body;
+        dialog.SetActions("保存");
+        dialog.InitialFocus = name;
+        dialog.Loaded += (_, _) => name.SelectAll();
+        name.TextChanged += (_, _) => Validate();
+        Validate();
+        return dialog.ShowDialog() == true ? (name.Text.Trim(), palette.SelectedIndex) : null;
+
+        TextBlock CategoryLabel(string text) => new()
+        {
+            Text = text, Style = (Style)FindResource("SettingsHint"), Margin = new(0, 9, 0, 5),
+        };
+
+        void Validate()
+        {
+            var text = name.Text.Trim();
+            var duplicate = text == "未分类" || usage.Categories.Any(item => item.Id != category?.Id
+                && string.Equals(text, item.Name, StringComparison.OrdinalIgnoreCase));
+            validation.Text = duplicate ? "此名称已用于其他分类。" : "";
+            dialog.AcceptButton.IsEnabled = text.Length > 0 && !duplicate;
+        }
     }
 
     private async void DeleteUsageCategory(object sender, RoutedEventArgs e)

@@ -14,7 +14,11 @@ public sealed class UsageChart : FrameworkElement
     private static readonly Brush TextBrush = ChartBrush("#A7AFBD");
     private static readonly Brush SelectionBrush = ChartBrush("#202B3E");
     internal static readonly Brush Highlight = ChartBrush("#2196FF");
-    private static readonly Brush[] Palette = [Highlight, ChartBrush("#42C8A1"), ChartBrush("#FF685E"), ChartBrush("#FFAF2A")];
+    private static readonly Brush[] Palette =
+    [
+        Highlight, ChartBrush("#42C8A1"), ChartBrush("#FF685E"), ChartBrush("#FFAF2A"),
+        ChartBrush("#AA93FF"), ChartBrush("#36C8EB"), ChartBrush("#F47FBA"), ChartBrush("#BDD45B"),
+    ];
     private static readonly Brush Unclassified = ChartBrush("#656E7D");
     private static readonly Typeface Labels = new("Segoe UI, Microsoft YaHei UI");
     private static readonly double[] ScaleSteps = [15d, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
@@ -22,6 +26,7 @@ public sealed class UsageChart : FrameworkElement
     private bool week;
     private bool trend;
     private int selection = -1;
+    internal static int PaletteSize => Palette.Length;
 
     internal void SetReport(UsageReport report) => SetSeries(report.Columns, report.Range.Days > 1, false);
 
@@ -43,7 +48,9 @@ public sealed class UsageChart : FrameworkElement
     }
 
     internal static Brush ColorFor(UsageCategory? category) =>
-        category is null ? Unclassified : Palette[(uint)category.ColorIndex % (uint)Palette.Length];
+        category is null ? Unclassified : ColorAt(category.ColorIndex);
+
+    internal static Brush ColorAt(int index) => Palette[(uint)index % (uint)Palette.Length];
 
     protected override void OnRender(DrawingContext drawing)
     {
@@ -96,16 +103,10 @@ public sealed class UsageChart : FrameworkElement
         }
     }
 
-    private void DrawBar(DrawingContext drawing, UsageColumn column, double center, double bottom, double width, double scale)
+    private static void DrawBar(DrawingContext drawing, UsageColumn column, double center, double bottom, double width, double scale)
     {
         var height = column.Ticks * scale;
         var rect = new Rect(center - width / 2, bottom - height, width, height);
-        if (!week)
-        {
-            drawing.DrawRoundedRectangle(Palette[0], null, rect, 3, 3);
-            return;
-        }
-
         drawing.PushClip(new RectangleGeometry(rect, 3, 3));
         var y = bottom;
         foreach (var group in column.Groups)

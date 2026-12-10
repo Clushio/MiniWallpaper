@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MiniWallpaper"
         xmlns:usage="clr-namespace:MiniWallpaper.Usage"
-        Title="" AutomationProperties.Name="MiniWallpaper"
+        Title="MiniWallpaper" AutomationProperties.Name="MiniWallpaper"
         Icon="Assets/MiniWallpaper.ico"
         Width="1240" Height="820" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen"
@@ -322,7 +322,7 @@
                     <Border Grid.Column="1" Background="{StaticResource RaisedBrush}" CornerRadius="10" Padding="7,3"
                             MaxWidth="112" ToolTip="{Binding Application.CategoryName}" VerticalAlignment="Center">
                         <DockPanel>
-                            <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Margin="0,0,5,0" Fill="#2196FF" />
+                            <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Margin="0,0,5,0" Fill="{Binding Application.Color}" />
                             <TextBlock Text="{Binding Application.CategoryName}" FontSize="11" TextTrimming="CharacterEllipsis"
                                        Foreground="{StaticResource SecondaryInkBrush}" />
                         </DockPanel>
@@ -451,7 +451,7 @@
 
         <ScrollViewer x:Name="UsagePage" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       HorizontalContentAlignment="Stretch">
-            <StackPanel Margin="32,27,32,28" MaxWidth="1040">
+            <StackPanel Margin="32,27,32,28">
                 <DockPanel Margin="0,0,0,24">
                     <StackPanel DockPanel.Dock="Right" Margin="22,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="OverviewClockDate" FontSize="12" HorizontalAlignment="Right"
@@ -612,7 +612,7 @@
                     <ComboBox x:Name="ManageCategoryChoice" Style="{StaticResource UsageCombo}" Width="150" DisplayMemberPath="Name"
                               SelectedValuePath="Id" AutomationProperties.Name="选择要管理的分类" />
                     <Button Style="{StaticResource UsageButton}" Content="新建分类" Margin="8,0,0,0" Click="AddUsageCategory" />
-                    <Button Style="{StaticResource UsageButton}" Content="重命名" Margin="8,0,0,0" Click="RenameUsageCategory" />
+                    <Button Style="{StaticResource UsageButton}" Content="编辑分类" Margin="8,0,0,0" Click="RenameUsageCategory" />
                     <Button Style="{StaticResource UsageButton}" Content="删除分类" Margin="8,0,0,0" Click="DeleteUsageCategory" />
                 </StackPanel>
             </Border>

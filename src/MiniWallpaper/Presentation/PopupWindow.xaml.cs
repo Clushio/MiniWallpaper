@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace MiniWallpaper.Presentation;
 
@@ -55,6 +56,13 @@ public partial class PopupWindow : Window
             Foreground = (Brush)Application.Current.FindResource("SecondaryInkBrush"),
         });
         return panel;
+    }
+
+    protected override void OnContentRendered(EventArgs e)
+    {
+        base.OnContentRendered(e);
+        if (SystemParameters.ClientAreaAnimation && Content is UIElement panel)
+            panel.BeginAnimation(OpacityProperty, new DoubleAnimation(.78, 1, (Duration)FindResource("SurfaceTransition")));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

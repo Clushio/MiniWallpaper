@@ -118,7 +118,7 @@ internal sealed class UsageStore(string path)
     internal Task SaveCategoryAsync(UsageCategory category) => WriteAsync(connection =>
         Execute(connection, """
             INSERT INTO categories(id, name, color) VALUES($id, $name, $color)
-            ON CONFLICT(id) DO UPDATE SET name=excluded.name
+            ON CONFLICT(id) DO UPDATE SET name=excluded.name, color=excluded.color
             """, null, ("$id", category.Id), ("$name", category.Name), ("$color", category.ColorIndex)));
 
     internal Task DeleteCategoryAsync(string id) => WriteAsync(connection =>
