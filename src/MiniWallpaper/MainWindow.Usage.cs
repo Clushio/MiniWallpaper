@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using MiniWallpaper.Usage;
@@ -13,7 +14,7 @@ namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private enum AppPage { Usage, Categories, Wallpaper, Settings }
+    private enum AppPage { Home, Usage, Categories, Wallpaper, Settings }
     private readonly UsageService usage;
     private readonly ApplicationIcons appIcons;
     private readonly DispatcherTimer usageRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
@@ -45,7 +46,9 @@ public partial class MainWindow
     private void ConfigureUsageUi()
     {
         usageUiReady = true;
-        appPage = AppPage.Usage;
+        appPage = AppPage.Home;
+        ConfigureHomePage();
+        ConfigureDetailDrawer();
         usage.Changed += UsageStateChanged;
         usageRefresh.Tick += (_, _) => RequestUsageRefresh();
         overviewClock.Tick += (_, _) => RefreshOverviewClock();
@@ -66,6 +69,11 @@ public partial class MainWindow
     {
         if (sender is not RadioButton { Tag: string route } || !Enum.TryParse<AppPage>(route, out var target))
             return;
+        if (target == AppPage.Home && appPage == AppPage.Home && !UsageDrawer.IsOpen && homeData?.Current.Range.Days == HomePage.Days)
+        {
+            HomePage.PlayEntrance(firstVisit: false);
+            return;
+        }
         SwitchPage(target);
     }
 
@@ -78,10 +86,24 @@ public partial class MainWindow
         }
         if (appPage == AppPage.Wallpaper && target != AppPage.Wallpaper)
             StopPreview();
+        if (appPage != target)
+        {
+            UsageDrawer.Dismiss(animate: false);
+            if (target == AppPage.Home && homeTransition != HomeTransition.FirstVisit)
+                homeTransition = HomeTransition.Return;
+        }
         appPage = target;
+        HomePage.Visibility = target == AppPage.Home ? Visibility.Visible : Visibility.Collapsed;
         UsagePage.Visibility = target == AppPage.Usage ? Visibility.Visible : Visibility.Collapsed;
         CategoriesPage.Visibility = target == AppPage.Categories ? Visibility.Visible : Visibility.Collapsed;
         WallpaperPage.Visibility = target == AppPage.Wallpaper ? Visibility.Visible : Visibility.Collapsed;
+        if (target == AppPage.Usage)
+            UpdateUsagePeriodLabel(UsagePeriod);
+        if (target != AppPage.Home && InterfaceMotion.Enabled)
+        {
+            FrameworkElement page = target switch { AppPage.Home => HomePage, AppPage.Usage => UsagePage, AppPage.Categories => CategoriesPage, _ => WallpaperPage };
+            page.BeginAnimation(OpacityProperty, new DoubleAnimation(.8, 1, (Duration)FindResource("SurfaceTransition")));
+        }
         UpdateUsageRefresh();
     }
 
@@ -90,7 +112,7 @@ public partial class MainWindow
         if (!usageUiReady || closed)
             return;
         var visible = IsVisible && WindowState != WindowState.Minimized;
-        if (visible && appPage == AppPage.Usage)
+        if (visible && appPage is AppPage.Home or AppPage.Usage)
         {
             RefreshOverviewClock();
             overviewClock.Start();
@@ -98,7 +120,7 @@ public partial class MainWindow
         else
             overviewClock.Stop();
 
-        if (visible && appPage is AppPage.Usage or AppPage.Categories)
+        if (visible && appPage is AppPage.Home or AppPage.Usage or AppPage.Categories)
         {
             usageRefresh.Start();
             RequestUsageRefresh();
@@ -112,7 +134,7 @@ public partial class MainWindow
         if (closed)
             return;
         var preference = usage.Preferences.Recording;
-        var action = usage.Error is not null ? "重试记录" : preference switch
+        var action = usage.Error is not null ? "重试记录" : usage.PrivacyMode ? "退出隐私模式" : preference switch
         {
             RecordingPreference.Off => "开始记录",
             RecordingPreference.Paused => "继续记录",
@@ -125,12 +147,18 @@ public partial class MainWindow
         UsageError.Text = usage.Error ?? "";
         UsageError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         UsageSettingsStatus.Text = usage.Error ?? usage.State;
+        HomePage.FirstUse.Visibility = preference == RecordingPreference.Off ? Visibility.Visible : Visibility.Collapsed;
+        HomePage.StartButton.IsEnabled = !usage.Busy;
+        HomePage.StartButton.Content = action;
+        HomePage.ReadError.Text = usage.Error ?? "";
+        HomePage.ReadError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateUsageEmpty();
         UpdateChoices();
         updatingUsageControls = true;
         UsageIdleChoice.SelectedIndex = usage.Preferences.IdleMinutes switch { 1 => 0, 5 => 2, _ => 1 };
         updatingUsageControls = false;
         UsageIdleChoice.IsEnabled = !usage.Busy;
+        UpdatePrivacyControls();
         RefreshSelectionActions();
         if (!usage.Busy && usageRefresh.IsEnabled)
             RequestUsageRefresh();
@@ -142,7 +170,7 @@ public partial class MainWindow
         UsageStartButton.Visibility = firstUse ? Visibility.Visible : Visibility.Collapsed;
         UsageIntro.Visibility = firstUse ? Visibility.Visible : Visibility.Collapsed;
         UsageEmpty.Text = firstUse ? "开启后，这里会显示你的使用时间。" : "这个时段暂无活跃记录。";
-        UsageEmptyPanel.Visibility = currentUsageReport?.Range.Days != UsageRange.MonthDays
+        UsageEmptyPanel.Visibility = usageDays != UsageRange.MonthDays
             && (currentUsageReport is null || currentUsageReport.Total == TimeSpan.Zero)
             ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -168,7 +196,7 @@ public partial class MainWindow
 
     private async void RequestUsageRefresh()
     {
-        if (!usageUiReady || closed || usageClosing || appPage is not (AppPage.Usage or AppPage.Categories))
+        if (!usageUiReady || closed || usageClosing || appPage is not (AppPage.Home or AppPage.Usage or AppPage.Categories))
             return;
         if (usageReading)
         {
@@ -178,11 +206,16 @@ public partial class MainWindow
 
         usageReading = true;
         var requested = appPage;
-        var days = requested == AppPage.Categories ? 7 : usageDays;
+        var range = requested == AppPage.Categories ? UsageRange.Current(7, DateTimeOffset.UtcNow, TimeZoneInfo.Local) : UsagePeriod;
         try
         {
-            var report = await usage.ReadReportAsync(days, DateTimeOffset.UtcNow, TimeZoneInfo.Local);
-            if (closed || appPage != requested || (appPage == AppPage.Usage && days != usageDays))
+            if (requested == AppPage.Home)
+            {
+                await RefreshHomeAsync();
+                return;
+            }
+            var report = await usage.ReadReportAsync(range);
+            if (closed || appPage != requested || (appPage == AppPage.Usage && range != UsagePeriod))
                 return;
             if (requested == AppPage.Usage)
                 PresentUsage(report);
@@ -196,6 +229,8 @@ public partial class MainWindow
                 UsageError.Text = "无法读取本地使用记录。";
                 UsageError.Visibility = Visibility.Visible;
                 UsageCatalogStatus.Text = "无法读取本地使用记录。";
+                HomePage.ReadError.Text = "无法读取本地使用记录。";
+                HomePage.ReadError.Visibility = Visibility.Visible;
             }
         }
         finally
@@ -213,12 +248,11 @@ public partial class MainWindow
     private void PresentUsage(UsageReport report)
     {
         currentUsageReport = report;
-        var last = report.Range.FirstDay.AddDays(report.Range.Days - 1);
-        UsageDate.Text = report.Range.Days > 1 ? $"{report.Range.FirstDay:M 月 d 日} – {last:M 月 d 日}" : $"{last:M 月 d 日}";
+        UpdateUsagePeriodLabel(report.Range);
         UpdateOverviewCharts(report);
         UpdateUsageEmpty();
         UsageError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
-        var monthly = report.Range.Days == UsageRange.MonthDays;
+        var monthly = usageDays == UsageRange.MonthDays;
         UsageRankingSection.Visibility = monthly ? Visibility.Collapsed : Visibility.Visible;
         if (!monthly)
             ShowUsageRankings(report);
@@ -290,7 +324,7 @@ public partial class MainWindow
     private async void ToggleUsage(object sender, RoutedEventArgs e)
     {
         RegisterDesktopSessionNotifications();
-        await usage.ToggleAsync();
+        await ToggleUsageRecordingAsync();
     }
 
     private async void UsageIdleChanged(object sender, SelectionChangedEventArgs e)
@@ -345,18 +379,60 @@ public partial class MainWindow
 
     private async Task EditCategoryAsync(UsageCategory? category)
     {
-        var name = AskName(category is null ? "新建分类" : "重命名分类", category?.Name ?? "", "分类名称");
-        if (name is null)
+        var settings = PromptCategorySettings(category);
+        if (settings is null)
             return;
-        if (name == "未分类" || usage.Categories.Any(c => c.Id != category?.Id && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            UsageCatalogStatus.Text = "此名称已用于其他分类。";
-            return;
-        }
-        var updated = category is null ? new UsageCategory(Guid.NewGuid().ToString("N"), name, usage.Categories.Count % 4)
-            : category with { Name = name };
+        var updated = new UsageCategory(category?.Id ?? Guid.NewGuid().ToString("N"), settings.Value.Name, settings.Value.Color);
         await usage.SaveCategoryAsync(updated);
         ManageCategoryChoice.SelectedValue = updated.Id;
+    }
+
+    private (string Name, int Color)? PromptCategorySettings(UsageCategory? category)
+    {
+        var dialog = new PopupWindow(category is null ? "新建分类" : "编辑分类", this, 380);
+        var body = new StackPanel();
+        var name = new TextBox { Style = (Style)FindResource("FlatField"), Text = category?.Name ?? "", MaxLength = 45 };
+        body.Children.Add(CategoryLabel("分类名称"));
+        body.Children.Add(name);
+        body.Children.Add(CategoryLabel("分类颜色"));
+        var palette = new ComboBox { Style = (Style)FindResource("UsageCombo") };
+        var colors = new[] { "蓝色", "薄荷绿", "珊瑚红", "橙色", "紫色", "青色", "粉色", "黄绿色" };
+        for (var index = 0; index < UsageChart.PaletteSize; index++)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = UsageChart.ColorAt(index), Margin = new(0, 0, 7, 0) });
+            row.Children.Add(new TextBlock { Text = colors[index] });
+            palette.Items.Add(new ComboBoxItem { Content = row, Tag = index, ToolTip = colors[index] });
+        }
+        var occupied = usage.Categories.ToLookup(item => (int)((uint)item.ColorIndex % (uint)UsageChart.PaletteSize));
+        palette.SelectedIndex = category is null
+            ? Enumerable.Range(0, UsageChart.PaletteSize).MinBy(index => occupied[index].Count())
+            : (int)((uint)category.ColorIndex % (uint)UsageChart.PaletteSize);
+        body.Children.Add(palette);
+        var validation = CategoryLabel("");
+        validation.Foreground = (Brush)FindResource("DangerInkBrush");
+        body.Children.Add(validation);
+        dialog.Body.Content = body;
+        dialog.SetActions("保存");
+        dialog.InitialFocus = name;
+        dialog.Loaded += (_, _) => name.SelectAll();
+        name.TextChanged += (_, _) => Validate();
+        Validate();
+        return dialog.ShowDialog() == true ? (name.Text.Trim(), palette.SelectedIndex) : null;
+
+        TextBlock CategoryLabel(string text) => new()
+        {
+            Text = text, Style = (Style)FindResource("SettingsHint"), Margin = new(0, 9, 0, 5),
+        };
+
+        void Validate()
+        {
+            var text = name.Text.Trim();
+            var duplicate = text == "未分类" || usage.Categories.Any(item => item.Id != category?.Id
+                && string.Equals(text, item.Name, StringComparison.OrdinalIgnoreCase));
+            validation.Text = duplicate ? "此名称已用于其他分类。" : "";
+            dialog.AcceptButton.IsEnabled = text.Length > 0 && !duplicate;
+        }
     }
 
     private async void DeleteUsageCategory(object sender, RoutedEventArgs e)
@@ -366,7 +442,7 @@ public partial class MainWindow
             await usage.DeleteCategoryAsync(category.Id);
     }
 
-    private async void ViewUsageApp(object sender, RoutedEventArgs e)
+    private void ViewUsageApp(object sender, RoutedEventArgs e)
     {
         var row = (sender as FrameworkElement)?.DataContext switch
         {
@@ -374,42 +450,8 @@ public partial class MainWindow
             UsageRow application => application,
             _ => UsageCatalog.SelectedItem as UsageRow,
         };
-        if (row is null || usage.Busy)
-            return;
-        var app = usage.Apps.FirstOrDefault(a => a.Key == row.App.Key) ?? row.App;
-        var category = new ComboBox
-        {
-            Style = (Style)FindResource("UsageCombo"), ItemsSource = categoryChoices,
-            DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = app.CategoryId ?? "",
-        };
-        var idle = new ComboBox { Style = (Style)FindResource("UsageCombo"), ItemsSource = new[] { "跟随全局设置", "10 分钟", "30 分钟" } };
-        idle.SelectedIndex = app.IdleMinutes switch { 10 => 1, 30 => 2, _ => 0 };
-        var dialog = new PopupWindow("应用详情", this);
-        var panel = PopupWindow.Describe(app.Name, $"{(appPage == AppPage.Categories || usageDays == 7 ? "近 7 天" : "今天")}  {row.Time}");
-        panel.Children.Add(new TextBlock { Text = "分类", Margin = new Thickness(0, 16, 0, 6) });
-        panel.Children.Add(category);
-        panel.Children.Add(new TextBlock { Text = "前台空闲阈值", Margin = new Thickness(0, 15, 0, 6) });
-        panel.Children.Add(idle);
-        panel.Children.Add(new TextBlock
-        {
-            Text = "适合长时间阅读或看视频。切到其他应用后，按其他应用的规则计时。",
-            TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("UsageMuted"), Margin = new Thickness(0, 8, 0, 16),
-        });
-        dialog.Body.Content = panel;
-        dialog.SetActions("保存");
-        if (dialog.ShowDialog() != true)
-            return;
-        var categoryId = category.SelectedValue as string;
-        if (categoryId == "")
-            categoryId = null;
-        if (categoryId != app.CategoryId)
-            await usage.AssignCategoryAsync([app], categoryId);
-        int? minutes = idle.SelectedIndex switch { 1 => 10, 2 => 30, _ => null };
-        if (minutes != app.IdleMinutes)
-        {
-            var latest = usage.Apps.FirstOrDefault(a => a.Key == app.Key) ?? app;
-            await usage.SetAppIdleAsync(latest, minutes);
-        }
+        if (row is not null && !usage.Busy)
+            ShowApplicationDetail(row.App, appPage == AppPage.Usage ? UsagePeriod : null);
     }
 
     private async void ExportUsage(object sender, RoutedEventArgs e)

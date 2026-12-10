@@ -14,6 +14,8 @@ internal sealed record WallpaperSettings
     public bool WallpaperEnabled { get; init; }
     public bool ReducedDesktopRendering { get; init; } = true;
     public bool PauseInFullscreen { get; init; } = true;
+    public bool ReduceAnimations { get; init; }
+    public bool ForceAnimations { get; init; }
 }
 
 internal sealed class SettingsStore(string path)

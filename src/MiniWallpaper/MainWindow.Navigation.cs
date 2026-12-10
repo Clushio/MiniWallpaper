@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using MiniWallpaper.Presentation;
 using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
@@ -17,7 +18,7 @@ public partial class MainWindow
         var target = RailExpand.IsChecked == true ? ExpandedRailWidth : CompactRailWidth;
         NavigationRail.BeginAnimation(WidthProperty, null);
         NavigationRail.Width = target;
-        if (SystemParameters.ClientAreaAnimation && current > 0)
+        if (InterfaceMotion.Enabled && current > 0)
         {
             NavigationRail.BeginAnimation(WidthProperty, new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(170))
             {
@@ -30,7 +31,7 @@ public partial class MainWindow
     private void UpdateRailRecording(RecordingPreference preference, string action)
     {
         UsageStateText.Text = usage.State;
-        var recording = preference == RecordingPreference.Enabled && usage.Error is null;
+        var recording = preference == RecordingPreference.Enabled && usage.Error is null && !usage.PrivacyMode;
         var active = usage.IsRecording;
         UsageStateDot.Fill = (Brush)FindResource(active ? "ActivityBrush" : "SecondaryInkBrush");
         UsageToggleLabel.Text = action;

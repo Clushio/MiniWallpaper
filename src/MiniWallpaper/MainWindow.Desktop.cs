@@ -40,12 +40,20 @@ public partial class MainWindow
     {
         if (message == DestroyMessage)
         {
+            if (usageHotkeyRegistered)
+                _ = UnregisterHotKey(hwnd, UsageHotkeyId);
             UnregisterDesktopSessionNotifications(hwnd);
             if (trayRegistered)
             {
                 NativeMethods.RemoveTrayIcon(hwnd);
                 trayRegistered = false;
             }
+        }
+        if (message == HotkeyMessage && wParam == UsageHotkeyId)
+        {
+            HandleUsageHotkey();
+            handled = true;
+            return nint.Zero;
         }
         if (message == SessionChangedMessage)
         {

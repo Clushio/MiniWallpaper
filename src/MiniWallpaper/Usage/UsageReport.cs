@@ -2,13 +2,14 @@ using System.Globalization;
 
 namespace MiniWallpaper.Usage;
 
-internal readonly record struct UsageRange(DateOnly FirstDay, int Days, TimeZoneInfo Zone)
+internal readonly record struct UsageRange(
+    DateOnly FirstDay, int Days, TimeZoneInfo Zone, DateTimeOffset? Through = null, DateTimeOffset? From = null)
 {
     internal const int WeekDays = 7;
     internal const int MonthDays = 30;
 
-    internal DateTimeOffset StartUtc => MidnightUtc(FirstDay);
-    internal DateTimeOffset EndUtc => MidnightUtc(FirstDay.AddDays(Days));
+    internal DateTimeOffset StartUtc => From ?? LocalTimeUtc(FirstDay.ToDateTime(TimeOnly.MinValue));
+    internal DateTimeOffset EndUtc => Through ?? LocalTimeUtc(FirstDay.AddDays(Days).ToDateTime(TimeOnly.MinValue));
 
     internal static UsageRange Current(int days, DateTimeOffset utcNow, TimeZoneInfo zone)
     {
@@ -16,13 +17,32 @@ internal readonly record struct UsageRange(DateOnly FirstDay, int Days, TimeZone
         return new(today.AddDays(1 - days), days, zone);
     }
 
-    private DateTimeOffset MidnightUtc(DateOnly day)
+    internal DateTimeOffset LocalTimeUtc(DateTime time)
     {
-        var time = day.ToDateTime(TimeOnly.MinValue);
         while (Zone.IsInvalidTime(time))
             time = time.AddMinutes(1);
         var offset = Zone.IsAmbiguousTime(time) ? Zone.GetAmbiguousTimeOffsets(time).Max() : Zone.GetUtcOffset(time);
         return new DateTimeOffset(time, offset).ToUniversalTime();
+    }
+
+    internal UsageRange Previous(int? shiftDays = null)
+    {
+        var shift = shiftDays ?? Days;
+        var localEnd = TimeZoneInfo.ConvertTime(EndUtc, Zone).DateTime;
+        var localStart = From is { } start ? TimeZoneInfo.ConvertTime(start, Zone).DateTime : (DateTime?)null;
+        return new(FirstDay.AddDays(-shift), Days, Zone, LocalTimeUtc(localEnd.AddDays(-shift)),
+            localStart is { } firstTime ? LocalTimeUtc(firstTime.AddDays(-shift)) : null);
+    }
+
+    internal static DateOnly Monday(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % WeekDays));
+    internal static UsageRange CalendarMonth(DateOnly date, TimeZoneInfo zone) =>
+        new(new(date.Year, date.Month, 1), DateTime.DaysInMonth(date.Year, date.Month), zone);
+
+    internal static UsageRange WeekToDate(DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        var monday = Monday(today);
+        return new(monday, today.DayNumber - monday.DayNumber + 1, zone, now);
     }
 }
 
@@ -42,6 +62,21 @@ internal sealed record UsageReport(
     IReadOnlyList<UsageRank> Rankings, IReadOnlyList<UsageDayRow> Days)
 {
     internal IReadOnlyList<UsageHourRow> Hours { get; init; } = [];
+    internal IReadOnlyList<UsageGroup> Categories => Rankings.GroupBy(row => row.Category)
+        .Select(group => new UsageGroup(group.Key, TimeSpan.FromTicks(group.Sum(row => row.Duration.Ticks))))
+        .OrderByDescending(group => group.Duration).ToArray();
+
+    internal IReadOnlyList<UsageColumn> DailyTrend(Func<UsageDayRow, bool> include)
+    {
+        var daily = Days.Where(include).ToLookup(row => row.Date);
+        return Enumerable.Range(0, Range.Days).Select(index =>
+        {
+            var date = Range.FirstDay.AddDays(index);
+            return new UsageColumn($"{date:M/d}", $"{date:M 月 d 日}", daily[date].GroupBy(row => row.Category)
+                .Select(group => new UsageGroup(group.Key, TimeSpan.FromTicks(group.Sum(row => row.Duration.Ticks))))
+                .ToArray());
+        }).ToArray();
+    }
 
     internal IReadOnlyList<UsageCalendarDay?> Calendar()
     {
@@ -50,12 +85,13 @@ internal sealed record UsageReport(
         var weeks = (occupied + UsageRange.WeekDays - 1) / UsageRange.WeekDays;
         var days = new UsageCalendarDay?[weeks * UsageRange.WeekDays];
         for (var day = 0; day < Range.Days; day++)
-            days[leading + day] = new(Range.FirstDay.AddDays(day), TimeSpan.FromTicks(Columns[day].Ticks));
+            days[leading + day] = new(Range.FirstDay.AddDays(day), Range.Days == 1 ? Total : TimeSpan.FromTicks(Columns[day].Ticks));
         return days;
     }
 
     internal static UsageReport Build(UsageRange range, IReadOnlyList<UsageSpan> stored, IReadOnlyList<UsageSpan> live,
-        IReadOnlyDictionary<string, UsageApp> apps, IReadOnlyList<UsageCategory> categories)
+        IReadOnlyDictionary<string, UsageApp> apps, IReadOnlyList<UsageCategory> categories,
+        IReadOnlyDictionary<string, string>? aliases = null)
     {
         var spans = stored.ToDictionary(span => span.Id);
         foreach (var span in live)
@@ -65,7 +101,7 @@ internal sealed record UsageReport(
         var start = range.StartUtc;
         var end = range.EndUtc;
         var byDate = range.Days > 1;
-        var showHours = range.Days == UsageRange.WeekDays;
+        var showHours = range.Days <= UsageRange.WeekDays;
         var chart = Enumerable.Range(0, byDate ? range.Days : 24).Select(_ => new Dictionary<string, long>()).ToArray();
         var hourBuckets = new Dictionary<(int Day, int Hour), Dictionary<string, long>>();
         var categoryMap = categories.ToDictionary(category => category.Id);
@@ -76,7 +112,8 @@ internal sealed record UsageReport(
         {
             var from = span.StartUtc < start ? start : span.StartUtc;
             var to = span.EndUtc > end ? end : span.EndUtc;
-            if (to <= from || !apps.TryGetValue(span.Application, out var app))
+            var key = aliases?.GetValueOrDefault(span.Application) ?? UsageAppIdentity.KeyFor(span.Application);
+            if (to <= from || !apps.TryGetValue(key, out var app) || app.Excluded)
                 continue;
 
             byApp[app.Key] = byApp.GetValueOrDefault(app.Key) + (to - from).Ticks;
@@ -95,8 +132,8 @@ internal sealed record UsageReport(
                         hourBuckets.Add(coordinate, hour = []);
                     hour[category] = hour.GetValueOrDefault(category) + slice.Duration.Ticks;
                 }
-                var key = (slice.Day, app.Key);
-                byDay[key] = byDay.GetValueOrDefault(key) + slice.Duration.Ticks;
+                var dayKey = (slice.Day, app.Key);
+                byDay[dayKey] = byDay.GetValueOrDefault(dayKey) + slice.Duration.Ticks;
             }
         }
 

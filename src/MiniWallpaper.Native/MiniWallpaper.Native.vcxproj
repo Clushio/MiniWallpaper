@@ -21,8 +21,8 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
-    <OutDir>$(MSBuildThisFileDirectory)..\..\artifacts\native\$(Configuration)\</OutDir>
-    <IntDir>$(MSBuildThisFileDirectory)obj\$(Configuration)\</IntDir>
+    <OutDir>$(MiniWallpaperBuildRoot)native\$(Configuration)\</OutDir>
+    <IntDir>$(MiniWallpaperBuildRoot)native\obj\$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>

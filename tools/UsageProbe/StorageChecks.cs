@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Data.Sqlite;
 using MiniWallpaper.Usage;
 using MiniWallpaper.Presentation;
 
@@ -75,10 +76,122 @@ internal static class StorageChecks
         Program.Check(daily.Total == TimeSpan.FromMinutes(4) && daily.Columns[0].Ticks == daily.Total.Ticks,
             "today clips previous-day activity before ranking and charting");
 
+        var controls = new UsagePreferences(RecordingPreference.Enabled, 5, true, new(1320, 360));
+        await store.SavePreferencesAsync(controls);
+        await store.SaveAppExclusionAsync(app, true);
+        var excluded = await new UsageStore(file).LoadAsync();
+        var hidden = UsageReport.Build(range, stored, [extended], excluded.Apps.ToDictionary(item => item.Key), excluded.Categories);
+        Program.Check(excluded.Preferences == controls && excluded.Apps.Single(item => item.Key == app.Key).Excluded
+            && hidden.Total == TimeSpan.Zero && hidden.Rankings.Count == 0 && hidden.Days.Count == 0
+            && hidden.Hours.SelectMany(day => day.Hours).All(groups => groups.Count == 0)
+            && (await store.ReadSpansAsync(range)).Single().Id == extended.Id,
+            "an excluded app is removed from every report and export without deleting stored time");
+        await store.SaveAppExclusionAsync(app, false);
+        await store.SaveCategoryAsync(group with { ColorIndex = 7 });
+        var restored = await store.LoadAsync();
+        var visible = UsageReport.Build(range, await store.ReadSpansAsync(range), [], restored.Apps.ToDictionary(item => item.Key), restored.Categories);
+        Program.Check(visible.Total == report.Total && visible.Categories.Single().Category?.ColorIndex == 7,
+            "restoring an app reveals its original history and reports use the saved palette color");
+
+        var selectedHour = today with { Through = today.StartUtc.AddMinutes(2) };
+        var clipped = UsageReport.Build(selectedHour, stored, [], restored.Apps.ToDictionary(item => item.Key), restored.Categories);
+        Program.Check(clipped.Total == TimeSpan.FromMinutes(2) && clipped.Total.Ticks == clipped.Columns.Sum(column => column.Ticks)
+            && clipped.Days.Sum(row => row.Duration.Ticks) == clipped.Total.Ticks,
+            "a partial period applies its cutoff consistently to totals, ranks and charts");
+
         await store.DeleteCategoryAsync(group.Id);
         Program.Check((await store.LoadAsync()).Apps.All(item => item.CategoryId is null), "category deletion returns apps to uncategorized");
         await store.ClearAsync();
         Program.Check((await store.ReadSpansAsync(range)).Count == 0 && (await store.LoadAsync()).Apps.Count == 2,
             "clearing history preserves app settings");
+
+        await VerifyUpgradeAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-v1.db"));
+        await VerifyAppFamiliesAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-families.db"));
+    }
+
+    private static async Task VerifyAppFamiliesAsync(string file)
+    {
+        var store = new UsageStore(file);
+        var weixin = new UsageApp("exe:weixin", "Weixin");
+        var helper = new UsageApp("exe:wechatappex", "WeChatAppEx");
+        var packaged = new UsageApp("package:tencent.wechat_demo!app", "WeChat");
+        var work = new UsageApp("exe:wxwork", "WXWork");
+        var date = new DateOnly(2026, 12, 10);
+        var range = new UsageRange(date, 1, TimeZoneInfo.Utc);
+        var start = range.StartUtc.AddHours(10);
+        var spans = new[] { weixin, helper, packaged, work }.Select((app, index) => new UsageSpan(
+            app.Key, start.AddMinutes(index * 5), start.AddMinutes((index + 1) * 5)) { Id = Guid.NewGuid() }).ToArray();
+        await store.SaveUsageAsync(spans, [weixin, helper, packaged, work]);
+        await store.AssignCategoryAsync([weixin], "communication");
+        await store.SaveAppIdleAsync(helper, 30);
+        await store.SaveAppExclusionAsync(helper, true);
+
+        var catalog = await store.LoadAsync();
+        var families = UsageAppIdentity.Group(catalog.Apps).ToArray();
+        var family = families.Single(item => item.App.Key == "exe:wechat");
+        UsageReport Report(IEnumerable<UsageAppIdentity.AppFamily> items)
+        {
+            var aliases = items.SelectMany(item => item.Aliases.Select(alias => (alias.Key, Canonical: item.App.Key)))
+                .ToDictionary(item => item.Key, item => item.Canonical);
+            return UsageReport.Build(range, spans, [], items.ToDictionary(item => item.App.Key, item => item.App), catalog.Categories, aliases);
+        }
+
+        var blocked = Report(families);
+        Program.Check(family.App.Name == "微信" && family.App.CategoryId == "communication" && family.App.IdleMinutes == 30
+            && family.App.Excluded && blocked.Rankings.Single().App.Name == "企业微信",
+            "WeChat merges main, helper and old packaged identities and honors the most restrictive privacy setting");
+
+        var savedFamily = new[] { family.App }.Concat(family.Aliases).ToArray();
+        await store.SaveAppExclusionAsync(savedFamily, false);
+        await store.SaveAppIdleAsync(savedFamily, null);
+        var refreshed = await store.LoadAsync();
+        var visible = Report(UsageAppIdentity.Group(refreshed.Apps).ToArray());
+        Program.Check(visible.Total == TimeSpan.FromMinutes(20)
+            && visible.Rankings.First().App.Name == "微信" && visible.Rankings.First().Duration == TimeSpan.FromMinutes(15)
+            && visible.Rankings.First().App.IdleMinutes is null && visible.Days.Count == 2,
+            "restoring the family reveals original legacy spans in both rankings and export rows");
+        Program.Check((await store.ReadSpansAsync(range)).SequenceEqual(spans)
+            && await store.ReadLastActiveAsync(savedFamily.Select(app => app.Key).ToArray()) == spans[2].EndUtc,
+            "grouping preserves IDs, raw process keys, times and the most recent helper activity");
+
+        Program.Check(UsageAppIdentity.Normalize(new("exe:mobaxterm_personal_25.3", "MobaXterm_Personal_25.3")).Key == "exe:mobaxterm"
+            && UsageAppIdentity.KeyFor("exe:xwin_mobax") == "exe:mobaxterm"
+            && UsageAppIdentity.KeyFor("exe:mobaxterm_personal_notes") == "exe:mobaxterm_personal_notes"
+            && UsageAppIdentity.Normalize(new("exe:taskmgr", "Taskmgr")).Name == "任务管理器"
+            && UsageAppIdentity.KeyFor("exe:7zg") == "exe:7zfm"
+            && UsageAppIdentity.KeyFor("exe:wpspdf") != UsageAppIdentity.KeyFor("exe:wps"),
+            "known families and friendly names leave similarly named independent apps separate");
+    }
+
+    private static async Task VerifyUpgradeAsync(string file)
+    {
+        using (var connection = new SqliteConnection($"Data Source={file};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE preferences(id INTEGER PRIMARY KEY, recording INTEGER, idle_minutes INTEGER);
+                CREATE TABLE categories(id TEXT PRIMARY KEY, name TEXT, color INTEGER);
+                CREATE TABLE apps(key TEXT PRIMARY KEY, name TEXT, category_id TEXT, idle_minutes INTEGER);
+                CREATE TABLE spans(id TEXT PRIMARY KEY, app_key TEXT, start_ticks INTEGER, end_ticks INTEGER);
+                INSERT INTO preferences VALUES(1, 1, 5);
+                INSERT INTO categories VALUES('legacy', '旧分类', 3);
+                INSERT INTO apps VALUES('exe:legacy', 'Legacy', 'legacy', 30);
+                INSERT INTO spans VALUES('00000000000000000000000000000001', 'exe:legacy', $start, $end);
+                PRAGMA user_version=1;
+                """;
+            var start = new DateTimeOffset(2026, 12, 10, 1, 0, 0, TimeSpan.Zero);
+            command.Parameters.AddWithValue("$start", start.UtcTicks);
+            command.Parameters.AddWithValue("$end", start.AddMinutes(5).UtcTicks);
+            command.ExecuteNonQuery();
+        }
+        var store = new UsageStore(file);
+        var result = await store.LoadAsync();
+        var history = await store.ReadSpansAsync(new UsageRange(new(2026, 12, 10), 1, TimeZoneInfo.Utc));
+        Program.Check(result.Preferences == new UsagePreferences(RecordingPreference.Enabled, 5)
+            && result.Apps.Single() == new UsageApp("exe:legacy", "Legacy", "legacy", 30)
+            && result.Categories.Single() == new UsageCategory("legacy", "旧分类", 3)
+            && history.Single().Duration == TimeSpan.FromMinutes(5),
+            "upgrading a v2.1 database preserves consent, preferences, categories and real history");
     }
 }

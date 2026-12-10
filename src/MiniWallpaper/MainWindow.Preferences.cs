@@ -23,6 +23,7 @@ public partial class MainWindow
 
         InitializeStartupSetting();
         UpdatePreferencesControls();
+        UpdatePrivacyControls();
         if (PreferencesPanel.Parent is Panel host)
             host.Children.Remove(PreferencesPanel);
         PreferencesPanel.Visibility = Visibility.Visible;
@@ -43,6 +44,7 @@ public partial class MainWindow
             settingsWindow = null;
             var active = appPage switch
             {
+                AppPage.Home => HomePageNav,
                 AppPage.Categories => CategoriesPageNav,
                 AppPage.Wallpaper => WallpaperPageNav,
                 _ => UsagePageNav,
@@ -76,10 +78,41 @@ public partial class MainWindow
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
+        AnimationModeChoice.SelectedIndex = (int)InterfaceMotion.Mode;
+        UpdateAnimationModeStatus();
         OpenLibraryFolderButton.IsEnabled = ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
     }
+
+    private void AnimationPreferenceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ComboBox { SelectedIndex: >= 0 } choice || AnimationModeStatus is null)
+            return;
+        var mode = (InterfaceMotionMode)choice.SelectedIndex;
+        if (mode == InterfaceMotion.Mode)
+            return;
+        InterfaceMotion.Mode = mode;
+        if (!InterfaceMotion.Enabled)
+        {
+            HomePage.FinishMotion();
+            UsageDrawer.FinishMotion();
+        }
+        ChangeSettings(settings with
+        {
+            ForceAnimations = mode == InterfaceMotionMode.On,
+            ReduceAnimations = mode == InterfaceMotionMode.Off,
+        });
+        UpdateAnimationModeStatus();
+    }
+
+    private void UpdateAnimationModeStatus() => AnimationModeStatus.Text = InterfaceMotion.Mode switch
+    {
+        InterfaceMotionMode.On => "MiniWallpaper 单独播放动画。",
+        InterfaceMotionMode.Off => "图表和数值直接显示结果。",
+        _ when InterfaceMotion.Enabled => "跟随 Windows 播放动画。",
+        _ => "Windows 动画已关闭，图表和数值直接显示结果。",
+    };
 
     private void RemovalPreferenceChanged(object sender, RoutedEventArgs e) =>
         ChangeSettings(settings with { SkipRemovalConfirmation = ConfirmRemovalCheckBox.IsChecked != true });

@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <MiniWallpaperBuildRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'build'))</MiniWallpaperBuildRoot>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MiniWallpaperBuildRoot)managed</ArtifactsPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

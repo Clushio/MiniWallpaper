@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$buildRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\build'))
 
 if ($InnoSetupPath -and -not $Publish) {
     throw '-InnoSetupPath requires -Publish.'
@@ -24,15 +24,31 @@ if (-not $cppBuild) {
 }
 
 Push-Location -LiteralPath $PSScriptRoot
+$environment = @{
+    TEMP = Join-Path $buildRoot 'temp'
+    TMP = Join-Path $buildRoot 'temp'
+    DOTNET_CLI_HOME = Join-Path $buildRoot 'dotnet-home'
+    DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+    DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+    NUGET_PACKAGES = Join-Path $buildRoot 'packages'
+    NUGET_HTTP_CACHE_PATH = Join-Path $buildRoot 'nuget-http'
+    NUGET_SCRATCH = Join-Path $buildRoot 'nuget-scratch'
+}
+$previousEnvironment = @{}
 try {
-    & $cppBuild 'src\MiniWallpaper.Native\MiniWallpaper.Native.vcxproj' /nologo /v:minimal "/p:Configuration=$Configuration" /p:Platform=x64
+    New-Item -ItemType Directory -Path $environment.TEMP -Force | Out-Null
+    foreach ($name in $environment.Keys) {
+        $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+        [Environment]::SetEnvironmentVariable($name, $environment[$name], 'Process')
+    }
+    & $cppBuild 'src\MiniWallpaper.Native\MiniWallpaper.Native.vcxproj' /nologo /v:minimal /nr:false "/p:Configuration=$Configuration" /p:Platform=x64 /p:PreferredToolArchitecture=x64
     if ($LASTEXITCODE -ne 0) {
         throw 'Native player build failed.'
     }
 
     $appProject = 'src\MiniWallpaper\MiniWallpaper.csproj'
     if (-not $Publish) {
-        & $DotnetPath build $appProject -c $Configuration
+        & $DotnetPath build $appProject -c $Configuration --disable-build-servers
         if ($LASTEXITCODE -ne 0) {
             throw 'WPF application build failed.'
         }
@@ -40,14 +56,17 @@ try {
     }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    if (-not (Test-Path -LiteralPath 'artifacts')) {
+        New-Item -ItemType Directory -Path 'artifacts' | Out-Null
+    }
     $artifactPath = (Get-Item -LiteralPath 'artifacts').FullName
     $previewPath = Join-Path $artifactPath 'preview'
     $zipPath = Join-Path $artifactPath 'MiniWallpaper-win-x64.zip'
-    $stagingPath = Join-Path $artifactPath ('.publish-' + [Guid]::NewGuid().ToString('N'))
+    $stagingPath = Join-Path $buildRoot ('.publish-' + [Guid]::NewGuid().ToString('N'))
     $temporaryZip = "$stagingPath.zip"
     $staging = New-Item -Path $stagingPath -ItemType Directory
     try {
-        & $DotnetPath publish $appProject -c $Configuration -r win-x64 --self-contained true -p:CopyOutputSymbolsToPublishDirectory=false -o $staging.FullName
+        & $DotnetPath publish $appProject -c $Configuration -r win-x64 --self-contained true --disable-build-servers -p:CopyOutputSymbolsToPublishDirectory=false -o $staging.FullName
         if ($LASTEXITCODE -ne 0) {
             throw 'WPF application publish failed.'
         }
@@ -72,11 +91,15 @@ try {
         if (Test-Path -LiteralPath $temporaryZip) {
             Remove-Item -LiteralPath $temporaryZip -Force
         }
-        if ($staging.Parent.FullName -eq $artifactPath -and $staging.Name.StartsWith('.publish-')) {
-            Remove-Item -LiteralPath $staging.FullName -Recurse -Force
+        $resolvedStaging = Resolve-Path -LiteralPath $staging.FullName
+        if ($resolvedStaging.Path -eq $stagingPath -and $staging.Parent.FullName -eq $buildRoot) {
+            Remove-Item -LiteralPath $resolvedStaging.Path -Recurse -Force
         }
     }
 }
 finally {
+    foreach ($name in $previousEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], 'Process')
+    }
     Pop-Location
 }

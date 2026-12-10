@@ -4,13 +4,19 @@ MiniWallpaper 是面向 Windows 10 22H2 和 Windows 11 的本地使用时间管�
 
 ## 使用时间
 
-打开程序后默认进入「使用概览」。首次选择「开始记录」后，会按前台应用和键鼠空闲时间统计活跃使用。使用时间保存在本机的 `%LOCALAPPDATA%\MiniWallpaper\Usage`，可以在设置中导出近 7 天 CSV 或清除时长。
+打开程序后默认进入「首页」。首次选择「开始记录」后，会按前台应用和键鼠空闲时间统计活跃使用。使用时间保存在本机的 `%LOCALAPPDATA%\MiniWallpaper\Usage`，可以在设置中导出近 7 天 CSV 或清除时长。
 
 默认空闲阈值是 3 分钟。阅读器、播放器等可在应用详情里设为 10 或 30 分钟。锁屏、睡眠和手动暂停会中断记录。应用分类的变更会应用到已有使用记录。
 
 使用时长自测可通过 `dotnet run --project tools/UsageProbe -- --self-test` 执行。另有 `--check-windows` 验证本机的进程识别和会话消息。
 
-在「近 7 天」中可以切换小时热图与按天汇总，并按类别查看趋势。「近 30 天」按日历显示每天的活跃时间。「常用软件」按用时排序，显示应用图标、分类和占总用时的比例。在「应用分类」中可搜索应用、调整分类，或采纳对常见应用的分类建议。托盘图标在记录开启时显示彩色，暂停或关闭记录后显示灰色。
+首页显示今天、近 7 天、近 30 天的活跃时长、分类占比和常用软件，并将本周至今与上周同期比较。「使用时间」可以按日、按周和按月翻查，点击日期、柱状图、热图单元格或应用行可在右侧查看详情。「应用分类」可以配置分类颜色，调整应用归类或采纳离线分类建议。
+
+微信及其已识别的辅助进程、MobaXterm 及其 X Server、7-Zip 的文件管理器和归档窗口会分别合并为各自的应用。历史记录在查询时汇总，原始时段仍保留。常见 Windows 进程会显示易读名称，其他程序在可用时采用可执行文件的描述。
+
+「设置 → 记录与隐私」可临时暂停记录、排除应用、启用 Ctrl+Alt+P 全局暂停和恢复快捷键，或设置每日自动记录时段。排除应用会隐藏已有时长并停止累计，恢复统计后会重新显示已有记录。托盘图标在记录中显示彩色，暂停或关闭记录后显示灰色。
+
+「设置 → 常规与启动 → 界面动画」可选择跟随 Windows、开启或关闭。再次点击侧栏「首页」可回放统计动效。
 
 ## 下载和运行
 
@@ -18,6 +24,8 @@ MiniWallpaper 是面向 Windows 10 22H2 和 Windows 11 的本地使用时间管�
 
 - **免安装版 ZIP**：完整解压到本地目录，双击 `MiniWallpaper.exe`。
 - **安装版 EXE**：安装到当前用户目录并创建开始菜单快捷方式。升级或卸载前，从托盘菜单退出程序。卸载会保留视频和已有设置。
+
+v2.2 首次读取 v2.1 的使用时间数据库时会升级格式。升级会保留原有时段、分类和记录偏好。v2.1 只支持旧格式的数据库。
 
 ## 壁纸库
 
@@ -59,7 +67,7 @@ MiniWallpaper 是面向 Windows 10 22H2 和 Windows 11 的本地使用时间管�
 .\build.ps1 -DotnetPath 'C:\Tools\dotnet10\dotnet.exe'
 ```
 
-生成的调试或发布配置程序位于 `src\MiniWallpaper\bin\<配置>\net10.0-windows`。添加 `-Publish` 生成 `artifacts\preview` 下的 win-x64 自包含目录，以及 `artifacts\MiniWallpaper-win-x64.zip`。如需同时生成安装 EXE，使用 Inno Setup 6.6 或更新版本的编译器。
+构建输出、中间文件和脚本使用的临时目录均位于仓库同级的 `..\build`。WPF 程序位于 `..\build\managed\bin\MiniWallpaper\<配置>`。添加 `-Publish` 生成 `artifacts\preview` 下的 win-x64 自包含目录，以及 `artifacts\MiniWallpaper-win-x64.zip`。如需同时生成安装 EXE，使用 Inno Setup 6.6 或更新版本的编译器。
 
 ```powershell
 .\build.ps1 -Publish -InnoSetupPath 'C:\Tools\Inno Setup 6\ISCC.exe'

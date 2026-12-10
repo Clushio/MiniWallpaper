@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using MiniWallpaper.Presentation;
 
 namespace MiniWallpaper.Usage;
 
@@ -27,7 +28,7 @@ public sealed class UsageRankBar : FrameworkElement
         var next = Math.Clamp((double)args.NewValue, 0, 1);
         bar.BeginAnimation(DrawnRatioProperty, null);
         bar.SetValue(DrawnRatioProperty, next);
-        if (bar.IsVisible && bar.IsLoaded && SystemParameters.ClientAreaAnimation)
+        if (bar.IsVisible && bar.IsLoaded && InterfaceMotion.Enabled)
             bar.BeginAnimation(DrawnRatioProperty, new DoubleAnimation(current, next, TimeSpan.FromMilliseconds(180))
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
