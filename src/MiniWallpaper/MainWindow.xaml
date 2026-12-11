@@ -854,15 +854,17 @@
                     <StackPanel x:Name="SettingsTodo" Visibility="Collapsed">
                         <TextBlock Text="待办与提醒" Style="{StaticResource SettingsHeading}" />
                         <TextBlock Text="提醒" Style="{StaticResource DashboardSectionTitle}" Margin="0,0,0,7" />
-                        <CheckBox x:Name="TodoReminderEnabled" Style="{StaticResource SettingsSwitch}" AutomationProperties.Name="启用待办提醒"
-                                  HorizontalAlignment="Right" Margin="0,0,0,-24" Panel.ZIndex="1" />
-                        <TextBlock Text="启用待办提醒" Style="{StaticResource SettingsLabel}" Margin="0,0,0,12" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="TodoReminderEnabled" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}" AutomationProperties.Name="启用待办提醒" />
+                            <TextBlock Text="启用待办提醒" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <TextBlock x:Name="TodoReminderStatus" Style="{StaticResource SettingsHint}" />
                         <TextBlock Text="默认提前提醒" Style="{StaticResource SettingsLabel}" Margin="0,10,0,4" />
                         <ComboBox x:Name="TodoReminderOffset" Style="{StaticResource UsageCombo}" AutomationProperties.Name="默认提前提醒" />
-                        <CheckBox x:Name="TodoQuietEnabled" Style="{StaticResource SettingsSwitch}" AutomationProperties.Name="启用免打扰"
-                                  HorizontalAlignment="Right" Margin="0,13,0,-25" Panel.ZIndex="1" />
-                        <TextBlock Text="免打扰" Style="{StaticResource SettingsLabel}" Margin="0,13,0,5" />
+                        <DockPanel Style="{StaticResource SettingsRow}" Margin="0,7,0,0">
+                            <CheckBox x:Name="TodoQuietEnabled" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}" AutomationProperties.Name="启用免打扰" />
+                            <TextBlock Text="免打扰" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <WrapPanel Margin="0,6,0,5">
                             <TextBox x:Name="TodoQuietStart" Width="70" MaxLength="5" Style="{StaticResource FlatField}" AutomationProperties.Name="免打扰开始时间" />
                             <TextBlock Text="至" Margin="8,0" VerticalAlignment="Center" />

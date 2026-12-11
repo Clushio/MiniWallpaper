@@ -23,7 +23,7 @@ internal sealed class ReminderService(TodoService todo)
         var starts = range.LocalTimeUtc(date.ToDateTime(start));
         var ends = range.LocalTimeUtc(date.ToDateTime(end));
         var due = item.SnoozeUntil ?? starts.AddMinutes(-offset);
-        if (now < due || now >= ends || (item.SnoozeUntil is null && item.LastReminderAt.HasValue))
+        if (now < due || (item.SnoozeUntil is null && (now >= ends || item.LastReminderAt.HasValue)))
             return null;
         return new(item, starts, ends, item.SnoozeUntil.HasValue);
     }

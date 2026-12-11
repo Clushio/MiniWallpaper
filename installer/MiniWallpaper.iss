@@ -37,15 +37,21 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Icons]
-Name: "{group}\MiniWallpaper"; Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"
+Name: "{group}\MiniWallpaper"; Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"; AppUserModelID: "Clushio.MiniWallpaper"; AppUserModelToastActivatorCLSID: "C0DBB415-1EB3-4A70-A560-B21BB1E88757"
 Name: "{userdesktop}\MiniWallpaper"; Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,MiniWallpaper}"; Flags: postinstall skipifsilent nowait unchecked
 
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\CLSID\{{C0DBB415-1EB3-4A70-A560-B21BB1E88757}\LocalServer32"; ValueType: string; ValueName: ""; ValueData: """{app}\MiniWallpaper.exe"" --toast-activated"
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Clushio.MiniWallpaper"; ValueType: string; ValueName: "DisplayName"; ValueData: "MiniWallpaper"
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Clushio.MiniWallpaper"; ValueType: string; ValueName: "CustomActivator"; ValueData: "{{C0DBB415-1EB3-4A70-A560-B21BB1E88757}"
+
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ReminderActivator = 'Software\Classes\CLSID\{C0DBB415-1EB3-4A70-A560-B21BB1E88757}';
   CloseAppMessage = 'Choose Exit in the MiniWallpaper notification area menu, then retry.';
 
 function CanReplaceApp: Boolean;
@@ -94,4 +100,13 @@ begin
   if RegQueryStringValue(HKCU, RunKey, 'MiniWallpaper', RegisteredCommand) and
      (CompareText(InstalledCommand, RegisteredCommand) = 0) then
     RegDeleteValue(HKCU, RunKey, 'MiniWallpaper');
+  InstalledCommand := '"' + ExpandConstant('{app}\MiniWallpaper.exe') + '" --toast-activated';
+  if RegQueryStringValue(HKCU, ReminderActivator + '\LocalServer32', '', RegisteredCommand) and
+     (CompareText(RegisteredCommand, InstalledCommand) = 0) then
+  begin
+    RegDeleteKeyIncludingSubkeys(HKCU, ReminderActivator);
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\AppUserModelId\Clushio.MiniWallpaper');
+    DeleteFile(ExpandConstant('{userprograms}\MiniWallpaper Notifications\MiniWallpaper.lnk'));
+    RemoveDir(ExpandConstant('{userprograms}\MiniWallpaper Notifications'));
+  end;
 end;

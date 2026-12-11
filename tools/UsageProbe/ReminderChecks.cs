@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Microsoft.Data.Sqlite;
 using MiniWallpaper.Todo;
 using MiniWallpaper.Usage;
 
@@ -18,6 +19,21 @@ internal static class ReminderChecks
         var id = Guid.NewGuid();
         await todos.SaveAsync(id, draft);
         var item = todos.Items.Single();
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                ALTER TABLE TodoItems DROP COLUMN archived_ticks;
+                ALTER TABLE TodoItems DROP COLUMN last_reminder_ticks;
+                ALTER TABLE TodoItems DROP COLUMN snooze_ticks;
+                ALTER TABLE TodoItems DROP COLUMN reminder_offset;
+                PRAGMA user_version=3;
+                """;
+            command.ExecuteNonQuery();
+        }
+        await todos.LoadAsync();
+        Program.Check(todos.Items.Single() == item, "the reminder migration preserves original tasks from the first Todo preview");
         foreach (var offset in TodoOptions.SnoozeMinutes)
         {
             var withOffset = item with { Draft = draft with { ReminderOffset = offset } };
@@ -28,6 +44,8 @@ internal static class ReminderChecks
         Program.Check(ReminderService.Due(item with { Draft = draft with { ReminderOffset = -1 } }, options, start, zone) is null
             && ReminderService.Due(item with { Draft = draft with { Start = null, End = null } }, options, start, zone) is null,
             "disabling or omitting a start time never generates a reminder");
+        Program.Check(ReminderService.Due(item with { SnoozeUntil = start.AddHours(2), LastReminderAt = start },
+            options, start.AddHours(2), zone) is { Snoozed: true }, "an explicit snooze still rings once if the task's planned end has passed");
 
         var service = new ReminderService(todos);
         var night = options with { QuietEnabled = true, QuietStart = 22 * 60, QuietEnd = 10 * 60 };

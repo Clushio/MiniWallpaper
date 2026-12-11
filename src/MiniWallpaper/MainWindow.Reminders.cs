@@ -15,6 +15,8 @@ public partial class MainWindow
     private ReminderService reminders = null!;
     private WindowsTodoToast? windowsTodoToast;
     private PopupWindow? reminderPopup;
+    private DateTimeOffset reminderPopupExpires;
+    private IReadOnlyList<TodoReminder> trayReminders = [];
     private Task todoLoad = Task.CompletedTask;
     private int overdueCount;
 
@@ -37,7 +39,7 @@ public partial class MainWindow
     private void RegisterTodoToast()
     {
         if (windowsTodoToast is not null)
-            TodoReminderStatus.Text = windowsTodoToast.Register() ? "" : "Windows 通知暂不可用，前台仍会显示提醒。";
+            TodoReminderStatus.Text = windowsTodoToast.Register() ? "" : "Windows 通知暂不可用，将使用应用提醒。";
     }
 
     private void StopReminders()
@@ -52,6 +54,8 @@ public partial class MainWindow
         if (closed || exitRequested)
             return;
         var now = DateTimeOffset.Now;
+        if (reminderPopup is not null && now >= reminderPopupExpires)
+            reminderPopup.Close();
         TodoPage.MoveClock(now.DateTime);
         var count = todo.Items.Count(item => item.IsOverdue(now.DateTime));
         if (lastTodoDay != Today || count != overdueCount)
@@ -63,8 +67,9 @@ public partial class MainWindow
                 return;
             foreach (var item in due)
                 visibleReminders[item.Item.Id] = item.Token;
-            if (windowsTodoToast?.Show(due, now, TimeZoneInfo.Local) != true && IsActive)
-                ShowInAppReminder(due);
+            var delivery = windowsTodoToast?.Show(due, now, TimeZoneInfo.Local) ?? TodoToastDelivery.Unavailable;
+            if (delivery == TodoToastDelivery.Unavailable || (delivery == TodoToastDelivery.Disabled && IsActive))
+                DeliverFallback(due);
         }
         catch (Exception error) when (UsageService.IsStorageError(error))
         {
@@ -82,7 +87,52 @@ public partial class MainWindow
             windowsTodoToast?.Remove(id);
         }
         if (expired.Length > 0)
+        {
+            windowsTodoToast?.RemoveSummary();
             reminderPopup?.Close();
+        }
+        if (trayReminders.Any(reminder => expired.Contains(reminder.Item.Id)))
+            ClearTodoTrayReminder();
+    }
+
+    private void DeliverFallback(IReadOnlyList<TodoReminder> due)
+    {
+        var message = due.Count == 1
+            ? $"{due[0].Item.Draft.Title}　{TodoView.TimeLabel(due[0].Item.Draft)}"
+            : $"{due.Count} 项待办需要提醒";
+        if (!IsActive && TryTodoTrayNotice(message))
+            trayReminders = due;
+        else
+            ShowInAppReminder(due);
+    }
+
+    private bool TryTodoTrayNotice(string message)
+    {
+        if (!trayRegistered || mainWindowSource is null)
+            return false;
+        try { return NativeMethods.SetTodoTrayNotice(mainWindowSource.Handle, "MiniWallpaper", message); }
+        catch (Exception error) when (error is EntryPointNotFoundException or DllNotFoundException or BadImageFormatException)
+        {
+            return false;
+        }
+    }
+
+    private void OpenTodoTrayReminder()
+    {
+        if (trayReminders.Count == 0)
+            return;
+        var due = trayReminders;
+        trayReminders = [];
+        ShowInAppReminder(due);
+    }
+
+    private void ClearTodoTrayReminder()
+    {
+        if (trayReminders.Count > 0)
+        {
+            trayReminders = [];
+            _ = TryTodoTrayNotice("");
+        }
     }
 
     private void ShowInAppReminder(IReadOnlyList<TodoReminder> due)
@@ -90,8 +140,16 @@ public partial class MainWindow
         reminderPopup?.Close();
         var task = due[0];
         var summary = due.Count > 1;
-        var popup = new PopupWindow("待办提醒", this, 420) { ShowActivated = false };
+        var popup = new PopupWindow("待办提醒", null, 420)
+        {
+            ShowActivated = false, Topmost = true, WindowStartupLocation = WindowStartupLocation.Manual,
+        };
+        var area = SystemParameters.WorkArea;
+        popup.Left = Math.Max(area.Left, area.Right - popup.Width - 16);
+        popup.Top = Math.Max(area.Top, area.Bottom - 184);
+        popup.Loaded += (_, _) => popup.Top = Math.Max(area.Top, area.Bottom - popup.ActualHeight - 16);
         reminderPopup = popup;
+        reminderPopupExpires = DateTimeOffset.Now.AddSeconds(25);
         popup.Closed += (_, _) => reminderPopup = null;
         var panel = PopupWindow.Describe(summary ? $"{due.Count} 项待办可以开始" : task.Item.Draft.Title,
             summary ? string.Join("、", due.Take(3).Select(item => item.Item.Draft.Title))
@@ -200,6 +258,7 @@ public partial class MainWindow
         else
         {
             windowsTodoToast?.Clear();
+            ClearTodoTrayReminder();
             reminderPopup?.Close();
             visibleReminders.Clear();
         }

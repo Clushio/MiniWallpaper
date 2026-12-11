@@ -1,9 +1,14 @@
 using System.Globalization;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Text;
 using System.Xml.Linq;
 
 namespace MiniWallpaper.Todo;
+
+internal enum TodoToastDelivery { Sent, Disabled, Unavailable }
 
 internal sealed record TodoToastAction(string Name, Guid Id, long Token, int Delay = 10)
 {
@@ -42,22 +47,40 @@ internal sealed class WindowsTodoToast : IDisposable
             return true;
         try
         {
-            registered = Environment.ProcessPath is { } path && RegisterNative(path, activation) >= 0;
+            if (Environment.ProcessPath is { } path)
+            {
+                TodoNotificationRegistration.Register(path);
+                var result = RegisterNative(path, activation, out var step);
+                registered = result >= 0;
+                if (!registered)
+                    Trace.TraceWarning("MiniWallpaper notification registration step {0} failed ({1:X8}).", step, result);
+            }
         }
-        catch (Exception error) when (Unavailable(error)) { }
+        catch (Exception error) when (Unavailable(error) || error is UnauthorizedAccessException or SecurityException or IOException)
+        {
+            Trace.TraceWarning("MiniWallpaper could not register Windows notifications ({0:X8}).", error.HResult);
+        }
         return registered;
     }
 
-    internal bool Show(IReadOnlyList<TodoReminder> reminders, DateTimeOffset now, TimeZoneInfo zone)
+    internal TodoToastDelivery Show(IReadOnlyList<TodoReminder> reminders, DateTimeOffset now, TimeZoneInfo zone)
     {
         if (!registered || reminders.Count == 0)
-            return false;
+            return TodoToastDelivery.Unavailable;
         try
         {
             var tag = reminders.Count == 1 ? Tag(reminders[0].Item.Id) : "TodoSummary";
-            return ShowNative(BuildXml(reminders, now, zone), tag) == 0;
+            var result = ShowNative(BuildXml(reminders, now, zone), tag, out var step);
+            if (result < 0)
+                Trace.TraceWarning("MiniWallpaper notification delivery step {0} failed ({1:X8}).", step, result);
+            return result switch
+            {
+                0 => TodoToastDelivery.Sent,
+                1 => TodoToastDelivery.Disabled,
+                _ => TodoToastDelivery.Unavailable,
+            };
         }
-        catch (Exception error) when (Unavailable(error)) { return false; }
+        catch (Exception error) when (Unavailable(error)) { return TodoToastDelivery.Unavailable; }
     }
 
     internal static string BuildXml(IReadOnlyList<TodoReminder> reminders, DateTimeOffset now, TimeZoneInfo zone)
@@ -92,6 +115,7 @@ internal sealed class WindowsTodoToast : IDisposable
         && rune.Value is not (0xFFFE or 0xFFFF)).Select(rune => rune.ToString()));
 
     internal void Remove(Guid id) { if (registered) RemoveNative(Tag(id)); }
+    internal void RemoveSummary() { if (registered) RemoveNative("TodoSummary"); }
     internal void Clear() { if (registered) RemoveNative(""); }
 
     public void Dispose()
@@ -111,13 +135,13 @@ internal sealed class WindowsTodoToast : IDisposable
     private delegate void NotificationActivation([MarshalAs(UnmanagedType.LPWStr)] string arguments, [MarshalAs(UnmanagedType.LPWStr)] string delay);
 
     [DllImport(Dll, EntryPoint = "MW_RegisterTodoToast", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int RegisterNative(string path, NotificationActivation activation);
+    private static extern int RegisterNative(string path, NotificationActivation activation, out int failedStep);
 
     [DllImport(Dll, EntryPoint = "MW_UnregisterTodoToast", ExactSpelling = true)]
     private static extern void UnregisterNative();
 
     [DllImport(Dll, EntryPoint = "MW_ShowTodoToast", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int ShowNative(string xml, string tag);
+    private static extern int ShowNative(string xml, string tag, out int failedStep);
 
     [DllImport(Dll, EntryPoint = "MW_RemoveTodoToast", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern void RemoveNative(string tag);

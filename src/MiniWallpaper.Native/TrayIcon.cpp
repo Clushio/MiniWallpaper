@@ -105,6 +105,16 @@ extern "C" __declspec(dllexport) void WINAPI MW_RemoveTrayIcon(HWND owner) noexc
     Shell_NotifyIconW(NIM_DELETE, &icon);
 }
 
+extern "C" __declspec(dllexport) BOOL WINAPI MW_SetTodoTrayNotice(HWND owner, PCWSTR title, PCWSTR text) noexcept
+{
+    auto icon = IconData(owner);
+    icon.uFlags = NIF_INFO;
+    icon.dwInfoFlags = NIIF_INFO | NIIF_RESPECT_QUIET_TIME;
+    wcsncpy_s(icon.szInfoTitle, title, _TRUNCATE);
+    wcsncpy_s(icon.szInfo, text, _TRUNCATE);
+    return Shell_NotifyIconW(NIM_MODIFY, &icon);
+}
+
 extern "C" __declspec(dllexport) UINT WINAPI MW_ShowUsageTrayMenu(HWND owner, BOOL allowStop, int recording) noexcept
 {
     const auto menu = CreatePopupMenu();

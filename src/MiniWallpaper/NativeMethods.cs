@@ -126,6 +126,10 @@ internal static partial class NativeMethods
     [LibraryImport(PlayerDll, EntryPoint = "MW_ShowUsageTrayMenu")]
     internal static partial TrayCommand ShowTrayMenu(nint owner, [MarshalAs(UnmanagedType.Bool)] bool allowStop, int recording);
 
+    [LibraryImport(PlayerDll, EntryPoint = "MW_SetTodoTrayNotice", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetTodoTrayNotice(nint owner, string title, string text);
+
     [LibraryImport("user32.dll", EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int RegisterWindowMessage(string name);
 
