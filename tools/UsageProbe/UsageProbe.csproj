@@ -9,6 +9,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <Compile Include="../../src/MiniWallpaper/Usage/UsageStore.cs" Link="UsageStore.cs" />
+    <Compile Include="../../src/MiniWallpaper/Usage/UsageStore.Todo.cs" Link="UsageStore.Todo.cs" />
+    <Compile Include="../../src/MiniWallpaper/Todo/*.cs" Link="Todo/%(Filename)%(Extension)" />
     <Compile Include="../../src/MiniWallpaper/Usage/UsageReport.cs" Link="UsageReport.cs" />
     <Compile Include="../../src/MiniWallpaper/Usage/UsageAppIdentity.cs" Link="UsageAppIdentity.cs" />
     <Compile Include="../../src/MiniWallpaper/Presentation/UsageCategorySuggestions.cs" Link="UsageCategorySuggestions.cs" />
