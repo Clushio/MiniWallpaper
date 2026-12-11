@@ -9,7 +9,8 @@ public partial class HomeView : UserControl
 {
     private int shownDays = 1;
     private TimeSpan total;
-    private TimeSpan average;
+    private TimeSpan? average;
+    private int activeApps;
     private UsageGroup? focusedGroup;
     private Func<double, string>? formatChange;
     public HomeView()
@@ -28,7 +29,6 @@ public partial class HomeView : UserControl
         "RangeReveal", typeof(double), typeof(HomeView), new PropertyMetadata(1d, OnRangeRevealChanged));
     public double AnimationProgress => (double)GetValue(AnimationProgressProperty);
     internal event Action? RangeChanged;
-    internal event Action? ChartModeChanged;
     internal event Action? RecordingRequested;
     internal event Action? ReportRequested;
     internal event Action? AllApplicationsRequested;
@@ -36,13 +36,12 @@ public partial class HomeView : UserControl
     internal event Action<object>? ApplicationRequested;
     internal event Action<int>? DistributionStepped;
     internal int Days => shownDays;
-    internal bool ShowTotals => DailyTotals.IsChecked == true;
 
     private void ArrangeCategories(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged)
             return;
-        var stacked = e.NewSize.Width < 298;
+        var stacked = e.NewSize.Width < 320;
         Grid.SetColumnSpan(Ring, stacked ? 2 : 1);
         Grid.SetColumnSpan(CategoryLegend, stacked ? 2 : 1);
         Grid.SetColumn(CategoryLegend, stacked ? 0 : 1);
@@ -59,10 +58,11 @@ public partial class HomeView : UserControl
         RangeChanged?.Invoke();
     }
 
-    internal void SetMetrics(TimeSpan duration, TimeSpan dailyAverage, Func<double, string> change)
+    internal void SetMetrics(TimeSpan duration, TimeSpan? dailyAverage, int appCount, Func<double, string> change)
     {
         total = duration;
         average = dailyAverage;
+        activeApps = appCount;
         formatChange = change;
         RenderMetrics();
     }
@@ -129,13 +129,14 @@ public partial class HomeView : UserControl
     {
         var progress = AnimationProgress;
         Total.Text = UsageChart.FormatDuration(UsageCountText.Scale(total, progress));
-        DailyAverage.Text = UsageChart.FormatCompactDuration(UsageCountText.Scale(average, progress));
+        DailyAverage.Text = average is { } mean
+            ? UsageChart.FormatCompactDuration(UsageCountText.Scale(mean, progress))
+            : $"{(int)Math.Round(activeApps * progress)} 个";
         RingTotal.Text = UsageChart.FormatCompactDuration(UsageCountText.Scale(focusedGroup?.Duration ?? total, progress));
         RingCaption.Text = focusedGroup is { } group ? group.Category?.Name ?? "未分类" : "活跃时长";
         PeriodChange.Text = formatChange?.Invoke(progress) ?? "";
     }
 
-    private void SelectChartMode(object sender, RoutedEventArgs e) => ChartModeChanged?.Invoke();
     private void StartRecording(object sender, RoutedEventArgs e) => RecordingRequested?.Invoke();
     private void OpenWeeklyReport(object sender, RoutedEventArgs e) => ReportRequested?.Invoke();
     private void OpenAllApplications(object sender, RoutedEventArgs e) => AllApplicationsRequested?.Invoke();
