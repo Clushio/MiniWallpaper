@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Globalization;
 using MiniWallpaper.Todo;
 
 namespace MiniWallpaper.Presentation;
@@ -8,9 +9,14 @@ namespace MiniWallpaper.Presentation;
 public partial class TodoView : UserControl
 {
     private enum Filter { Unscheduled, Today, All, Completed, Overdue, Archive }
+    private enum CalendarMode { Month, Week, Day }
     private Filter filter = Filter.All;
+    private CalendarMode calendarMode;
     private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
-    private DateOnly month;
+    private DateOnly selectedDate;
+    private DateOnly Month => new(selectedDate.Year, selectedDate.Month, 1);
+    private readonly TodoTimeline timeline = new();
+    private TodoOptions calendarOptions = new();
     private IReadOnlyList<TodoItem> items = [];
 
     private sealed record TaskRow(TodoItem Item, string Subtitle, Brush Accent)
@@ -30,14 +36,31 @@ public partial class TodoView : UserControl
 
     public TodoView()
     {
-        month = new(today.Year, today.Month, 1);
+        selectedDate = today;
         InitializeComponent();
+        TimelineHost.Content = timeline;
+        timeline.DateRequested += date =>
+        {
+            selectedDate = date;
+            DateRequested?.Invoke(date);
+        };
+        timeline.ItemRequested += item => EditRequested?.Invoke(item);
     }
 
     internal event Action? CreateRequested;
     internal event Action<TodoItem>? EditRequested;
     internal event Action<TodoItem>? StateRequested;
     internal event Action<DateOnly>? DateRequested;
+
+    internal void ApplyCalendarOptions(TodoOptions options)
+    {
+        if (calendarOptions == options)
+            return;
+        calendarOptions = options;
+        RenderCalendar();
+    }
+
+    internal void MoveClock(DateTime local) => timeline.MoveClock(local);
 
     internal void ResetFilter()
     {
@@ -48,14 +71,14 @@ public partial class TodoView : UserControl
 
     internal void Present(IReadOnlyList<TodoItem> tasks, DateOnly now, string? error)
     {
-        if (today != now && month == new DateOnly(today.Year, today.Month, 1))
-            month = new(now.Year, now.Month, 1);
+        if (selectedDate == today)
+            selectedDate = now;
         items = tasks;
         today = now;
         TodoError.Text = error ?? "";
         TodoError.Visibility = error is null ? Visibility.Collapsed : Visibility.Visible;
         RenderTasks();
-        RenderMonth();
+        RenderCalendar();
     }
 
     private void RenderTasks()
@@ -88,13 +111,38 @@ public partial class TodoView : UserControl
         EmptyTasks.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void RenderMonth()
+    private void RenderCalendar()
     {
-        MonthLabel.Text = $"{month:yyyy 年 M 月}";
-        PreviousMonth.IsEnabled = month > TodoDraft.FirstSupportedDate;
-        NextMonth.IsEnabled = month.Year < TodoDraft.LastSupportedDate.Year || month.Month < TodoDraft.LastSupportedDate.Month;
+        var monthly = calendarMode == CalendarMode.Month;
+        MonthWeekdays.Visibility = TodoDates.Visibility = monthly ? Visibility.Visible : Visibility.Collapsed;
+        TimelineHost.Visibility = monthly ? Visibility.Collapsed : Visibility.Visible;
+        var first = calendarMode switch
+        {
+            CalendarMode.Month => Month,
+            CalendarMode.Week => TodoPlan.WeekStart(selectedDate, calendarOptions.FirstDay),
+            _ => selectedDate,
+        };
+        var days = calendarMode switch { CalendarMode.Month => DateTime.DaysInMonth(first.Year, first.Month), CalendarMode.Week => 7, _ => 1 };
+        var last = first.AddDays(days - 1);
+        PreviousMonth.IsEnabled = first > TodoDraft.FirstSupportedDate;
+        NextMonth.IsEnabled = last < TodoDraft.LastSupportedDate;
+        MonthLabel.Text = calendarMode switch
+        {
+            CalendarMode.Month => $"{first:yyyy 年 M 月}",
+            CalendarMode.Week => $"{first:M 月 d 日} – {last:M 月 d 日}",
+            _ => $"{first:M 月 d 日}　{first.ToDateTime(TimeOnly.MinValue).ToString("ddd", CultureInfo.GetCultureInfo("zh-CN"))}",
+        };
+        if (!monthly)
+        {
+            timeline.Present(first, days, selectedDate, items, calendarOptions, DateTime.Now);
+            return;
+        }
+        RenderMonth(first, days);
+    }
+
+    private void RenderMonth(DateOnly month, int count)
+    {
         var leading = ((int)month.DayOfWeek + 6) % 7;
-        var count = DateTime.DaysInMonth(month.Year, month.Month);
         var pending = items.Where(item => !item.Completed && item.Draft.Date is { } date
                 && date.DayNumber - month.DayNumber >= 0 && date.DayNumber - month.DayNumber < count)
             .ToLookup(item => item.Draft.Date!.Value);
@@ -109,8 +157,10 @@ public partial class TodoView : UserControl
             }
             var date = month.AddDays(offset);
             var tasks = pending[date].ToArray();
-            cells[index] = new(date, tasks.Length == 0 ? "" : $"{tasks.Length} 项",
-                PriorityBrush(tasks.Select(item => item.Draft.Priority).DefaultIfEmpty(TodoPriority.Low).Max()),
+            var completed = calendarOptions.ShowCompleted ? items.Count(item => item.Completed && item.Draft.Date == date) : 0;
+            cells[index] = new(date, tasks.Length > 0 ? $"{tasks.Length} 项" : completed > 0 ? $"{completed} 已完成" : "",
+                tasks.Length == 0 ? (Brush)FindResource("SecondaryInkBrush")
+                    : PriorityBrush(tasks.Max(item => item.Draft.Priority)),
                 date == today);
         }
         if (!TodoDates.Items.Cast<DayCell>().SequenceEqual(cells))
@@ -149,14 +199,20 @@ public partial class TodoView : UserControl
 
     private void StepMonth(object sender, RoutedEventArgs e)
     {
-        month = month.AddMonths(ReferenceEquals(sender, PreviousMonth) ? -1 : 1);
-        RenderMonth();
+        if (sender is Button { IsEnabled: false })
+            return;
+        var direction = ReferenceEquals(sender, PreviousMonth) ? -1 : 1;
+        var date = calendarMode == CalendarMode.Month ? selectedDate.AddMonths(direction)
+            : selectedDate.AddDays(calendarMode == CalendarMode.Week ? 7 * direction : direction);
+        selectedDate = date < TodoDraft.FirstSupportedDate ? TodoDraft.FirstSupportedDate
+            : date > TodoDraft.LastSupportedDate ? TodoDraft.LastSupportedDate : date;
+        RenderCalendar();
     }
 
     private void JumpToToday(object sender, RoutedEventArgs e)
     {
-        month = new(today.Year, today.Month, 1);
-        RenderMonth();
+        selectedDate = today;
+        RenderCalendar();
     }
 
     private void CreateTodo(object sender, RoutedEventArgs e) => CreateRequested?.Invoke();
@@ -176,6 +232,18 @@ public partial class TodoView : UserControl
     private void OpenDate(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: DayCell { Date: { } date } })
+        {
+            selectedDate = date;
             DateRequested?.Invoke(date);
+        }
+    }
+
+    private void SelectCalendarMode(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string tag } && Enum.TryParse<CalendarMode>(tag, out var selected))
+        {
+            calendarMode = selected;
+            RenderCalendar();
+        }
     }
 }

@@ -60,6 +60,7 @@ public partial class MainWindow : Window
         ConfigureTodoPage();
         ConfigureReminders();
         ConfigureQuickTodo();
+        ConfigureTodoCalendar();
         ShowSettingsNotice(settingsNotice);
         InitializeStartupSetting();
         UpdatePreferencesControls();

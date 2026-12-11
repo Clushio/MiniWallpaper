@@ -52,6 +52,7 @@ public partial class MainWindow
         if (closed || exitRequested)
             return;
         var now = DateTimeOffset.Now;
+        TodoPage.MoveClock(now.DateTime);
         var count = todo.Items.Count(item => item.IsOverdue(now.DateTime));
         if (lastTodoDay != Today || count != overdueCount)
             PresentTodos();

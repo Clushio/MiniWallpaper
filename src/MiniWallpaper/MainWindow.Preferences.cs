@@ -26,6 +26,7 @@ public partial class MainWindow
         UpdatePrivacyControls();
         UpdateTodoReminderPreferences();
         UpdateQuickShortcutFields();
+        UpdateTodoCalendarPreferences();
         if (PreferencesPanel.Parent is Panel host)
             host.Children.Remove(PreferencesPanel);
         PreferencesPanel.Visibility = Visibility.Visible;
