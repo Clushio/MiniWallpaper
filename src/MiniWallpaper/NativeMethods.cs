@@ -24,6 +24,7 @@ internal enum TrayCommand
     Stop = 2,
     Exit = 3,
     ToggleUsage = 4,
+    QuickTodo = 5,
 }
 
 [StructLayout(LayoutKind.Sequential)]

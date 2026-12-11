@@ -102,8 +102,101 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <Style x:Key="TodoCalendarDay" TargetType="primitives:CalendarDayButton">
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="primitives:CalendarDayButton">
+                    <Border x:Name="Face" CornerRadius="5" Margin="1" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsInactive" Value="True"><Setter Property="Foreground" Value="{StaticResource SecondaryInkBrush}" /></Trigger>
+                        <Trigger Property="IsToday" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource RaisedBrush}" /></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".37" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="TodoCalendarPeriod" TargetType="primitives:CalendarButton">
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="primitives:CalendarButton">
+                    <Border x:Name="Face" Background="Transparent" CornerRadius="6" Margin="2">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource RaisedBrush}" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".37" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="TodoCalendarItem" TargetType="primitives:CalendarItem">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="primitives:CalendarItem">
+                    <ControlTemplate.Resources>
+                        <DataTemplate x:Key="{x:Static primitives:CalendarItem.DayTitleTemplateResourceKey}">
+                            <TextBlock Text="{Binding}" Foreground="{StaticResource SecondaryInkBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </ControlTemplate.Resources>
+                    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
+                            BorderThickness="1" CornerRadius="{StaticResource SurfaceRadius}" Padding="8">
+                        <Grid x:Name="PART_Root" Width="252">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="210" /></Grid.RowDefinitions>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button x:Name="PART_PreviousButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="‹" AutomationProperties.Name="上一时段" />
+                                <Button x:Name="PART_NextButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="›" AutomationProperties.Name="下一时段" />
+                                <Button x:Name="PART_HeaderButton" Style="{StaticResource FlatButton}" Background="Transparent" FontWeight="SemiBold" />
+                            </DockPanel>
+                            <Grid x:Name="PART_MonthView" Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                </Grid.RowDefinitions>
+                            </Grid>
+                            <Grid x:Name="PART_YearView" Grid.Row="1" Visibility="Hidden">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                            </Grid>
+                            <Border x:Name="PART_DisabledVisual" Grid.RowSpan="2" Background="{StaticResource CanvasBrush}" Opacity=".5" Visibility="Collapsed" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="PART_DisabledVisual" Property="Visibility" Value="Visible" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="TodoPopupCalendar" TargetType="Calendar">
+        <Setter Property="CalendarItemStyle" Value="{StaticResource TodoCalendarItem}" />
+        <Setter Property="CalendarDayButtonStyle" Value="{StaticResource TodoCalendarDay}" />
+        <Setter Property="CalendarButtonStyle" Value="{StaticResource TodoCalendarPeriod}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Calendar">
+                    <Grid x:Name="PART_Root">
+                        <primitives:CalendarItem x:Name="PART_CalendarItem" Style="{TemplateBinding CalendarItemStyle}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="TodoDateField" TargetType="DatePicker">
         <Setter Property="MinHeight" Value="34" />
+        <Setter Property="CalendarStyle" Value="{StaticResource TodoPopupCalendar}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="DatePicker">

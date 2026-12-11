@@ -183,7 +183,7 @@ public partial class MainWindow
     {
         var options = settings.Todo;
         var quiet = TodoQuietEnabled.IsChecked == true;
-        if (!TryTodoTime(TodoQuietStart.Text, out var start) || !TryTodoTime(TodoQuietEnd.Text, out var end)
+        if (!TodoScheduleEditor.TryTime(TodoQuietStart.Text, out var start) || !TodoScheduleEditor.TryTime(TodoQuietEnd.Text, out var end)
             || start is null || end is null || start == end)
         {
             TodoPreferencesFeedback.Text = "请输入不同的免打扰开始与结束时间，可跨午夜。";

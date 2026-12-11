@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         ConfigureUsageUi();
         ConfigureTodoPage();
         ConfigureReminders();
+        ConfigureQuickTodo();
         ShowSettingsNotice(settingsNotice);
         InitializeStartupSetting();
         UpdatePreferencesControls();
@@ -79,6 +80,7 @@ public partial class MainWindow : Window
         mainWindowSource = HwndSource.FromHwnd(handle);
         taskbarCreatedMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
         mainWindowSource?.AddHook(HandleWindowMessage);
+        quickStatus.Text = TryRegisterQuickShortcut(settings.Todo) ?? "";
         RegisterDesktopSessionNotifications();
         RefreshTrayIcon();
         RestoreWallpaper();
@@ -143,6 +145,7 @@ public partial class MainWindow : Window
         usageRefresh.Stop();
         overviewClock.Stop();
         StopReminders();
+        quickTodoWindow?.Close();
         usage.Changed -= UsageStateChanged;
         todo.Changed -= PresentTodos;
         usage.AppUsed -= appIcons.Observe;

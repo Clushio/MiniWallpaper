@@ -40,6 +40,7 @@ public partial class MainWindow
     {
         if (message == DestroyMessage)
         {
+            ReleaseQuickShortcut(hwnd);
             if (usageHotkeyRegistered)
                 _ = UnregisterHotKey(hwnd, UsageHotkeyId);
             UnregisterDesktopSessionNotifications(hwnd);
@@ -52,6 +53,13 @@ public partial class MainWindow
         if (message == HotkeyMessage && wParam == UsageHotkeyId)
         {
             HandleUsageHotkey();
+            handled = true;
+            return nint.Zero;
+        }
+        if (message == HotkeyMessage && wParam == QuickTodoHotkeyId)
+        {
+            if (settings.Todo.QuickAddEnabled)
+                ShowQuickTodo();
             handled = true;
             return nint.Zero;
         }

@@ -93,6 +93,9 @@ public partial class MainWindow
                 RegisterDesktopSessionNotifications();
                 await ToggleUsageRecordingAsync();
                 break;
+            case TrayCommand.QuickTodo:
+                ShowQuickTodo();
+                break;
             case TrayCommand.Exit:
                 exitRequested = true;
                 Close();

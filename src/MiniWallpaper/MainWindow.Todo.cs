@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Markup;
 using System.Windows.Media;
 using MiniWallpaper.Presentation;
 using MiniWallpaper.Todo;
@@ -185,46 +183,8 @@ public partial class MainWindow
             description.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             AddTodoField(body, "描述（可选）", description);
 
-            var scheduled = new DatePicker
-            {
-                Language = XmlLanguage.GetLanguage(ClockCulture.IetfLanguageTag),
-                FirstDayOfWeek = DayOfWeek.Monday,
-                DisplayDateStart = TodoDraft.FirstSupportedDate.ToDateTime(TimeOnly.MinValue),
-                DisplayDateEnd = TodoDraft.LastSupportedDate.ToDateTime(TimeOnly.MinValue),
-                SelectedDate = draft.Date?.ToDateTime(TimeOnly.MinValue),
-                DisplayDate = (draft.Date ?? Today).ToDateTime(TimeOnly.MinValue),
-                Style = (Style)FindResource("TodoDateField"),
-            };
-            AutomationProperties.SetName(scheduled, "安排日期");
-            var dateLine = new DockPanel();
-            var clearDate = new Button { Content = "设为未安排", Style = (Style)FindResource("FlatButton"), Margin = new(8, 0, 0, 0) };
-            DockPanel.SetDock(clearDate, Dock.Right);
-            dateLine.Children.Add(clearDate);
-            dateLine.Children.Add(scheduled);
-            AddTodoField(body, "日期（可选）", dateLine);
-
-            var timeFields = new Grid();
-            timeFields.ColumnDefinitions.Add(new());
-            timeFields.ColumnDefinitions.Add(new() { Width = new(8) });
-            timeFields.ColumnDefinitions.Add(new());
-            var start = TodoTextField("开始时间", draft.Start?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "", 5);
-            var end = TodoTextField("结束时间", draft.End?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "", 5);
-            var startField = new StackPanel();
-            var endField = new StackPanel();
-            AddTodoField(startField, "开始时间", start);
-            AddTodoField(endField, "结束时间", end);
-            Grid.SetColumn(endField, 2);
-            timeFields.Children.Add(startField);
-            timeFields.Children.Add(endField);
-            AddTodoField(body, "时间段（可选，HH:mm）", timeFields);
-            AutomationProperties.SetHelpText(start, "开始时间，格式 HH:mm");
-            AutomationProperties.SetHelpText(end, "结束时间，格式 HH:mm");
-            clearDate.Click += (_, _) =>
-            {
-                scheduled.SelectedDate = null;
-                start.Clear();
-                end.Clear();
-            };
+            var schedule = new TodoScheduleEditor(draft, settings.Todo);
+            body.Children.Add(schedule);
 
             var priority = new ComboBox
             {
@@ -246,9 +206,7 @@ public partial class MainWindow
             }
             var feedback = TodoFeedback();
             title.TextChanged += (_, _) => feedback.Text = "";
-            start.TextChanged += (_, _) => feedback.Text = "";
-            end.TextChanged += (_, _) => feedback.Text = "";
-            scheduled.SelectedDateChanged += (_, _) => feedback.Text = "";
+            schedule.Changed += () => feedback.Text = "";
             body.Children.Add(feedback);
             var actions = new WrapPanel { Margin = new(0, 10, 0, 0) };
             var save = new Button { Content = "保存", Style = (Style)FindResource("AccentButton"), Margin = new(0, 0, 8, 0) };
@@ -277,13 +235,13 @@ public partial class MainWindow
             body.Children.Add(actions);
             save.Click += async (_, _) =>
             {
-                if (!TryTodoTime(start.Text, out var first) || !TryTodoTime(end.Text, out var last))
+                if (!schedule.ReadTimes(out var first, out var last))
                 {
                     feedback.Text = "请输入有效时间，例如 09:30。";
                     return;
                 }
                 var updated = new TodoDraft(title.Text, description.Text,
-                    scheduled.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null, first, last, (TodoPriority)priority.SelectedIndex)
+                    schedule.Date, first, last, (TodoPriority)priority.SelectedIndex)
                 {
                     ReminderOffset = offset.SelectedIndex > 0 ? TodoOptions.ReminderOffsets[offset.SelectedIndex - 1] : null,
                 };
@@ -327,17 +285,6 @@ public partial class MainWindow
         });
         if (!closed && focus?.IsVisible == true)
             focus.Focus();
-    }
-
-    private static bool TryTodoTime(string text, out TimeOnly? time)
-    {
-        time = null;
-        if (string.IsNullOrWhiteSpace(text))
-            return true;
-        if (!TimeOnly.TryParseExact(text.Trim(), ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
-            return false;
-        time = value;
-        return true;
     }
 
     private static string PriorityLabel(TodoPriority priority) => priority switch
