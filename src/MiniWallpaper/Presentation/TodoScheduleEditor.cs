@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Threading;
 using MiniWallpaper.Todo;
 
 namespace MiniWallpaper.Presentation;
@@ -109,14 +110,23 @@ internal sealed class TodoScheduleEditor : StackPanel
             MaxHeight = 220, MinWidth = 120, Background = (Brush)FindResource("SurfaceBrush"),
             Foreground = (Brush)FindResource("InkBrush"), BorderBrush = (Brush)FindResource("DividerBrush"),
         };
+        AutomationProperties.SetName(list, $"{label}可选项");
         var popup = new Popup { Placement = PlacementMode.Bottom, PlacementTarget = line, StaysOpen = false, Child = list };
         void Open()
         {
-            list.SelectedItem = null;
-            if (TryTime(box.Text, out var current) && current is { } value)
-                list.ScrollIntoView($"{value.Hour:00}:{value.Minute / 15 * 15:00}");
+            _ = TryTime(box.Text, out var current);
+            var value = current ?? TimeOnly.FromDateTime(DateTime.Now);
+            var nearby = $"{value.Hour:00}:{value.Minute / 15 * 15:00}";
             popup.IsOpen = true;
-            list.Focus();
+            list.SelectedItem = nearby;
+            list.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                if (popup.IsOpen)
+                {
+                    list.ScrollIntoView(nearby);
+                    (list.ItemContainerGenerator.ContainerFromItem(nearby) as ListBoxItem)?.Focus();
+                }
+            });
         }
         button.Click += (_, _) => { if (popup.IsOpen) popup.IsOpen = false; else Open(); };
         box.PreviewKeyDown += (_, e) =>
@@ -127,18 +137,28 @@ internal sealed class TodoScheduleEditor : StackPanel
                 e.Handled = true;
             }
         };
-        list.SelectionChanged += (_, _) =>
+        void Choose(string selected)
         {
-            if (popup.IsOpen && list.SelectedItem is string chosen)
+            box.Text = selected;
+            popup.IsOpen = false;
+            box.Focus();
+        }
+        list.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (e.OriginalSource is DependencyObject origin && ItemsControl.ContainerFromElement(list, origin) is ListBoxItem { Content: string choice })
             {
-                box.Text = chosen;
-                popup.IsOpen = false;
-                box.Focus();
+                Choose(choice);
+                e.Handled = true;
             }
         };
         list.PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape)
+            if (e.Key == Key.Enter && list.SelectedItem is string choice)
+            {
+                Choose(choice);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
             {
                 popup.IsOpen = false;
                 box.Focus();

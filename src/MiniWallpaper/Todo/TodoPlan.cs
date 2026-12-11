@@ -15,9 +15,6 @@ internal static class TodoPlan
     internal static DateOnly WeekStart(DateOnly date, DayOfWeek first) =>
         date.AddDays(-(((int)date.DayOfWeek - (int)first + 7) % 7));
 
-    internal static IEnumerable<DateOnly> Dates(DateOnly first, int count) =>
-        Enumerable.Range(0, count).Select(first.AddDays);
-
     internal static int Minute(TimeOnly time) => time.Hour * 60 + time.Minute;
     private static TimeOnly Time(int minute) => new(minute / 60, minute % 60);
     private static int Snap(double minute) => (int)Math.Round(minute / QuarterHour, MidpointRounding.AwayFromZero) * QuarterHour;
