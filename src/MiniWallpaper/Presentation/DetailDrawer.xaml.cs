@@ -103,4 +103,10 @@ public partial class DetailDrawer : UserControl
     }
 
     private void CloseClicked(object sender, RoutedEventArgs e) => Dismiss();
+
+    private void OutsideClicked(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        Dismiss();
+    }
 }

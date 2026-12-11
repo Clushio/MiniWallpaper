@@ -60,9 +60,14 @@ public partial class MainWindow
 
     private async Task StartUsageAsync()
     {
-        await Task.WhenAll(usage.InitializeAsync(), LoadTodosAsync());
+        todoLoad = LoadTodosAsync();
+        StartReminders();
+        await Task.WhenAll(usage.InitializeAsync(), todoLoad);
         if (!closed)
+        {
             RequestUsageRefresh();
+            CheckReminders();
+        }
     }
 
     private void NavigatePage(object sender, RoutedEventArgs e)

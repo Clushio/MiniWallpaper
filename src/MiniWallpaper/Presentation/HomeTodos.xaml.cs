@@ -19,7 +19,7 @@ public partial class HomeTodos : UserControl
     internal event Action? AllRequested;
     internal event Action<TodoItem>? EditRequested;
 
-    internal void Present(IReadOnlyList<TodoItem> today, int unscheduled, string? error)
+    internal void Present(IReadOnlyList<TodoItem> today, int unscheduled, int overdue, string? error)
     {
         var finished = today.Count(item => item.Completed);
         Summary.Text = error ?? (today.Count == 0 ? "今天还没有安排待办。" : $"{today.Count} 项待办，已完成 {finished} 项");
@@ -31,6 +31,8 @@ public partial class HomeTodos : UserControl
             Upcoming.ItemsSource = visible;
         Unscheduled.Text = $"另有 {unscheduled} 项未安排";
         Unscheduled.Visibility = unscheduled == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Overdue.Text = $"{overdue} 项逾期";
+        Overdue.Visibility = overdue == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void CreateTodo(object sender, RoutedEventArgs e) => CreateRequested?.Invoke();

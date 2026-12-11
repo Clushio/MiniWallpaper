@@ -7,6 +7,7 @@ internal sealed record TodoDraft(string Title, string Description, DateOnly? Dat
 {
     internal static readonly DateOnly FirstSupportedDate = new(2000, 1, 1);
     internal static readonly DateOnly LastSupportedDate = new(9999, 11, 30);
+    internal int? ReminderOffset { get; init; }
 
     internal string? ValidationError()
     {
@@ -14,6 +15,8 @@ internal sealed record TodoDraft(string Title, string Description, DateOnly? Dat
             return "请输入待办标题。";
         if (Date is { } date && (date < FirstSupportedDate || date > LastSupportedDate))
             return "请选择日历支持的日期。";
+        if (ReminderOffset is int offset && !TodoOptions.ReminderOffsets.Contains(offset))
+            return "请选择有效的提醒时间。";
         if (Start is null && End is null)
             return null;
         if (Date is null)
@@ -30,4 +33,14 @@ internal sealed record TodoItem(Guid Id, TodoDraft Draft, DateTimeOffset Created
     DateTimeOffset? CompletedAt)
 {
     internal bool Completed => CompletedAt.HasValue;
+    internal DateTimeOffset? ArchivedAt { get; init; }
+    internal DateTimeOffset? SnoozeUntil { get; init; }
+    internal DateTimeOffset? LastReminderAt { get; init; }
+
+    internal bool IsOverdue(DateTime local) =>
+        !Completed && Draft.Date is { } date
+            && local >= (Draft.End is { } end ? date.ToDateTime(end) : date.AddDays(1).ToDateTime(TimeOnly.MinValue));
+
+    internal bool InArchive(DateTimeOffset now) =>
+        CompletedAt is { } completed && (ArchivedAt.HasValue || completed <= now.AddDays(-30));
 }

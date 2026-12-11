@@ -216,7 +216,7 @@ internal sealed partial class UsageStore(string path)
             using (var versionCommand = Create(connection, "PRAGMA user_version"))
             {
                 var version = (long)versionCommand.ExecuteScalar()!;
-                if (version is < 0 or > 3)
+                if (version is < 0 or > 4)
                     throw new InvalidDataException("使用时间数据库版本较新。");
                 if (version == 0)
                     CreateSchema(connection);
@@ -224,6 +224,8 @@ internal sealed partial class UsageStore(string path)
                     MigratePrivacy(connection);
                 if (version < 3)
                     MigrateTodo(connection);
+                if (version < 4)
+                    MigrateTodoReminders(connection);
             }
             return connection;
         }

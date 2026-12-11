@@ -24,12 +24,7 @@ public partial class MainWindow
         TodoPage.DateRequested += ShowTodoDate;
         HomePage.TodayTasks.CreateRequested += () => ShowTodoEditor(null, Today);
         HomePage.TodayTasks.EditRequested += item => ShowTodoEditor(item);
-        HomePage.TodayTasks.AllRequested += () =>
-        {
-            TodoPage.ResetFilter();
-            TodoPageNav.IsChecked = true;
-            SwitchPage(AppPage.Todo);
-        };
+        HomePage.TodayTasks.AllRequested += OpenTodoPage;
         TodoPage.StateRequested += async item =>
         {
             if (todo.Items.FirstOrDefault(task => task.Id == item.Id) is { } current
@@ -57,9 +52,11 @@ public partial class MainWindow
             return;
         var today = Today;
         lastTodoDay = today;
+        overdueCount = todo.Items.Count(item => item.IsOverdue(DateTime.Now));
+        PruneReminders();
         TodoPage.Present(todo.Items, today, todoError);
         HomePage.TodayTasks.Present(todo.On(today).ToArray(),
-            todo.Items.Count(item => !item.Completed && item.Draft.Date is null), todoError);
+            todo.Items.Count(item => !item.Completed && item.Draft.Date is null), overdueCount, todoError);
         if (currentUsageReport is { } report && report.Range == UsagePeriod)
         {
             DisplayUsageTodos(report);
@@ -149,6 +146,8 @@ public partial class MainWindow
             var details = $"{time}　{PriorityLabel(item.Draft.Priority)}";
             if (item.CompletedAt is { } completed)
                 details += $"　完成于 {completed.ToLocalTime():M/d HH:mm}";
+            else if (item.IsOverdue(DateTime.Now))
+                details = $"逾期　{details}";
             text.Children.Add(DrawerNote(details));
             row.Children.Add(DrawerRow(text, item.Draft.Title, () => ShowTodoEditor(item, back: reopen)));
             panel.Children.Add(row);
@@ -234,8 +233,17 @@ public partial class MainWindow
             };
             AutomationProperties.SetName(priority, "优先级");
             AddTodoField(body, "优先级", priority);
+            var offset = TodoChoice("开始前提醒", new[] { "使用默认设置" }.Concat(TodoOptions.ReminderOffsets.Select(ReminderOffsetLabel)),
+                draft.ReminderOffset is int minutes ? Array.IndexOf(TodoOptions.ReminderOffsets, minutes) + 1 : 0);
+            AddTodoField(body, "开始前提醒", offset);
             if (item?.CompletedAt is { } completed)
                 body.Children.Add(DrawerNote($"完成于 {completed.ToLocalTime():yyyy/M/d HH:mm}"));
+            else if (item?.IsOverdue(DateTime.Now) == true)
+            {
+                var overdue = DrawerNote("已逾期");
+                overdue.Foreground = (Brush)FindResource("WarningInkBrush");
+                body.Children.Add(overdue);
+            }
             var feedback = TodoFeedback();
             title.TextChanged += (_, _) => feedback.Text = "";
             start.TextChanged += (_, _) => feedback.Text = "";
@@ -254,6 +262,11 @@ public partial class MainWindow
                 };
                 actions.Children.Add(state);
                 state.Click += async (_, _) => await CommitAsync(() => todo.SetCompletedAsync(id, !item.Completed));
+                if (item.Completed && !item.InArchive(DateTimeOffset.Now))
+                    AddAction("归档", () => todo.ArchiveAsync(id));
+                if (!item.Completed && item.Draft.Date is not null)
+                    AddAction("推迟到明天", () => PostponeTodoAsync(item));
+                AddAction("删除…", () => todo.DeleteAsync(id), confirmDelete: true);
             }
             if (back is not null)
             {
@@ -270,7 +283,10 @@ public partial class MainWindow
                     return;
                 }
                 var updated = new TodoDraft(title.Text, description.Text,
-                    scheduled.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null, first, last, (TodoPriority)priority.SelectedIndex);
+                    scheduled.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null, first, last, (TodoPriority)priority.SelectedIndex)
+                {
+                    ReminderOffset = offset.SelectedIndex > 0 ? TodoOptions.ReminderOffsets[offset.SelectedIndex - 1] : null,
+                };
                 if (updated.ValidationError() is { } validation)
                 {
                     feedback.Text = validation;
@@ -279,6 +295,20 @@ public partial class MainWindow
                 await CommitAsync(() => todo.SaveAsync(id, updated));
             };
             return Task.FromResult(body);
+
+            void AddAction(string label, Func<Task> action, bool confirmDelete = false)
+            {
+                var button = new Button
+                {
+                    Content = label, Style = (Style)FindResource(confirmDelete ? "DangerButton" : "FlatButton"), Margin = new(0, 4, 8, 0),
+                };
+                button.Click += async (_, _) =>
+                {
+                    if (!confirmDelete || PopupWindow.Confirm(this, "删除待办", $"确定删除「{item!.Draft.Title}」？", "删除", destructive: true))
+                        await CommitAsync(action);
+                };
+                actions.Children.Add(button);
+            }
 
             async Task CommitAsync(Func<Task> write)
             {

@@ -36,6 +36,7 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
+        CheckReminders();
     }
 
     private void UpdateTrayRecording()

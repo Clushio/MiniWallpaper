@@ -24,6 +24,7 @@ public partial class MainWindow
         InitializeStartupSetting();
         UpdatePreferencesControls();
         UpdatePrivacyControls();
+        UpdateTodoReminderPreferences();
         if (PreferencesPanel.Parent is Panel host)
             host.Children.Remove(PreferencesPanel);
         PreferencesPanel.Visibility = Visibility.Visible;
@@ -65,6 +66,7 @@ public partial class MainWindow
         SettingsData.Visibility = section == "Data" ? Visibility.Visible : Visibility.Collapsed;
         SettingsStartup.Visibility = section == "Startup" ? Visibility.Visible : Visibility.Collapsed;
         SettingsWallpaper.Visibility = section == "Wallpaper" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsTodo.Visibility = section == "Todo" ? Visibility.Visible : Visibility.Collapsed;
         SettingsScroll.ScrollToTop();
         if (section == "Wallpaper")
         {

@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         ConfigureUsageUi();
         ConfigureTodoPage();
+        ConfigureReminders();
         ShowSettingsNotice(settingsNotice);
         InitializeStartupSetting();
         UpdatePreferencesControls();
@@ -141,6 +142,7 @@ public partial class MainWindow : Window
         closed = true;
         usageRefresh.Stop();
         overviewClock.Stop();
+        StopReminders();
         usage.Changed -= UsageStateChanged;
         todo.Changed -= PresentTodos;
         usage.AppUsed -= appIcons.Observe;

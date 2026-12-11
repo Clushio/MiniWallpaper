@@ -7,7 +7,7 @@ namespace MiniWallpaper.Presentation;
 
 public partial class TodoView : UserControl
 {
-    private enum Filter { Unscheduled, Today, All, Completed }
+    private enum Filter { Unscheduled, Today, All, Completed, Overdue, Archive }
     private Filter filter = Filter.All;
     private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private DateOnly month;
@@ -60,20 +60,31 @@ public partial class TodoView : UserControl
 
     private void RenderTasks()
     {
+        var now = DateTimeOffset.Now;
+        var late = items.Where(item => item.IsOverdue(now.DateTime)).ToArray();
+        OverdueFilter.Content = late.Length > 0 ? $"逾期 {late.Length}" : "逾期";
         var shown = filter switch
         {
             Filter.Unscheduled => items.Where(item => !item.Completed && item.Draft.Date is null),
             Filter.Today => items.Where(item => !item.Completed && item.Draft.Date == today),
-            Filter.Completed => items.Where(item => item.Completed).OrderByDescending(item => item.CompletedAt),
+            Filter.Completed => items.Where(item => item.Completed && !item.InArchive(now)).OrderByDescending(item => item.CompletedAt),
+            Filter.Archive => items.Where(item => item.InArchive(now)).OrderByDescending(item => item.CompletedAt),
+            Filter.Overdue => late,
             _ => items.Where(item => !item.Completed),
         };
-        var rows = shown.Select(item => new TaskRow(item, item.CompletedAt is { } completed
+        var rows = shown.Select(item =>
+        {
+            var overdue = item.IsOverdue(now.DateTime);
+            var subtitle = item.CompletedAt is { } completed
                 ? $"完成于 {completed.ToLocalTime():M/d HH:mm}"
-                : item.Draft.Date is { } date ? $"{date:M/d}　{TimeLabel(item.Draft)}" : "未安排",
-            PriorityBrush(item.Draft.Priority))).ToArray();
-        TaskRows.ItemsSource = rows;
+                : item.Draft.Date is { } date ? $"{(overdue ? "逾期　" : "")}{date:M/d}　{TimeLabel(item.Draft)}" : "未安排";
+            return new TaskRow(item, subtitle, overdue ? (Brush)FindResource("WarningInkBrush") : PriorityBrush(item.Draft.Priority));
+        }).ToArray();
+        if (!TaskRows.Items.Cast<TaskRow>().SequenceEqual(rows))
+            TaskRows.ItemsSource = rows;
         EmptyTasks.Text = filter switch { Filter.Unscheduled => "暂无未安排待办。", Filter.Today => "今天没有待完成的事项。",
-            Filter.Completed => "暂无已完成事项。", _ => "暂无待完成的事项。" };
+            Filter.Completed => "最近 30 天暂无已完成事项。", Filter.Archive => "暂无归档事项。",
+            Filter.Overdue => "暂无逾期待办。", _ => "暂无待完成的事项。" };
         EmptyTasks.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -102,7 +113,8 @@ public partial class TodoView : UserControl
                 PriorityBrush(tasks.Select(item => item.Draft.Priority).DefaultIfEmpty(TodoPriority.Low).Max()),
                 date == today);
         }
-        TodoDates.ItemsSource = cells;
+        if (!TodoDates.Items.Cast<DayCell>().SequenceEqual(cells))
+            TodoDates.ItemsSource = cells;
     }
 
     internal Brush PriorityBrush(TodoPriority priority) => (Brush)FindResource(priority switch

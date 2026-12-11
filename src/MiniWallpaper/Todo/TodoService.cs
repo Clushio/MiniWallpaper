@@ -21,6 +21,25 @@ internal sealed class TodoService(UsageStore store)
     internal Task SetCompletedAsync(Guid id, bool completed) =>
         RefreshAsync(() => store.SetTodoCompletedAsync(id, completed, DateTimeOffset.UtcNow));
 
+    internal Task DeleteAsync(Guid id) => RefreshAsync(() => store.DeleteTodoAsync(id));
+    internal Task ArchiveAsync(Guid id) => RefreshAsync(() => store.ArchiveTodoAsync(id, DateTimeOffset.UtcNow));
+    internal Task SnoozeAsync(Guid id, DateTimeOffset until, long notification) =>
+        RefreshAsync(() => store.SnoozeTodoAsync(id, until, notification));
+
+    internal Task RescheduleAsync(Guid id, DateOnly date, TimeOnly? start, TimeOnly? end)
+    {
+        if (new TodoDraft("待办", "", date, start, end, TodoPriority.Medium).ValidationError() is { } error)
+            throw new ArgumentException(error);
+        return RefreshAsync(() => store.RescheduleTodoAsync(id, date, start, end, DateTimeOffset.UtcNow));
+    }
+
+    internal async Task<IReadOnlyList<Guid>> ClaimRemindersAsync(IReadOnlyList<TodoItem> items, DateTimeOffset now)
+    {
+        IReadOnlyList<Guid> ids = [];
+        await RefreshAsync(async () => ids = await store.ClaimTodoRemindersAsync(items, now));
+        return ids;
+    }
+
     internal IEnumerable<TodoItem> On(DateOnly day) => Items.Where(item => item.Draft.Date == day);
 
     internal Dictionary<DateOnly, int> PendingCounts(DateOnly first, int days) =>

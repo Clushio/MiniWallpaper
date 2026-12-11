@@ -62,7 +62,11 @@ public partial class MainWindow
                 usage.SetLocked(wParam == SessionLocked);
         }
         if (message == 0x0218 && (wParam == 4 || wParam == 18)) // WM_POWERBROADCAST suspend / automatic resume
+        {
             usage.SetSuspended(wParam == 4);
+            if (wParam == 18)
+                Dispatcher.InvokeAsync(CheckReminders);
+        }
         if (message == TrayCallbackMessage)
         {
             HandleTrayMessage(hwnd, lParam);

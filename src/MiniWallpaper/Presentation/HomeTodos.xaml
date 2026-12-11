@@ -32,6 +32,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock x:Name="Unscheduled" Style="{StaticResource SettingsHint}" Margin="0,8,0,0" Visibility="Collapsed" />
+            <TextBlock x:Name="Overdue" Style="{StaticResource SettingsHint}" Foreground="{StaticResource WarningInkBrush}" Visibility="Collapsed" />
         </StackPanel>
     </Border>
 </UserControl>

@@ -108,6 +108,7 @@ internal static class StorageChecks
         await VerifyUpgradeAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-v1.db"));
         await VerifyAppFamiliesAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-families.db"));
         await TodoChecks.RunAsync(Path.Combine(Path.GetDirectoryName(file)!, "todo.db"));
+        await ReminderChecks.RunAsync(Path.Combine(Path.GetDirectoryName(file)!, "reminders.db"));
     }
 
     private static async Task VerifyAppFamiliesAsync(string file)

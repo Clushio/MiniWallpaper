@@ -13,6 +13,7 @@
     <SolidColorBrush x:Key="OnAccentBrush" Color="#132241" />
     <SolidColorBrush x:Key="DangerBrush" Color="#593440" />
     <SolidColorBrush x:Key="DangerInkBrush" Color="#FFD4DA" />
+    <SolidColorBrush x:Key="WarningInkBrush" Color="#F6BD70" />
     <SolidColorBrush x:Key="ActivityBrush" Color="#40E29C" />
     <CornerRadius x:Key="ControlRadius">6</CornerRadius>
     <CornerRadius x:Key="SurfaceRadius">10</CornerRadius>
