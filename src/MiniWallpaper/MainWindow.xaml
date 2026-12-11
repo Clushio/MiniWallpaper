@@ -431,9 +431,10 @@
                     <RadioButton x:Name="TodoPageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Todo"
                                  Margin="0,0,0,4" Click="NavigatePage" ToolTip="待办" AutomationProperties.Name="待办">
                         <DockPanel>
-                            <Rectangle Width="18" Height="18" Margin="0,0,14,0" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                       OpacityMask="{StaticResource Glyph.Todo}" DockPanel.Dock="Left" />
-                            <TextBlock Text="待办" VerticalAlignment="Center" />
+                            <Rectangle DockPanel.Dock="Left" Width="18" Height="18" Margin="11,0" OpacityMask="{StaticResource Glyph.Todo}"
+                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            <TextBlock Text="待办" Style="{StaticResource RailLabel}"
+                                       Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
                         </DockPanel>
                     </RadioButton>
                     <RadioButton x:Name="CategoriesPageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Categories"

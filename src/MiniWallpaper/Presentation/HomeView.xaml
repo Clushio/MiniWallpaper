@@ -144,13 +144,14 @@
                             <Grid x:Name="Ring" Width="164" Height="164" HorizontalAlignment="Center">
                                 <usage:UsageDonut x:Name="Composition" AutomationProperties.Name="使用时间分类占比" Focusable="True" />
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" MaxWidth="108">
-                                    <TextBlock x:Name="RingTotal" Text="0 分钟" Style="{StaticResource DashboardNumber}" FontSize="19"
-                                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                                        <TextBlock x:Name="RingTotal" Text="0 分钟" Style="{StaticResource DashboardNumber}" FontSize="19" />
+                                    </Viewbox>
                                     <TextBlock x:Name="RingCaption" Text="活跃时长" Style="{StaticResource SettingsHint}" FontSize="14" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Grid>
                             <Grid x:Name="CategoryLegend" Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
-                              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="164">
+                              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="178">
                                 <ItemsControl x:Name="CategoryRows">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

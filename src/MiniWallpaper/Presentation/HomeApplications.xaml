@@ -21,8 +21,8 @@
                             <Grid MinHeight="31">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="34" />
-                                    <ColumnDefinition Width="1.2*" />
-                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" MaxWidth="208" />
+                                    <ColumnDefinition Width="1.25*" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="Duration" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="Share" />
                                 </Grid.ColumnDefinitions>
