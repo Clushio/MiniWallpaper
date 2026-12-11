@@ -191,70 +191,7 @@
                 </Border>
             </Grid>
 
-            <Border x:Name="ApplicationsSection" Style="{StaticResource DashboardCard}" Margin="0,0,0,12" Padding="16,11">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <Button DockPanel.Dock="Right" Content="查看全部" Style="{StaticResource FlatButton}" Click="OpenAllApplications" />
-                        <TextBlock Text="常用软件" Style="{StaticResource DashboardSectionTitle}" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <TextBlock x:Name="ApplicationsEmpty" Text="该时段暂无应用记录。" Style="{StaticResource SettingsHint}" />
-                    <ItemsControl x:Name="TopApplications">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{DynamicResource UsageRowButton}" Padding="6,2" Click="OpenApp" AutomationProperties.Name="{Binding Name}">
-                                    <Grid MinHeight="29">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="34" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="100" />
-                                            <ColumnDefinition Width="78" />
-                                            <ColumnDefinition Width="42" />
-                                            <ColumnDefinition Width="96" />
-                                        </Grid.ColumnDefinitions>
-                                        <ContentControl Content="{Binding Application}" ContentTemplate="{DynamicResource UsageAppIcon}" />
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
-                                            <Grid Margin="0,3,0,0">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="180" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                <usage:UsageRankBar Ratio="{Binding Fraction}" Height="2" />
-                                            </Grid>
-                                        </StackPanel>
-                                        <DockPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,6,0">
-                                            <Ellipse DockPanel.Dock="Left" Fill="{Binding Color}" Width="7" Height="7" Margin="0,0,7,0" />
-                                            <TextBlock Text="{Binding Category}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource SecondaryInkBrush}" />
-                                        </DockPanel>
-                                        <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <TextBlock.Text>
-                                                <MultiBinding Converter="{StaticResource CountedUsage}">
-                                                    <Binding Path="Duration" />
-                                                    <Binding Path="AnimationProgress" RelativeSource="{RelativeSource AncestorType=views:HomeView}" />
-                                                </MultiBinding>
-                                            </TextBlock.Text>
-                                        </TextBlock>
-                                        <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <TextBlock.Text>
-                                                <MultiBinding Converter="{StaticResource CountedUsage}">
-                                                    <Binding Path="Fraction" />
-                                                    <Binding Path="AnimationProgress" RelativeSource="{RelativeSource AncestorType=views:HomeView}" />
-                                                </MultiBinding>
-                                            </TextBlock.Text>
-                                        </TextBlock>
-                                        <TextBlock Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource SecondaryInkBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Change}">
-                                            <TextBlock.Text>
-                                                <MultiBinding Converter="{StaticResource CountedUsage}" ConverterParameter="Change">
-                                                    <Binding Path="Difference" />
-                                                    <Binding Path="AnimationProgress" RelativeSource="{RelativeSource AncestorType=views:HomeView}" />
-                                                </MultiBinding>
-                                            </TextBlock.Text>
-                                        </TextBlock>
-                                    </Grid>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
+            <views:HomeApplications x:Name="ApplicationsSection" Margin="0,0,0,12" />
 
             <Expander Style="{StaticResource HomeExpander}" Foreground="{StaticResource SecondaryInkBrush}" Header="24 小时分布" FontWeight="SemiBold">
               <Border Style="{StaticResource DashboardCard}" Margin="0,8,0,0">

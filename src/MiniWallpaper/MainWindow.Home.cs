@@ -15,13 +15,12 @@ public partial class MainWindow
     private sealed record HomeData(UsageReport Current, UsageReport Previous, UsageReport Week, UsageReport PreviousWeek,
         UsageReport Day, DateOnly Today);
 
-    private sealed record HomeRank(UsageRow Application, double Fraction, TimeSpan? Difference)
+    private sealed record HomeRank(UsageRow Application, double Fraction, double RelativeTime)
     {
         public string Name => Application.Name;
-        public string Category => Application.CategoryName;
+        public string Detail => $"{Name} · {Application.CategoryName}";
         public Brush Color => Application.Color;
         public TimeSpan Duration => Application.Duration;
-        public string Change => Difference is { } delta ? ShortChange(delta, TimeSpan.Zero, true) : "—";
     }
 
     private void ConfigureHomePage()
@@ -33,7 +32,7 @@ public partial class MainWindow
         };
         HomePage.RecordingRequested += () => ToggleUsage(HomePage, new RoutedEventArgs());
         HomePage.ReportRequested += ShowWeeklyReport;
-        HomePage.AllApplicationsRequested += ShowAllHomeApplications;
+        HomePage.ApplicationsSection.AllRequested += ShowAllHomeApplications;
         HomePage.Trend.PointInvoked += index =>
         {
             if (homeData is not { Current.Range: var range } || range.Days != HomePage.Days)
@@ -57,7 +56,7 @@ public partial class MainWindow
                 OpenHomeCategory(category.Group);
             }
         };
-        HomePage.ApplicationRequested += item =>
+        HomePage.ApplicationsSection.ApplicationRequested += item =>
         {
             if (item is HomeRank ranking && homeData is { } data)
                 ShowApplicationDetail(ranking.Application.App, data.Current.Range);
@@ -130,15 +129,13 @@ public partial class MainWindow
             HomePage.CategoryRows.ItemsSource = categoryRows;
         HomePage.CategoryEmpty.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        var rows = report.Rankings.Take(5).Select(rank =>
-        {
-            var old = RankTime(previous, rank.App.Key);
-            return new HomeRank(MakeRow(rank.App, rank.Category, rank.Duration), rank.Duration.Ticks / (double)report.Total.Ticks,
-                previous.Total > TimeSpan.Zero ? rank.Duration - old : null);
-        }).ToArray();
-        if (!HomePage.TopApplications.Items.Cast<HomeRank>().SequenceEqual(rows))
-            HomePage.TopApplications.ItemsSource = rows;
-        HomePage.ApplicationsEmpty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var longest = report.Rankings.FirstOrDefault()?.Duration.Ticks ?? 0;
+        var rows = report.Rankings.Take(5).Select(rank => new HomeRank(MakeRow(rank.App, rank.Category, rank.Duration),
+            rank.Duration.Ticks / (double)report.Total.Ticks, rank.Duration.Ticks / (double)longest)).ToArray();
+        var applications = HomePage.ApplicationsSection;
+        if (!applications.TopApplications.Items.Cast<HomeRank>().SequenceEqual(rows))
+            applications.TopApplications.ItemsSource = rows;
+        applications.ApplicationsEmpty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var day = data.Day;
         HomePage.DistributionDate.Text = $"{day.Range.FirstDay:M 月 d 日}";
         HomePage.NextDay.IsEnabled = day.Range.FirstDay < data.Today;

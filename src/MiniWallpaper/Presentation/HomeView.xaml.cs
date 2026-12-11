@@ -31,9 +31,7 @@ public partial class HomeView : UserControl
     internal event Action? RangeChanged;
     internal event Action? RecordingRequested;
     internal event Action? ReportRequested;
-    internal event Action? AllApplicationsRequested;
     internal event Action<object>? CategoryRequested;
-    internal event Action<object>? ApplicationRequested;
     internal event Action<int>? DistributionStepped;
     internal int Days => shownDays;
 
@@ -123,6 +121,7 @@ public partial class HomeView : UserControl
         var progress = Math.Min(AnimationProgress, (double)GetValue(RangeRevealProperty));
         Trend.Reveal = progress;
         Composition.Reveal = progress;
+        ApplicationsSection.Progress = progress;
     }
 
     private void RenderMetrics()
@@ -139,16 +138,10 @@ public partial class HomeView : UserControl
 
     private void StartRecording(object sender, RoutedEventArgs e) => RecordingRequested?.Invoke();
     private void OpenWeeklyReport(object sender, RoutedEventArgs e) => ReportRequested?.Invoke();
-    private void OpenAllApplications(object sender, RoutedEventArgs e) => AllApplicationsRequested?.Invoke();
     private void OpenCategory(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: { } row })
             CategoryRequested?.Invoke(row);
-    }
-    private void OpenApp(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: { } row })
-            ApplicationRequested?.Invoke(row);
     }
     private void PreviousDistribution(object sender, RoutedEventArgs e) => DistributionStepped?.Invoke(-1);
     private void NextDistribution(object sender, RoutedEventArgs e) => DistributionStepped?.Invoke(1);
