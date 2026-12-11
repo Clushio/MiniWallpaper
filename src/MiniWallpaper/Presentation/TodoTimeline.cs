@@ -10,7 +10,7 @@ namespace MiniWallpaper.Presentation;
 internal sealed partial class TodoTimeline : ScrollViewer
 {
     private const double Gutter = 52;
-    private const double MinuteHeight = .82;
+    private const double MinuteHeight = 1.08;
     private const double TrackHeight = 1440 * MinuteHeight;
     private static readonly CultureInfo Chinese = CultureInfo.GetCultureInfo("zh-CN");
 
@@ -57,6 +57,7 @@ internal sealed partial class TodoTimeline : ScrollViewer
             return;
         }
         period = next;
+        ClearPreview();
         rendered = snapshot;
         headers.Children.Clear();
         tracks.Children.Clear();
@@ -64,11 +65,11 @@ internal sealed partial class TodoTimeline : ScrollViewer
         ConfigureColumns(headers, days);
         ConfigureColumns(tracks, days);
         if (Content is FrameworkElement root)
-            root.MinWidth = days == 1 ? 275 : Gutter + days * 112 + SystemParameters.VerticalScrollBarWidth;
+            root.MinWidth = days == 1 ? 275 : Gutter + days * 91 + SystemParameters.VerticalScrollBarWidth;
         headers.Margin = new(0, 0, SystemParameters.VerticalScrollBarWidth, 0);
         headers.Children.Add(new TextBlock
         {
-            Text = "全天", VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 0, 7, 9),
+            Text = "全天", VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 58, 7, 0),
             TextAlignment = TextAlignment.Right, Foreground = Brush("SecondaryInkBrush"),
         });
         tracks.Children.Add(new TimeLabels(Brush("SecondaryInkBrush")));
@@ -84,6 +85,7 @@ internal sealed partial class TodoTimeline : ScrollViewer
             Grid.SetColumn(track, index + 1);
             dayTracks.Add(track);
             tracks.Children.Add(track);
+            EnableTrackDrop(track, shown, options);
             var lanes = TodoPlan.Layout(tasks);
             foreach (var lane in lanes)
                 AddBlock(track, lane, shown);
@@ -113,11 +115,12 @@ internal sealed partial class TodoTimeline : ScrollViewer
         var label = $"{date:M/d} {date.ToDateTime(TimeOnly.MinValue).ToString("ddd", Chinese)}";
         var open = new Button
         {
-            Content = label, Style = (Style)FindResource("FlatButton"), Padding = new(3, 4, 3, 4),
+            Content = today ? $"{label} · 今" : label, Style = (Style)FindResource("FlatButton"), Padding = new(3, 4, 3, 4),
             Background = Brush(today ? "SelectedBrush" : "RaisedBrush"), BorderBrush = selected ? Brush("AccentBrush") : Brushes.Transparent,
         };
         AutomationProperties.SetName(open, $"{label}{(today ? "，今天" : "")}，{pending} 项待办");
         open.Click += (_, _) => DateRequested?.Invoke(date);
+        EnableAllDayDrop(open, date);
         column.Children.Add(open);
         column.Children.Add(new TextBlock
         {
@@ -134,9 +137,10 @@ internal sealed partial class TodoTimeline : ScrollViewer
                 Opacity = item.Completed ? .55 : 1,
             };
             AutomationProperties.SetName(button, item.Draft.Title);
-            button.Click += (_, _) => ItemRequested?.Invoke(item);
+            TodoDrag.Source(button, () => item, () => ItemRequested?.Invoke(item), () => GestureEnded?.Invoke());
             allDay.Children.Add(button);
         }
+        EnableAllDayDrop(allDay, date);
         column.Children.Add(new ScrollViewer
         {
             Content = allDay, MaxHeight = 93, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -158,23 +162,28 @@ internal sealed partial class TodoTimeline : ScrollViewer
         var start = TodoPlan.Minute(item.Draft.Start!.Value);
         var end = TodoPlan.Minute(item.Draft.End!.Value);
         var text = new StackPanel { Margin = new(5, 1, 4, 1) };
-        text.Children.Add(new TextBlock { Text = item.Draft.Title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12 });
-        text.Children.Add(new TextBlock { Text = TodoView.TimeLabel(item.Draft), Foreground = Brush("SecondaryInkBrush"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = item.Draft.Title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
+            FontSize = 12, LineHeight = 14, LineStackingStrategy = LineStackingStrategy.BlockLineHeight });
+        text.Children.Add(new TextBlock { Text = TodoView.TimeLabel(item.Draft), Foreground = Brush("SecondaryInkBrush"), FontSize = 11,
+            TextTrimming = TextTrimming.CharacterEllipsis, LineHeight = 13, LineStackingStrategy = LineStackingStrategy.BlockLineHeight });
         if (period?.Days == 1 && end - start >= 65 && !string.IsNullOrWhiteSpace(item.Draft.Description))
             text.Children.Add(new TextBlock { Text = item.Draft.Description, Foreground = Brush("SecondaryInkBrush"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
         var button = new Button { Style = (Style)FindResource("UsageRowButton"), Content = text, Padding = new(0), VerticalContentAlignment = VerticalAlignment.Top };
         var conflict = !item.Completed && TodoPlan.Conflicts(shown, item.Id, TodoSlot.For(item.Draft, track.Date)).Length > 0;
+        var overlay = new Grid();
+        overlay.Children.Add(button);
         var block = new Border
         {
             Background = Brush("SelectedBrush"), BorderBrush = conflict ? Brush("WarningInkBrush") : ItemColor(item),
             BorderThickness = new(2, conflict ? 1 : 0, conflict ? 1 : 0, conflict ? 1 : 0), CornerRadius = new(5),
-            Height = Math.Max(8, (end - start) * MinuteHeight - 2), Child = button,
+            Height = Math.Max(8, (end - start) * MinuteHeight - 2), Child = overlay,
             ClipToBounds = true, Opacity = item.Completed ? .52 : 1,
         };
         var label = $"{item.Draft.Title}　{TodoView.TimeLabel(item.Draft)}" + (conflict ? "　时间冲突" : "");
         button.ToolTip = label;
         AutomationProperties.SetName(button, label);
-        button.Click += (_, _) => ItemRequested?.Invoke(item);
+        TodoDrag.Source(button, () => item, () => ItemRequested?.Invoke(item), () => GestureEnded?.Invoke(), MinuteHeight);
+        AddResizeHandles(overlay, track, item, shown);
         SetTop(block, start * MinuteHeight + 1);
         track.AddBlock(block, lane.Index, lane.Columns);
     }

@@ -36,7 +36,7 @@
                                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="ToggleTask"
                                                     Content="{Binding StateGlyph}" ToolTip="{Binding StateAction}"
                                                     AutomationProperties.Name="{Binding StateAction}" />
-                                            <Button Style="{DynamicResource UsageRowButton}" Click="OpenTask" ToolTip="{Binding Help}"
+                                            <Button Style="{DynamicResource UsageRowButton}" Loaded="AttachTaskDrag" Click="OpenTask" ToolTip="{Binding Help}"
                                                     AutomationProperties.Name="{Binding Help}" Padding="5,5">
                                                 <DockPanel>
                                                     <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Fill="{Binding Accent}" Margin="2,5,9,0" VerticalAlignment="Top" />
@@ -85,7 +85,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button x:Name="TodoDate" Style="{StaticResource FlatButton}" Click="OpenDate"
+                                    <Button x:Name="TodoDate" Style="{StaticResource FlatButton}" Click="OpenDate" Loaded="AttachDateDrop"
                                             Background="{StaticResource CanvasBrush}" ToolTip="{Binding Help}" AutomationProperties.Name="{Binding Help}"
                                             Height="58" Margin="2" Padding="3">
                                         <StackPanel HorizontalAlignment="Center">

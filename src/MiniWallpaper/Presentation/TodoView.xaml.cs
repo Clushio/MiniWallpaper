@@ -45,12 +45,15 @@ public partial class TodoView : UserControl
             DateRequested?.Invoke(date);
         };
         timeline.ItemRequested += item => EditRequested?.Invoke(item);
+        timeline.ScheduleRequested += (id, slot) => ScheduleRequested?.Invoke(id, slot);
+        timeline.GestureEnded += AfterGesture;
     }
 
     internal event Action? CreateRequested;
     internal event Action<TodoItem>? EditRequested;
     internal event Action<TodoItem>? StateRequested;
     internal event Action<DateOnly>? DateRequested;
+    internal event Action<Guid, TodoSlot>? ScheduleRequested;
 
     internal void ApplyCalendarOptions(TodoOptions options)
     {
@@ -83,6 +86,8 @@ public partial class TodoView : UserControl
 
     private void RenderTasks()
     {
+        if (TodoDrag.InProgress || timeline.IsResizing)
+            return;
         var now = DateTimeOffset.Now;
         var late = items.Where(item => item.IsOverdue(now.DateTime)).ToArray();
         OverdueFilter.Content = late.Length > 0 ? $"逾期 {late.Length}" : "逾期";
@@ -113,6 +118,8 @@ public partial class TodoView : UserControl
 
     private void RenderCalendar()
     {
+        if (TodoDrag.InProgress || timeline.IsResizing)
+            return;
         var monthly = calendarMode == CalendarMode.Month;
         MonthWeekdays.Visibility = TodoDates.Visibility = monthly ? Visibility.Visible : Visibility.Collapsed;
         TimelineHost.Visibility = monthly ? Visibility.Collapsed : Visibility.Visible;
@@ -217,10 +224,31 @@ public partial class TodoView : UserControl
 
     private void CreateTodo(object sender, RoutedEventArgs e) => CreateRequested?.Invoke();
 
+    private void AttachTaskDrag(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button)
+            TodoDrag.Source(button, () => (button.DataContext as TaskRow)?.Item, null, AfterGesture);
+    }
+
     private void OpenTask(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: TaskRow row })
+        if (sender is Button { DataContext: TaskRow row } button && TodoDrag.CanOpen(button))
             EditRequested?.Invoke(row.Item);
+    }
+
+    private void AttachDateDrop(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { AllowDrop: false } button)
+            return;
+        TodoDrag.Target(button, (state, _) => button.DataContext is DayCell { Date: { } day }
+                ? TodoSlot.For(state.Item.Draft, day) : null, (_, _) => button.Opacity = .72, () => button.Opacity = 1,
+            (id, slot) => ScheduleRequested?.Invoke(id, slot));
+    }
+
+    private void AfterGesture()
+    {
+        RenderTasks();
+        RenderCalendar();
     }
 
     private void ToggleTask(object sender, RoutedEventArgs e)
