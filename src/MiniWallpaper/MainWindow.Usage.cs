@@ -256,6 +256,7 @@ public partial class MainWindow
         currentUsageReport = report;
         UpdateUsagePeriodLabel(report.Range);
         UpdateOverviewCharts(report);
+        DisplayUsageTodos(report);
         UpdateUsageEmpty();
         UsageError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         var monthly = usageDays == UsageRange.MonthDays;

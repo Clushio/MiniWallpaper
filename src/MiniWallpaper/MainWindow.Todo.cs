@@ -51,6 +51,8 @@ public partial class MainWindow
         var today = Today;
         lastTodoDay = today;
         TodoPage.Present(todo.Items, today, todoError);
+        if (currentUsageReport is { } report && report.Range == UsagePeriod)
+            DisplayUsageTodos(report);
     }
 
     private async Task<bool> SaveTodoChangeAsync(Func<Task> save, TextBlock? feedback = null)

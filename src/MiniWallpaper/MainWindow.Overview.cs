@@ -54,7 +54,6 @@ public partial class MainWindow
         {
             ActivityChart.Visibility = ActivityHeatmap.Visibility = Visibility.Collapsed;
             UsageCategorySummary.Visibility = WeeklyTrendSection.Visibility = Visibility.Collapsed;
-            DisplayCalendar(report);
             return;
         }
         DisplayUsageChart(report);

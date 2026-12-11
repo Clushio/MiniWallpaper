@@ -497,6 +497,8 @@
                             ToolTip="选择日期或月份" AutomationProperties.HelpText="点击快速选择时段" />
                     <Button x:Name="NextPeriod" Style="{StaticResource FlatButton}" Content="›" Click="StepUsagePeriod"
                             ToolTip="下一时段" AutomationProperties.Name="下一时段" />
+                    <Button x:Name="DayTodoButton" Style="{StaticResource FlatButton}" Margin="9,0,0,0"
+                            Click="OpenDayTodos" ToolTip="查看当天的使用时间和待办" Visibility="Collapsed" />
                 </StackPanel>
 
                 <TextBlock x:Name="UsageError" Foreground="{StaticResource DangerInkBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
@@ -532,6 +534,24 @@
                                 Click="ToggleUsage" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Grid>
+                <ItemsControl x:Name="WeekTodoDays" Visibility="Collapsed" Margin="0,7,0,4"
+                              AutomationProperties.Name="本周每日待办">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource UsageRowButton}" Margin="1,0" Padding="3,5" Click="OpenWeekTodos"
+                                    ToolTip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Date}" Foreground="{StaticResource SecondaryInkBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding Pending}" Foreground="{StaticResource AccentBrush}"
+                                               FontSize="11" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <StackPanel x:Name="MonthlyCalendar" Visibility="Collapsed" AutomationProperties.Name="月历">
                     <UniformGrid Columns="7" Rows="1" Margin="0,3,0,8" TextElement.Foreground="{StaticResource SecondaryInkBrush}">
                         <TextBlock Text="周一" HorizontalAlignment="Center" />
@@ -548,7 +568,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button x:Name="CalendarDay" Height="64" Margin="0,0,5,5" Padding="8,6"
+                                <Button x:Name="CalendarDay" Height="64" Margin="0,0,5,5" Padding="6,6"
                                         Background="{Binding Fill}" ToolTip="{Binding Detail}"
                                         AutomationProperties.Name="{Binding Detail}" Click="OpenCalendarDay">
                                     <Button.Template>
@@ -565,9 +585,14 @@
                                         </ControlTemplate>
                                     </Button.Template>
                                     <Grid TextElement.Foreground="{StaticResource InkBrush}">
-                                        <TextBlock Text="{Binding Date}" FontSize="13" FontWeight="SemiBold"
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.ColumnSpan="2" Text="{Binding Date}" FontSize="13" FontWeight="SemiBold"
                                                    VerticalAlignment="Top" HorizontalAlignment="Left" />
-                                        <TextBlock x:Name="CalendarTime" Text="{Binding Time}" FontSize="12"
+                                        <DockPanel x:Name="CalendarTodo" VerticalAlignment="Bottom" Margin="0,0,2,0" ClipToBounds="True">
+                                            <Ellipse DockPanel.Dock="Left" Fill="{StaticResource AccentBrush}" Width="4" Height="4" Margin="0,0,3,0" />
+                                            <TextBlock Text="{Binding TodoCount}" FontSize="11" Foreground="{StaticResource AccentBrush}" />
+                                        </DockPanel>
+                                        <TextBlock x:Name="CalendarTime" Grid.Column="1" Text="{Binding Time}" FontSize="12"
                                                    VerticalAlignment="Bottom" HorizontalAlignment="Right" />
                                     </Grid>
                                 </Button>
@@ -575,6 +600,7 @@
                                     <DataTrigger Binding="{Binding HasDay}" Value="False"><Setter TargetName="CalendarDay" Property="Visibility" Value="Hidden" /></DataTrigger>
                                     <DataTrigger Binding="{Binding Today}" Value="True"><Setter TargetName="CalendarDay" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></DataTrigger>
                                     <DataTrigger Binding="{Binding HasUsage}" Value="False"><Setter TargetName="CalendarTime" Property="Foreground" Value="{StaticResource SecondaryInkBrush}" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding TodoCount}" Value="0"><Setter TargetName="CalendarTodo" Property="Visibility" Value="Collapsed" /></DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
