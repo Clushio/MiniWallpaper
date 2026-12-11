@@ -20,6 +20,7 @@ public partial class PopupWindow : Window
     }
 
     internal FrameworkElement? InitialFocus { get; set; }
+    internal event Action? AcceptRequested;
 
     internal void SetActions(string accept, bool destructive = false, bool cancel = true, bool acceptOnEnter = true)
     {
@@ -76,5 +77,11 @@ public partial class PopupWindow : Window
     }
 
     private void ClosePopup(object sender, RoutedEventArgs e) => Close();
-    private void AcceptPopup(object sender, RoutedEventArgs e) => DialogResult = true;
+    private void AcceptPopup(object sender, RoutedEventArgs e)
+    {
+        if (AcceptRequested is { } accept)
+            accept();
+        else
+            DialogResult = true;
+    }
 }

@@ -1,0 +1,38 @@
+<UserControl x:Class="MiniWallpaper.Presentation.HomeTodos"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:usage="clr-namespace:MiniWallpaper.Usage">
+    <Border Style="{StaticResource DashboardCard}" Padding="16,11">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,8">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="新建" Style="{StaticResource FlatButton}" Click="CreateTodo" Margin="0,0,6,0"
+                            AutomationProperties.Name="新建今日待办" />
+                    <Button Content="查看全部" Style="{StaticResource FlatButton}" Click="OpenAll"
+                            AutomationProperties.Name="查看全部待办" />
+                </StackPanel>
+                <TextBlock Text="今日待办" Style="{StaticResource DashboardSectionTitle}" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock x:Name="Summary" Style="{StaticResource SettingsHint}" />
+            <usage:UsageRankBar x:Name="Completion" Height="4" Fill="{StaticResource AccentBrush}" Margin="0,8,0,7"
+                                AutomationProperties.Name="今日待办完成进度" Visibility="Collapsed" />
+            <ItemsControl x:Name="Upcoming">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{DynamicResource UsageRowButton}" Padding="5,4" Click="OpenTodo"
+                                AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}">
+                            <DockPanel MinHeight="22">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" Foreground="{StaticResource SecondaryInkBrush}"
+                                           Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="Unscheduled" Style="{StaticResource SettingsHint}" Margin="0,8,0,0" Visibility="Collapsed" />
+            <TextBlock x:Name="Overdue" Style="{StaticResource SettingsHint}" Foreground="{StaticResource WarningInkBrush}" Visibility="Collapsed" />
+        </StackPanel>
+    </Border>
+</UserControl>

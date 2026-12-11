@@ -11,6 +11,7 @@ public partial class MainWindow
     private const int TrayCallbackMessage = 0x8052;
     private const int TrayMouseSelect = 0x0400;
     private const int TrayKeyboardSelect = 0x0401;
+    private const int TrayBalloonClick = 0x0405;
     private const int ContextMenuMessage = 0x007B;
 
     private readonly StartupRegistration startupRegistration = new(Path.Combine(AppContext.BaseDirectory, "MiniWallpaper.exe"));
@@ -36,6 +37,7 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
+        CheckReminders();
     }
 
     private void UpdateTrayRecording()
@@ -72,6 +74,9 @@ public partial class MainWindow
             case TrayKeyboardSelect:
                 ShowControls();
                 break;
+            case TrayBalloonClick:
+                OpenTodoTrayReminder();
+                break;
             case ContextMenuMessage:
                 ExecuteTrayCommand(NativeMethods.ShowTrayMenu(hwnd, DesktopRequested, usage.Error is null && !usage.PrivacyMode ? (int)usage.Preferences.Recording : 2));
                 break;
@@ -91,6 +96,9 @@ public partial class MainWindow
             case TrayCommand.ToggleUsage:
                 RegisterDesktopSessionNotifications();
                 await ToggleUsageRecordingAsync();
+                break;
+            case TrayCommand.QuickTodo:
+                ShowQuickTodo();
                 break;
             case TrayCommand.Exit:
                 exitRequested = true;

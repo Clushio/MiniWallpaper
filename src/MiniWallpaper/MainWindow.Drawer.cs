@@ -38,8 +38,7 @@ public partial class MainWindow
     private async void ShowDateDetail(DateOnly day, int? hour = null)
     {
         var range = new UsageRange(day, 1, TimeZoneInfo.Local);
-        var title = $"{day:M 月 d 日}　{day.ToDateTime(TimeOnly.MinValue).ToString("ddd", ClockCulture)}";
-        await PresentDrawerAsync(title, async () =>
+        await PresentDrawerAsync(TodoDateTitle(day), async () =>
         {
             UsageReport daily;
             UsageReport? hourly = null;
@@ -61,6 +60,7 @@ public partial class MainWindow
             void OpenGroup(UsageGroup group) => ShowCategoryDetail(group.Category, range);
             body.Children.Add(DrawerComposition(groups, daily.Total, OpenGroup));
             AddGroupRows(body, groups, daily.Total, OpenGroup);
+            AddDateTodos(body, day, () => ShowDateDetail(day, hour));
             AddSection(body, "当天时间分布");
             var chart = NewDrawerChart();
             chart.SetReport(daily);

@@ -15,13 +15,12 @@ public partial class MainWindow
     private sealed record HomeData(UsageReport Current, UsageReport Previous, UsageReport Week, UsageReport PreviousWeek,
         UsageReport Day, DateOnly Today);
 
-    private sealed record HomeRank(UsageRow Application, double Fraction, TimeSpan? Difference)
+    private sealed record HomeRank(UsageRow Application, double Fraction, double RelativeTime)
     {
         public string Name => Application.Name;
-        public string Category => Application.CategoryName;
+        public string Detail => $"{Name} · {Application.CategoryName}";
         public Brush Color => Application.Color;
         public TimeSpan Duration => Application.Duration;
-        public string Change => Difference is { } delta ? ShortChange(delta, TimeSpan.Zero, true) : "—";
     }
 
     private void ConfigureHomePage()
@@ -31,10 +30,9 @@ public partial class MainWindow
             homeTransition = homeTransition == HomeTransition.FirstVisit ? homeTransition : HomeTransition.Range;
             RequestUsageRefresh();
         };
-        HomePage.ChartModeChanged += DisplayHomeTrend;
         HomePage.RecordingRequested += () => ToggleUsage(HomePage, new RoutedEventArgs());
         HomePage.ReportRequested += ShowWeeklyReport;
-        HomePage.AllApplicationsRequested += ShowAllHomeApplications;
+        HomePage.ApplicationsSection.AllRequested += ShowAllHomeApplications;
         HomePage.Trend.PointInvoked += index =>
         {
             if (homeData is not { Current.Range: var range } || range.Days != HomePage.Days)
@@ -58,7 +56,7 @@ public partial class MainWindow
                 OpenHomeCategory(category.Group);
             }
         };
-        HomePage.ApplicationRequested += item =>
+        HomePage.ApplicationsSection.ApplicationRequested += item =>
         {
             if (item is HomeRank ranking && homeData is { } data)
                 ShowApplicationDetail(ranking.Application.App, data.Current.Range);
@@ -100,14 +98,30 @@ public partial class MainWindow
         var topDay = MostActiveDay(report);
         HomePage.ReadError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         HomePage.PeriodLabel.Text = RangeLabel(report.Range);
-        HomePage.SetMetrics(report.Total, Average(report.Total, report.Range.Days),
+        var isToday = report.Range.Days == 1;
+        var leading = report.Categories.FirstOrDefault();
+        var category = leading is null ? "—" : leading.Category?.Name ?? "未分类";
+        var categoryShare = leading is null ? null : $"{category} {Percent(leading.Duration, report.Total)}";
+        var peakHour = isToday && report.Total > TimeSpan.Zero
+            ? report.Columns.Select((column, hour) => (column.Ticks, Hour: hour)).MaxBy(column => column.Ticks).Hour
+            : (int?)null;
+        HomePage.SetMetrics(report.Total, isToday ? null : Average(report.Total, report.Range.Days), report.Rankings.Count,
             progress => Compare(report.Total, previous.Total, previous.Total > TimeSpan.Zero, progress: progress));
-        HomePage.PeakDay.Text = topDay is { } best ? $"{best.Day:M/d}" : "—";
-        HomePage.PeakDay.ToolTip = topDay is { } peak ? UsageChart.FormatDuration(peak.Total) : null;
-        HomePage.RecordedDays.Text = $"{report.Days.Select(row => row.Date).Distinct().Count()} 天";
+        HomePage.FirstMetricLabel.Text = isToday ? "活跃应用" : "日均活跃";
+        HomePage.SecondMetricLabel.Text = isToday ? "主要分类" : "最活跃日";
+        HomePage.ThirdMetricLabel.Text = isToday ? "高峰时段" : "记录天数";
+        HomePage.PeakDay.Text = isToday ? category : topDay is { } best ? $"{best.Day:M/d}" : "—";
+        HomePage.PeakDay.ToolTip = isToday ? categoryShare : topDay is { } peak ? UsageChart.FormatDuration(peak.Total) : null;
+        HomePage.RecordedDays.Text = isToday ? peakHour is int hour ? $"{hour:00}–{hour + 1:00}" : "—"
+            : $"{report.Days.Select(row => row.Date).Distinct().Count()} 天";
+        HomePage.Insights.Text = categoryShare is null ? "这段时间暂无分类记录" : $"主要分类 · {categoryShare}";
+        HomePage.Insights.Visibility = isToday ? Visibility.Collapsed : Visibility.Visible;
+        HomePage.WeeklyTotal.Text = CompactDuration(data.Week.Total);
+        HomePage.WeeklyChange.Text = Compare(data.Week.Total, data.PreviousWeek.Total,
+            data.PreviousWeek.Total > TimeSpan.Zero, "上周同期");
 
         HomePage.TrendScope.Text = report.Range.Days == 1 ? "按小时" : "按天";
-        DisplayHomeTrend();
+        HomePage.Trend.SetReport(report);
         var groups = report.Categories;
         HomePage.Composition.SetGroups(groups);
         var categoryRows = groups.Select(group => new CategorySummaryRow(group, report.Total.Ticks)).ToArray();
@@ -115,18 +129,13 @@ public partial class MainWindow
             HomePage.CategoryRows.ItemsSource = categoryRows;
         HomePage.CategoryEmpty.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        HomePage.Insights.Text = data.Week.Categories.FirstOrDefault() is { } leading
-            ? $"本周使用最多 · {leading.Category?.Name ?? "未分类"} {Percent(leading.Duration, data.Week.Total)}"
-            : "本周暂无记录";
-        var rows = report.Rankings.Take(5).Select(rank =>
-        {
-            var old = RankTime(previous, rank.App.Key);
-            return new HomeRank(MakeRow(rank.App, rank.Category, rank.Duration), rank.Duration.Ticks / (double)report.Total.Ticks,
-                previous.Total > TimeSpan.Zero ? rank.Duration - old : null);
-        }).ToArray();
-        if (!HomePage.TopApplications.Items.Cast<HomeRank>().SequenceEqual(rows))
-            HomePage.TopApplications.ItemsSource = rows;
-        HomePage.ApplicationsEmpty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var longest = report.Rankings.FirstOrDefault()?.Duration.Ticks ?? 0;
+        var rows = report.Rankings.Take(5).Select(rank => new HomeRank(MakeRow(rank.App, rank.Category, rank.Duration),
+            rank.Duration.Ticks / (double)report.Total.Ticks, rank.Duration.Ticks / (double)longest)).ToArray();
+        var applications = HomePage.ApplicationsSection;
+        if (!applications.TopApplications.Items.Cast<HomeRank>().SequenceEqual(rows))
+            applications.TopApplications.ItemsSource = rows;
+        applications.ApplicationsEmpty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var day = data.Day;
         HomePage.DistributionDate.Text = $"{day.Range.FirstDay:M 月 d 日}";
         HomePage.NextDay.IsEnabled = day.Range.FirstDay < data.Today;
@@ -139,12 +148,6 @@ public partial class MainWindow
         else if (homeTransition is HomeTransition.FirstVisit or HomeTransition.Return)
             HomePage.PlayEntrance(homeTransition == HomeTransition.FirstVisit);
         homeTransition = HomeTransition.None;
-    }
-
-    private void DisplayHomeTrend()
-    {
-        if (homeData is { } data)
-            HomePage.Trend.SetReport(data.Current, HomePage.ShowTotals);
     }
 
     private void OpenHomeCategory(UsageGroup group)

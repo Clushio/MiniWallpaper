@@ -1,0 +1,115 @@
+<UserControl x:Class="MiniWallpaper.Presentation.TodoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer x:Name="TodoScroll" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,22,28,28" MaxWidth="1512">
+            <DockPanel Margin="0,0,0,16">
+                <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="新建待办" Click="CreateTodo" />
+                <TextBlock Text="待办" Style="{StaticResource DashboardHeading}" />
+            </DockPanel>
+            <TextBlock x:Name="TodoError" Visibility="Collapsed" Foreground="{StaticResource DangerInkBrush}" Margin="0,0,0,10"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <Grid x:Name="Workspace" SizeChanged="ArrangeWorkspace">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="TaskColumn" Width="1.05*" />
+                    <ColumnDefinition x:Name="WorkspaceGutter" Width="12" />
+                    <ColumnDefinition x:Name="MonthColumn" Width="2*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Border x:Name="TaskPanel" Style="{StaticResource DashboardCard}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <UniformGrid Columns="2" Margin="0,0,0,12">
+                            <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="未安排" Tag="Unscheduled" Click="SelectFilter" />
+                            <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="今天" Tag="Today" Click="SelectFilter" />
+                            <RadioButton x:Name="AllTasks" GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="全部待办" Tag="All" IsChecked="True" Click="SelectFilter" />
+                            <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="已完成" Tag="Completed" Click="SelectFilter" />
+                            <RadioButton x:Name="OverdueFilter" GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="逾期" Tag="Overdue" Click="SelectFilter" />
+                            <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="归档" Tag="Archive" Click="SelectFilter" />
+                        </UniformGrid>
+                        <TextBlock x:Name="EmptyTasks" Text="暂无待办。" Style="{StaticResource SettingsHint}" />
+                        <ScrollViewer MaxHeight="472" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="TaskRows">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,0,4">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="ToggleTask"
+                                                    Content="{Binding StateGlyph}" ToolTip="{Binding StateAction}"
+                                                    AutomationProperties.Name="{Binding StateAction}" />
+                                            <Button Style="{DynamicResource UsageRowButton}" Loaded="AttachTaskDrag" Click="OpenTask" ToolTip="{Binding Help}"
+                                                    AutomationProperties.Name="{Binding Help}" Padding="5,5">
+                                                <DockPanel>
+                                                    <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Fill="{Binding Accent}" Margin="2,5,9,0" VerticalAlignment="Top" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource SettingsHint}" Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Button>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="MonthPanel" Grid.Column="2" Style="{StaticResource DashboardCard}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,11">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Style="{StaticResource FlatButton}" Content="回到今天" Click="JumpToToday" Margin="0,0,8,0" />
+                                <Button x:Name="PreviousMonth" Style="{StaticResource IconButton}" Content="‹" Click="StepMonth"
+                                        AutomationProperties.Name="上个月" />
+                                <Button x:Name="NextMonth" Style="{StaticResource IconButton}" Content="›" Click="StepMonth"
+                                        AutomationProperties.Name="下个月" />
+                            </StackPanel>
+                            <TextBlock x:Name="MonthLabel" Style="{StaticResource DashboardSectionTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <RadioButton GroupName="TodoCalendarMode" Style="{DynamicResource UsageTab}" Content="月" Tag="Month" IsChecked="True" Click="SelectCalendarMode" />
+                            <RadioButton GroupName="TodoCalendarMode" Style="{DynamicResource UsageTab}" Content="周" Tag="Week" Click="SelectCalendarMode" />
+                            <RadioButton GroupName="TodoCalendarMode" Style="{DynamicResource UsageTab}" Content="日" Tag="Day" Click="SelectCalendarMode" />
+                        </StackPanel>
+                        <UniformGrid x:Name="MonthWeekdays" Columns="7" Rows="1" Margin="0,0,0,6" TextElement.Foreground="{StaticResource SecondaryInkBrush}">
+                            <TextBlock Text="周一" HorizontalAlignment="Center" />
+                            <TextBlock Text="周二" HorizontalAlignment="Center" />
+                            <TextBlock Text="周三" HorizontalAlignment="Center" />
+                            <TextBlock Text="周四" HorizontalAlignment="Center" />
+                            <TextBlock Text="周五" HorizontalAlignment="Center" />
+                            <TextBlock Text="周六" HorizontalAlignment="Center" />
+                            <TextBlock Text="周日" HorizontalAlignment="Center" />
+                        </UniformGrid>
+                        <ItemsControl x:Name="TodoDates" AutomationProperties.Name="待办月历">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button x:Name="TodoDate" Style="{StaticResource FlatButton}" Click="OpenDate" Loaded="AttachDateDrop"
+                                            Background="{StaticResource CanvasBrush}" ToolTip="{Binding Help}" AutomationProperties.Name="{Binding Help}"
+                                            Height="58" Margin="2" Padding="3">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding Number}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding Pending}" Foreground="{Binding Accent}" FontSize="11" Margin="0,3,0,0"
+                                                       HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding HasDate}" Value="False">
+                                            <Setter TargetName="TodoDate" Property="Visibility" Value="Hidden" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                            <Setter TargetName="TodoDate" Property="Background" Value="{StaticResource SelectedBrush}" />
+                                            <Setter TargetName="TodoDate" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ContentControl x:Name="TimelineHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

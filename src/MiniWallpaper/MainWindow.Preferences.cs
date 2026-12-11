@@ -24,6 +24,9 @@ public partial class MainWindow
         InitializeStartupSetting();
         UpdatePreferencesControls();
         UpdatePrivacyControls();
+        UpdateTodoReminderPreferences();
+        UpdateQuickShortcutFields();
+        UpdateTodoCalendarPreferences();
         if (PreferencesPanel.Parent is Panel host)
             host.Children.Remove(PreferencesPanel);
         PreferencesPanel.Visibility = Visibility.Visible;
@@ -45,6 +48,7 @@ public partial class MainWindow
             var active = appPage switch
             {
                 AppPage.Home => HomePageNav,
+                AppPage.Todo => TodoPageNav,
                 AppPage.Categories => CategoriesPageNav,
                 AppPage.Wallpaper => WallpaperPageNav,
                 _ => UsagePageNav,
@@ -64,6 +68,7 @@ public partial class MainWindow
         SettingsData.Visibility = section == "Data" ? Visibility.Visible : Visibility.Collapsed;
         SettingsStartup.Visibility = section == "Startup" ? Visibility.Visible : Visibility.Collapsed;
         SettingsWallpaper.Visibility = section == "Wallpaper" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsTodo.Visibility = section == "Todo" ? Visibility.Visible : Visibility.Collapsed;
         SettingsScroll.ScrollToTop();
         if (section == "Wallpaper")
         {

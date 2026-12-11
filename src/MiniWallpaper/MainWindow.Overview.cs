@@ -33,6 +33,8 @@ public partial class MainWindow
         OverviewClockTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
         HomePage.CurrentDate.Text = OverviewClockDate.Text;
         HomePage.CurrentTime.Text = OverviewClockTime.Text;
+        if (lastTodoDay != DateOnly.FromDateTime(now))
+            PresentTodos();
         overviewClock.Interval = TimeSpan.FromTicks(TimeSpan.TicksPerMinute - now.Ticks % TimeSpan.TicksPerMinute)
             + TimeSpan.FromMilliseconds(25);
     }
@@ -52,7 +54,6 @@ public partial class MainWindow
         {
             ActivityChart.Visibility = ActivityHeatmap.Visibility = Visibility.Collapsed;
             UsageCategorySummary.Visibility = WeeklyTrendSection.Visibility = Visibility.Collapsed;
-            DisplayCalendar(report);
             return;
         }
         DisplayUsageChart(report);

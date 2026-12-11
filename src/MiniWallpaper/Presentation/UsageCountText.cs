@@ -16,13 +16,7 @@ public sealed class UsageCountText : IMultiValueConverter
             return DependencyProperty.UnsetValue;
         if (values[0] is double share)
             return $"{share * progress:P0}";
-        if (values[0] is not TimeSpan duration)
-            return "—";
-        var shown = Scale(duration, progress);
-        if (!Equals(parameter, "Change"))
-            return UsageChart.FormatCompactDuration(shown);
-        return duration == TimeSpan.Zero ? "持平"
-            : $"{(duration > TimeSpan.Zero ? "+" : "−")}{UsageChart.FormatCompactDuration(shown.Duration())}";
+        return values[0] is TimeSpan duration ? UsageChart.FormatCompactDuration(Scale(duration, progress)) : "—";
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>

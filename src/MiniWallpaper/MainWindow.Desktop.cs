@@ -40,6 +40,7 @@ public partial class MainWindow
     {
         if (message == DestroyMessage)
         {
+            ReleaseQuickShortcut(hwnd);
             if (usageHotkeyRegistered)
                 _ = UnregisterHotKey(hwnd, UsageHotkeyId);
             UnregisterDesktopSessionNotifications(hwnd);
@@ -55,6 +56,13 @@ public partial class MainWindow
             handled = true;
             return nint.Zero;
         }
+        if (message == HotkeyMessage && wParam == QuickTodoHotkeyId)
+        {
+            if (settings.Todo.QuickAddEnabled)
+                ShowQuickTodo();
+            handled = true;
+            return nint.Zero;
+        }
         if (message == SessionChangedMessage)
         {
             OnDesktopSessionChanged(wParam);
@@ -62,7 +70,11 @@ public partial class MainWindow
                 usage.SetLocked(wParam == SessionLocked);
         }
         if (message == 0x0218 && (wParam == 4 || wParam == 18)) // WM_POWERBROADCAST suspend / automatic resume
+        {
             usage.SetSuspended(wParam == 4);
+            if (wParam == 18)
+                Dispatcher.InvokeAsync(CheckReminders);
+        }
         if (message == TrayCallbackMessage)
         {
             HandleTrayMessage(hwnd, lParam);

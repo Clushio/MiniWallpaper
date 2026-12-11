@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MiniWallpaper.Presentation;
+using MiniWallpaper.Todo;
 using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
@@ -29,6 +30,7 @@ public partial class MainWindow : Window
         settingsStore = store;
         var data = usageStore ?? new UsageStore(UsageStore.DefaultPath);
         usage = new UsageService(data);
+        todo = new TodoService(data);
         appIcons = new ApplicationIcons(Path.Combine(Path.GetDirectoryName(data.PathOnDisk)!, "Icons"));
         usage.AppUsed += appIcons.Observe;
         settings = store.Load(out var settingsNotice);
@@ -55,6 +57,10 @@ public partial class MainWindow : Window
             settings = settings with { ManagedWallpaperId = wallpaperId, VideoPath = library.VideoPath(wallpaperId) };
         InitializeComponent();
         ConfigureUsageUi();
+        ConfigureTodoPage();
+        ConfigureReminders();
+        ConfigureQuickTodo();
+        ConfigureTodoCalendar();
         ShowSettingsNotice(settingsNotice);
         InitializeStartupSetting();
         UpdatePreferencesControls();
@@ -75,6 +81,7 @@ public partial class MainWindow : Window
         mainWindowSource = HwndSource.FromHwnd(handle);
         taskbarCreatedMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
         mainWindowSource?.AddHook(HandleWindowMessage);
+        quickStatus.Text = TryRegisterQuickShortcut(settings.Todo) ?? "";
         RegisterDesktopSessionNotifications();
         RefreshTrayIcon();
         RestoreWallpaper();
@@ -138,7 +145,10 @@ public partial class MainWindow : Window
         closed = true;
         usageRefresh.Stop();
         overviewClock.Stop();
+        StopReminders();
+        quickTodoWindow?.Close();
         usage.Changed -= UsageStateChanged;
+        todo.Changed -= PresentTodos;
         usage.AppUsed -= appIcons.Observe;
         windowLifetime.Cancel();
         windowLifetime.Dispose();

@@ -16,7 +16,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var background = e.Args.Contains("--startup", StringComparer.OrdinalIgnoreCase);
+        var background = e.Args.Contains("--startup", StringComparer.OrdinalIgnoreCase)
+            || e.Args.Contains("--toast-activated", StringComparer.OrdinalIgnoreCase);
         try
         {
             activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName, out var firstInstance);

@@ -105,6 +105,16 @@ extern "C" __declspec(dllexport) void WINAPI MW_RemoveTrayIcon(HWND owner) noexc
     Shell_NotifyIconW(NIM_DELETE, &icon);
 }
 
+extern "C" __declspec(dllexport) BOOL WINAPI MW_SetTodoTrayNotice(HWND owner, PCWSTR title, PCWSTR text) noexcept
+{
+    auto icon = IconData(owner);
+    icon.uFlags = NIF_INFO;
+    icon.dwInfoFlags = NIIF_INFO | NIIF_RESPECT_QUIET_TIME;
+    wcsncpy_s(icon.szInfoTitle, title, _TRUNCATE);
+    wcsncpy_s(icon.szInfo, text, _TRUNCATE);
+    return Shell_NotifyIconW(NIM_MODIFY, &icon);
+}
+
 extern "C" __declspec(dllexport) UINT WINAPI MW_ShowUsageTrayMenu(HWND owner, BOOL allowStop, int recording) noexcept
 {
     const auto menu = CreatePopupMenu();
@@ -112,6 +122,7 @@ extern "C" __declspec(dllexport) UINT WINAPI MW_ShowUsageTrayMenu(HWND owner, BO
         return 0;
 
     AppendMenuW(menu, MF_STRING, OpenCommand, L"\u6253\u5f00 MiniWallpaper");
+    AppendMenuW(menu, MF_STRING, 5, L"\u5feb\u901f\u6dfb\u52a0\u5f85\u529e");
     const auto usageLabel = recording == 1 ? L"\u6682\u505c\u8bb0\u5f55"
         : recording == 2 ? L"\u7ee7\u7eed\u8bb0\u5f55" : L"\u5f00\u59cb\u8bb0\u5f55";
     AppendMenuW(menu, MF_STRING, 4, usageLabel);

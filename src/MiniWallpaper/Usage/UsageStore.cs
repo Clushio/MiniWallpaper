@@ -20,7 +20,7 @@ internal sealed record UsageCategory(string Id, string Name, int ColorIndex);
 internal sealed record UsageApp(string Key, string Name, string? CategoryId = null, int? IdleMinutes = null, bool Excluded = false);
 internal sealed record UsageCatalog(UsagePreferences Preferences, IReadOnlyList<UsageCategory> Categories, IReadOnlyList<UsageApp> Apps);
 
-internal sealed class UsageStore(string path)
+internal sealed partial class UsageStore(string path)
 {
     private readonly SemaphoreSlim gate = new(1, 1);
 
@@ -213,14 +213,20 @@ internal sealed class UsageStore(string path)
         try
         {
             connection.Open();
-            using var versionCommand = Create(connection, "PRAGMA user_version");
-            var version = (long)versionCommand.ExecuteScalar()!;
-            if (version == 0)
-                CreateSchema(connection);
-            if (version is 0 or 1)
-                MigratePrivacy(connection);
-            else if (version != 2)
-                throw new InvalidDataException("使用时间数据库版本较新。");
+            using (var versionCommand = Create(connection, "PRAGMA user_version"))
+            {
+                var version = (long)versionCommand.ExecuteScalar()!;
+                if (version is < 0 or > 4)
+                    throw new InvalidDataException("使用时间数据库版本较新。");
+                if (version == 0)
+                    CreateSchema(connection);
+                if (version < 2)
+                    MigratePrivacy(connection);
+                if (version < 3)
+                    MigrateTodo(connection);
+                if (version < 4)
+                    MigrateTodoReminders(connection);
+            }
             return connection;
         }
         catch

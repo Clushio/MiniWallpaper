@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using MiniWallpaper.Todo;
 
 namespace MiniWallpaper;
 
@@ -16,6 +17,7 @@ internal sealed record WallpaperSettings
     public bool PauseInFullscreen { get; init; } = true;
     public bool ReduceAnimations { get; init; }
     public bool ForceAnimations { get; init; }
+    public TodoOptions Todo { get; init; } = new();
 }
 
 internal sealed class SettingsStore(string path)
@@ -36,6 +38,7 @@ internal sealed class SettingsStore(string path)
             return saved with
             {
                 Volume = Math.Clamp(saved.Volume, 0, 100),
+                Todo = (saved.Todo ?? new()).Validated(),
                 WallpaperEnabled = saved.WallpaperEnabled && (saved.ManagedWallpaperId is not null || !string.IsNullOrWhiteSpace(saved.VideoPath)),
             };
         }
