@@ -33,6 +33,8 @@ public partial class MainWindow
         OverviewClockTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
         HomePage.CurrentDate.Text = OverviewClockDate.Text;
         HomePage.CurrentTime.Text = OverviewClockTime.Text;
+        if (lastTodoDay != DateOnly.FromDateTime(now))
+            PresentTodos();
         overviewClock.Interval = TimeSpan.FromTicks(TimeSpan.TicksPerMinute - now.Ticks % TimeSpan.TicksPerMinute)
             + TimeSpan.FromMilliseconds(25);
     }

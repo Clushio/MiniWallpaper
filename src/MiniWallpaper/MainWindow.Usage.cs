@@ -14,7 +14,7 @@ namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private enum AppPage { Home, Usage, Categories, Wallpaper, Settings }
+    private enum AppPage { Home, Usage, Todo, Categories, Wallpaper, Settings }
     private readonly UsageService usage;
     private readonly ApplicationIcons appIcons;
     private readonly DispatcherTimer usageRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
@@ -60,7 +60,7 @@ public partial class MainWindow
 
     private async Task StartUsageAsync()
     {
-        await usage.InitializeAsync();
+        await Task.WhenAll(usage.InitializeAsync(), LoadTodosAsync());
         if (!closed)
             RequestUsageRefresh();
     }
@@ -94,14 +94,20 @@ public partial class MainWindow
         }
         appPage = target;
         HomePage.Visibility = target == AppPage.Home ? Visibility.Visible : Visibility.Collapsed;
+        TodoPage.Visibility = target == AppPage.Todo ? Visibility.Visible : Visibility.Collapsed;
         UsagePage.Visibility = target == AppPage.Usage ? Visibility.Visible : Visibility.Collapsed;
         CategoriesPage.Visibility = target == AppPage.Categories ? Visibility.Visible : Visibility.Collapsed;
         WallpaperPage.Visibility = target == AppPage.Wallpaper ? Visibility.Visible : Visibility.Collapsed;
         if (target == AppPage.Usage)
             UpdateUsagePeriodLabel(UsagePeriod);
+        if (target == AppPage.Todo)
+            PresentTodos();
         if (target != AppPage.Home && InterfaceMotion.Enabled)
         {
-            FrameworkElement page = target switch { AppPage.Home => HomePage, AppPage.Usage => UsagePage, AppPage.Categories => CategoriesPage, _ => WallpaperPage };
+            FrameworkElement page = target switch
+            {
+                AppPage.Usage => UsagePage, AppPage.Todo => TodoPage, AppPage.Categories => CategoriesPage, _ => WallpaperPage,
+            };
             page.BeginAnimation(OpacityProperty, new DoubleAnimation(.8, 1, (Duration)FindResource("SurfaceTransition")));
         }
         UpdateUsageRefresh();
@@ -112,7 +118,7 @@ public partial class MainWindow
         if (!usageUiReady || closed)
             return;
         var visible = IsVisible && WindowState != WindowState.Minimized;
-        if (visible && appPage is AppPage.Home or AppPage.Usage)
+        if (visible && appPage is AppPage.Home or AppPage.Usage or AppPage.Todo)
         {
             RefreshOverviewClock();
             overviewClock.Start();

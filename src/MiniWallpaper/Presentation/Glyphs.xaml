@@ -26,6 +26,15 @@
             </GeometryDrawing>
         </DrawingBrush.Drawing>
     </DrawingBrush>
+    <DrawingBrush x:Key="Glyph.Todo" Viewbox="0,0,24,24" ViewboxUnits="Absolute" Stretch="Uniform">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Geometry="M9 11L11 13L15 9 M8 17H16 M6 3H18Q20 3 20 5V19Q20 21 18 21H6Q4 21 4 19V5Q4 3 6 3Z">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="White" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
     <DrawingBrush x:Key="Glyph.Categories" Viewbox="0,0,24,24" ViewboxUnits="Absolute" Stretch="Uniform">
         <DrawingBrush.Drawing>
             <GeometryDrawing>

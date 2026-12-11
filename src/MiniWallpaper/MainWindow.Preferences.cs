@@ -45,6 +45,7 @@ public partial class MainWindow
             var active = appPage switch
             {
                 AppPage.Home => HomePageNav,
+                AppPage.Todo => TodoPageNav,
                 AppPage.Categories => CategoriesPageNav,
                 AppPage.Wallpaper => WallpaperPageNav,
                 _ => UsagePageNav,

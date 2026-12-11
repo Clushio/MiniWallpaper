@@ -428,6 +428,14 @@
                                        Visibility="{Binding IsChecked, ElementName=RailExpand, Converter={StaticResource WhenTrue}}" />
                         </DockPanel>
                     </RadioButton>
+                    <RadioButton x:Name="TodoPageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Todo"
+                                 Margin="0,0,0,4" Click="NavigatePage" ToolTip="待办" AutomationProperties.Name="待办">
+                        <DockPanel>
+                            <Rectangle Width="18" Height="18" Margin="0,0,14,0" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                       OpacityMask="{StaticResource Glyph.Todo}" DockPanel.Dock="Left" />
+                            <TextBlock Text="待办" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </RadioButton>
                     <RadioButton x:Name="CategoriesPageNav" GroupName="AppNavigation" Style="{StaticResource RailItem}" Tag="Categories"
                                  Margin="0,0,0,4" Click="NavigatePage" ToolTip="应用分类" AutomationProperties.Name="应用分类">
                         <DockPanel>
@@ -462,6 +470,7 @@
                       Margin="0,23,-10,0" Style="{StaticResource RailExpander}" Click="ToggleNavigationRail" />
 
         <views:HomeView x:Name="HomePage" Grid.Column="1" />
+        <views:TodoView x:Name="TodoPage" Grid.Column="1" Visibility="Collapsed" />
         <ScrollViewer x:Name="UsagePage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       HorizontalContentAlignment="Stretch">
             <StackPanel Margin="32,27,32,28">
