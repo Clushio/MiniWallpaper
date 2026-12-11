@@ -73,13 +73,13 @@ public partial class MainWindow
 
     private void OpenWeekTodos(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: WeekTodoCell cell })
+        if (currentUsageReport?.Range == UsagePeriod && sender is FrameworkElement { DataContext: WeekTodoCell cell })
             ShowDateDetail(cell.Day);
     }
 
     private void OpenCalendarDay(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: CalendarCell { Day: { } day } })
+        if (currentUsageReport?.Range == UsagePeriod && sender is FrameworkElement { DataContext: CalendarCell { Day: { } day } })
             ShowDateDetail(day);
     }
 

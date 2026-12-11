@@ -80,8 +80,8 @@ public partial class TodoView : UserControl
     private void RenderMonth()
     {
         MonthLabel.Text = $"{month:yyyy 年 M 月}";
-        PreviousMonth.IsEnabled = month != DateOnly.MinValue;
-        NextMonth.IsEnabled = month != new DateOnly(9999, 12, 1);
+        PreviousMonth.IsEnabled = month > TodoDraft.FirstSupportedDate;
+        NextMonth.IsEnabled = month.Year < TodoDraft.LastSupportedDate.Year || month.Month < TodoDraft.LastSupportedDate.Month;
         var leading = ((int)month.DayOfWeek + 6) % 7;
         var count = DateTime.DaysInMonth(month.Year, month.Month);
         var pending = items.Where(item => !item.Completed && item.Draft.Date is { } date

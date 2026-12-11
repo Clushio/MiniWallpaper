@@ -1,15 +1,17 @@
 using System.Windows;
 using System.Windows.Controls;
 using MiniWallpaper.Presentation;
+using MiniWallpaper.Todo;
 using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private static readonly DateOnly EarliestPeriod = new(2000, 1, 1);
+    private static readonly DateOnly EarliestPeriod = TodoDraft.FirstSupportedDate;
     private DateOnly? usageAnchor;
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly LatestUsageDay => todo.Items.Select(item => item.Draft.Date).Max() is { } latest && latest > Today ? latest : Today;
 
     private UsageRange UsagePeriod
     {
@@ -26,7 +28,7 @@ public partial class MainWindow
 
     private void SetUsagePeriod(DateOnly date)
     {
-        usageAnchor = date >= Today ? null : date;
+        usageAnchor = date == Today ? null : date;
         RequestUsageRefresh();
     }
 
@@ -44,6 +46,8 @@ public partial class MainWindow
 
     private void StepUsagePeriod(object sender, RoutedEventArgs e)
     {
+        if (sender is Button { IsEnabled: false })
+            return;
         var direction = ReferenceEquals(sender, PreviousPeriod) ? -1 : 1;
         var first = UsagePeriod.FirstDay;
         var date = usageDays == UsageRange.MonthDays ? first.AddMonths(direction) : first.AddDays(direction * usageDays);
@@ -55,18 +59,20 @@ public partial class MainWindow
         var last = range.FirstDay.AddDays(range.Days - 1);
         UsageDate.Content = usageDays == UsageRange.MonthDays ? $"{range.FirstDay:yyyy 年 M 月}"
             : range.Days == 1 ? $"{range.FirstDay:yyyy 年 M 月 d 日}" : $"{range.FirstDay:yyyy/M/d} 至 {last:M/d}";
-        NextPeriod.IsEnabled = last < Today;
+        NextPeriod.IsEnabled = last < LatestUsageDay;
         PreviousPeriod.IsEnabled = range.FirstDay > EarliestPeriod;
     }
 
     private void PickUsagePeriod(object sender, RoutedEventArgs e)
     {
-        var today = Today;
-        var selected = usageAnchor ?? today;
+        var selected = usageAnchor ?? Today;
+        var latest = LatestUsageDay;
+        if (selected > latest)
+            latest = selected;
         var monthOnly = usageDays == UsageRange.MonthDays;
         var dialog = new PopupWindow(monthOnly ? "选择月份" : "选择日期", this, 380);
         var panel = new StackPanel();
-        var year = AddChoice("年份", Enumerable.Range(EarliestPeriod.Year, today.Year - EarliestPeriod.Year + 1).Reverse());
+        var year = AddChoice("年份", Enumerable.Range(EarliestPeriod.Year, latest.Year - EarliestPeriod.Year + 1).Reverse());
         var month = AddChoice("月份", []);
         var day = monthOnly ? null : AddChoice("日期", []);
         year.SelectedItem = selected.Year;
@@ -75,7 +81,7 @@ public partial class MainWindow
         {
             if (day is null || year.SelectedItem is not int selectedYear || month.SelectedItem is not int selectedMonth)
                 return;
-            var count = selectedYear == today.Year && selectedMonth == today.Month ? today.Day : DateTime.DaysInMonth(selectedYear, selectedMonth);
+            var count = selectedYear == latest.Year && selectedMonth == latest.Month ? latest.Day : DateTime.DaysInMonth(selectedYear, selectedMonth);
             day.ItemsSource = Enumerable.Range(1, count);
             day.SelectedItem = Math.Clamp(preferred, 1, count);
         }
@@ -84,7 +90,7 @@ public partial class MainWindow
         {
             if (year.SelectedItem is not int selectedYear)
                 return;
-            var count = selectedYear == today.Year ? today.Month : 12;
+            var count = selectedYear == latest.Year ? latest.Month : 12;
             month.ItemsSource = Enumerable.Range(1, count);
             month.SelectedItem = Math.Clamp(preferred, 1, count);
         }

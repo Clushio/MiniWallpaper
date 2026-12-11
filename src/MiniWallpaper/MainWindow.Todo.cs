@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Markup;
 using System.Windows.Media;
 using MiniWallpaper.Presentation;
@@ -62,7 +61,10 @@ public partial class MainWindow
         HomePage.TodayTasks.Present(todo.On(today).ToArray(),
             todo.Items.Count(item => !item.Completed && item.Draft.Date is null), todoError);
         if (currentUsageReport is { } report && report.Range == UsagePeriod)
+        {
             DisplayUsageTodos(report);
+            UpdateUsagePeriodLabel(report.Range);
+        }
     }
 
     private async Task<bool> SaveTodoChangeAsync(Func<Task> save, TextBlock? feedback = null)
@@ -165,6 +167,8 @@ public partial class MainWindow
     private async void ShowTodoEditor(TodoItem? item, DateOnly? date = null, Action? back = null)
     {
         var id = item?.Id ?? Guid.NewGuid();
+        if (date < TodoDraft.FirstSupportedDate)
+            date = null;
         var draft = item?.Draft ?? new("", "", date, null, null, TodoPriority.Medium);
         TextBox? focus = null;
         await PresentDrawerAsync(item is null ? "新建待办" : "待办详情", () =>
@@ -186,13 +190,12 @@ public partial class MainWindow
             {
                 Language = XmlLanguage.GetLanguage(ClockCulture.IetfLanguageTag),
                 FirstDayOfWeek = DayOfWeek.Monday,
+                DisplayDateStart = TodoDraft.FirstSupportedDate.ToDateTime(TimeOnly.MinValue),
+                DisplayDateEnd = TodoDraft.LastSupportedDate.ToDateTime(TimeOnly.MinValue),
                 SelectedDate = draft.Date?.ToDateTime(TimeOnly.MinValue),
                 DisplayDate = (draft.Date ?? Today).ToDateTime(TimeOnly.MinValue),
-                MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center,
+                Style = (Style)FindResource("TodoDateField"),
             };
-            var dateInputStyle = new Style(typeof(DatePickerTextBox), (Style)FindResource("FlatField"));
-            dateInputStyle.Setters.Add(new Setter(TextBoxBase.IsReadOnlyProperty, true));
-            scheduled.Resources.Add(typeof(DatePickerTextBox), dateInputStyle);
             AutomationProperties.SetName(scheduled, "安排日期");
             var dateLine = new DockPanel();
             var clearDate = new Button { Content = "设为未安排", Style = (Style)FindResource("FlatButton"), Margin = new(8, 0, 0, 0) };
@@ -207,14 +210,16 @@ public partial class MainWindow
             timeFields.ColumnDefinitions.Add(new());
             var start = TodoTextField("开始时间", draft.Start?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "", 5);
             var end = TodoTextField("结束时间", draft.End?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "", 5);
-            Grid.SetColumn(end, 2);
-            timeFields.Children.Add(start);
-            timeFields.Children.Add(end);
+            var startField = new StackPanel();
+            var endField = new StackPanel();
+            AddTodoField(startField, "开始时间", start);
+            AddTodoField(endField, "结束时间", end);
+            Grid.SetColumn(endField, 2);
+            timeFields.Children.Add(startField);
+            timeFields.Children.Add(endField);
             AddTodoField(body, "时间段（可选，HH:mm）", timeFields);
             AutomationProperties.SetHelpText(start, "开始时间，格式 HH:mm");
             AutomationProperties.SetHelpText(end, "结束时间，格式 HH:mm");
-            start.ToolTip = "开始时间";
-            end.ToolTip = "结束时间";
             clearDate.Click += (_, _) =>
             {
                 scheduled.SelectedDate = null;
@@ -232,6 +237,10 @@ public partial class MainWindow
             if (item?.CompletedAt is { } completed)
                 body.Children.Add(DrawerNote($"完成于 {completed.ToLocalTime():yyyy/M/d HH:mm}"));
             var feedback = TodoFeedback();
+            title.TextChanged += (_, _) => feedback.Text = "";
+            start.TextChanged += (_, _) => feedback.Text = "";
+            end.TextChanged += (_, _) => feedback.Text = "";
+            scheduled.SelectedDateChanged += (_, _) => feedback.Text = "";
             body.Children.Add(feedback);
             var actions = new WrapPanel { Margin = new(0, 10, 0, 0) };
             var save = new Button { Content = "保存", Style = (Style)FindResource("AccentButton"), Margin = new(0, 0, 8, 0) };

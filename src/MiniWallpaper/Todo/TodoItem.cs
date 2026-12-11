@@ -5,10 +5,15 @@ internal enum TodoPriority { Low, Medium, High }
 internal sealed record TodoDraft(string Title, string Description, DateOnly? Date, TimeOnly? Start, TimeOnly? End,
     TodoPriority Priority)
 {
+    internal static readonly DateOnly FirstSupportedDate = new(2000, 1, 1);
+    internal static readonly DateOnly LastSupportedDate = new(9999, 11, 30);
+
     internal string? ValidationError()
     {
         if (string.IsNullOrWhiteSpace(Title))
             return "请输入待办标题。";
+        if (Date is { } date && (date < FirstSupportedDate || date > LastSupportedDate))
+            return "请选择日历支持的日期。";
         if (Start is null && End is null)
             return null;
         if (Date is null)
