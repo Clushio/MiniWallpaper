@@ -191,7 +191,16 @@
                 </Border>
             </Grid>
 
-            <views:HomeApplications x:Name="ApplicationsSection" Margin="0,0,0,12" />
+            <Grid x:Name="ModulesSection" Margin="0,0,0,12" SizeChanged="ArrangeModules">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition x:Name="ModuleGutter" Width="12" />
+                    <ColumnDefinition x:Name="TodoColumn" Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <views:HomeApplications x:Name="ApplicationsSection" />
+                <views:HomeTodos x:Name="TodayTasks" Grid.Column="2" />
+            </Grid>
 
             <Expander Style="{StaticResource HomeExpander}" Foreground="{StaticResource SecondaryInkBrush}" Header="24 小时分布" FontWeight="SemiBold">
               <Border Style="{StaticResource DashboardCard}" Margin="0,8,0,0">

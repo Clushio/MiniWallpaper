@@ -22,7 +22,7 @@
                         <UniformGrid Columns="2" Margin="0,0,0,12">
                             <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="未安排" Tag="Unscheduled" Click="SelectFilter" />
                             <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="今天" Tag="Today" Click="SelectFilter" />
-                            <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="全部待办" Tag="All" IsChecked="True" Click="SelectFilter" />
+                            <RadioButton x:Name="AllTasks" GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="全部待办" Tag="All" IsChecked="True" Click="SelectFilter" />
                             <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="已完成" Tag="Completed" Click="SelectFilter" />
                         </UniformGrid>
                         <TextBlock x:Name="EmptyTasks" Text="暂无待办。" Style="{StaticResource SettingsHint}" />

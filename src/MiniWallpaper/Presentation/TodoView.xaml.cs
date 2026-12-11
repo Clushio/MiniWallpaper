@@ -39,6 +39,13 @@ public partial class TodoView : UserControl
     internal event Action<TodoItem>? StateRequested;
     internal event Action<DateOnly>? DateRequested;
 
+    internal void ResetFilter()
+    {
+        filter = Filter.All;
+        AllTasks.IsChecked = true;
+        TodoScroll.ScrollToTop();
+    }
+
     internal void Present(IReadOnlyList<TodoItem> tasks, DateOnly now, string? error)
     {
         if (today != now && month == new DateOnly(today.Year, today.Month, 1))

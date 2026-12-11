@@ -23,6 +23,14 @@ public partial class MainWindow
         TodoPage.CreateRequested += () => ShowTodoEditor(null);
         TodoPage.EditRequested += item => ShowTodoEditor(item);
         TodoPage.DateRequested += ShowTodoDate;
+        HomePage.TodayTasks.CreateRequested += () => ShowTodoEditor(null, Today);
+        HomePage.TodayTasks.EditRequested += item => ShowTodoEditor(item);
+        HomePage.TodayTasks.AllRequested += () =>
+        {
+            TodoPage.ResetFilter();
+            TodoPageNav.IsChecked = true;
+            SwitchPage(AppPage.Todo);
+        };
         TodoPage.StateRequested += async item =>
         {
             if (todo.Items.FirstOrDefault(task => task.Id == item.Id) is { } current
@@ -51,6 +59,8 @@ public partial class MainWindow
         var today = Today;
         lastTodoDay = today;
         TodoPage.Present(todo.Items, today, todoError);
+        HomePage.TodayTasks.Present(todo.On(today).ToArray(),
+            todo.Items.Count(item => !item.Completed && item.Draft.Date is null), todoError);
         if (currentUsageReport is { } report && report.Range == UsagePeriod)
             DisplayUsageTodos(report);
     }

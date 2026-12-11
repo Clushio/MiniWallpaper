@@ -47,6 +47,18 @@ public partial class HomeView : UserControl
         CategoryLegend.Margin = stacked ? new Thickness(0, 4, 0, 0) : new Thickness(10, 0, 0, 0);
     }
 
+    private void ArrangeModules(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged)
+            return;
+        var wide = e.NewSize.Width >= 740;
+        ModuleGutter.Width = new(wide ? 12 : 0);
+        TodoColumn.Width = wide ? new(1, GridUnitType.Star) : new(0);
+        Grid.SetColumn(TodayTasks, wide ? 2 : 0);
+        Grid.SetRow(TodayTasks, wide ? 0 : 1);
+        TodayTasks.Margin = wide ? new Thickness(0) : new Thickness(0, 12, 0, 0);
+    }
+
     private void SelectRange(object sender, RoutedEventArgs e)
     {
         if (sender is not RadioButton { Tag: string tag } || !int.TryParse(tag, out var days) || days == shownDays)
@@ -73,7 +85,7 @@ public partial class HomeView : UserControl
         BeginAnimation(AnimationProgressProperty, InterfaceMotion.Reveal(0, firstVisit ? 950 : 780));
         AnimateSection(SummarySection, firstVisit ? 440 : 250, 0, firstVisit ? 8 : 4);
         AnimateSection(ChartsSection, firstVisit ? 440 : 250, firstVisit ? 55 : 20, firstVisit ? 8 : 4);
-        AnimateSection(ApplicationsSection, firstVisit ? 440 : 250, firstVisit ? 110 : 40, firstVisit ? 8 : 4);
+        AnimateSection(ModulesSection, firstVisit ? 440 : 250, firstVisit ? 110 : 40, firstVisit ? 8 : 4);
     }
 
     internal void PlayRangeChange()
@@ -83,14 +95,14 @@ public partial class HomeView : UserControl
             return;
         BeginAnimation(RangeRevealProperty, InterfaceMotion.Reveal(.35, 480));
         AnimateSection(SummarySection, 170, 0, 0);
-        AnimateSection(ApplicationsSection, 200, 0, 0);
+        AnimateSection(ModulesSection, 200, 0, 0);
     }
 
     internal void FinishMotion()
     {
         BeginAnimation(AnimationProgressProperty, null);
         BeginAnimation(RangeRevealProperty, null);
-        foreach (var section in new FrameworkElement[] { SummarySection, ChartsSection, ApplicationsSection })
+        foreach (var section in new FrameworkElement[] { SummarySection, ChartsSection, ModulesSection })
         {
             section.BeginAnimation(OpacityProperty, null);
             section.RenderTransform = Transform.Identity;
