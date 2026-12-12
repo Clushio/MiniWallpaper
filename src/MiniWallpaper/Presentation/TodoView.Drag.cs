@@ -22,6 +22,7 @@ public partial class TodoView
             {
                 DragCard.Visibility = Visibility.Collapsed;
                 StopHover();
+                timeline.StopScrolling();
             }
         };
         TaskPanel.AllowDrop = true;
@@ -58,6 +59,12 @@ public partial class TodoView
         }
         Canvas.SetLeft(DragCard, Math.Max(0, p.X + 234 < ActualWidth ? p.X + 14 : p.X - 234));
         Canvas.SetTop(DragCard, Math.Max(0, p.Y + 76 < ActualHeight ? p.Y + 14 : p.Y - 72));
+        if (TimelineHost.IsVisible && !state.Item.Completed)
+            timeline.FollowEdge(e);
+        if (monthOrigin is null && !new Rect(TaskPanel.RenderSize).Contains(e.GetPosition(TaskPanel)))
+            DragHint.Text = calendarMode == CalendarMode.Month ? "悬停 3 秒进入周视图" : "拖到目标时段";
+        if (TodoScroll.ScrollableHeight > 0 && (p.Y < 25 || p.Y > ActualHeight - 25))
+            TodoScroll.ScrollToVerticalOffset(TodoScroll.VerticalOffset + (p.Y < 25 ? -14 : 14));
         if (hoveredDate is { } button && !new Rect(button.RenderSize).Contains(e.GetPosition(button)))
             StopHover();
     }

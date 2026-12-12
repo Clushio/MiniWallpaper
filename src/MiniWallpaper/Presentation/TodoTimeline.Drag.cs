@@ -35,9 +35,22 @@ internal sealed partial class TodoTimeline
         });
     }
 
-    private void AutoScroll(double y, Action update)
+    internal FrameworkElement? ViewportHost { get; init; }
+
+    internal void FollowEdge(DragEventArgs e)
+    {
+        var p = e.GetPosition(vertical);
+        if (p.X < Gutter || p.X > vertical.ActualWidth || p.Y < -16 || p.Y > vertical.ActualHeight + 75)
+            StopScrolling();
+        else if (p.Y < 0 || p.Y >= vertical.ViewportHeight)
+            AutoScroll(p.Y, null);
+    }
+
+    private void AutoScroll(double y, Action? update)
     {
         var viewport = Math.Min(vertical.ViewportHeight, vertical.ActualHeight);
+        if (ViewportHost is { IsVisible: true } host)
+            viewport = Math.Min(viewport, host.ActualHeight - vertical.TranslatePoint(new Point(), host).Y);
         var edge = Math.Min(42, viewport / 4);
         var distance = y < edge ? y - edge : Math.Max(0, y - viewport + edge);
         scrollSpeed = Math.Clamp(distance * .38, -17, 17);
