@@ -1,5 +1,10 @@
 namespace MiniWallpaper.Todo;
 
+internal sealed record TodoLabel(string Id, string Name, int? Color)
+{
+    internal bool IsTag => Color is null;
+}
+
 internal enum TodoPriority { Low, Medium, High }
 
 internal sealed record TodoDraft(string Title, string Description, DateOnly? Date, TimeOnly? Start, TimeOnly? End,
@@ -7,6 +12,8 @@ internal sealed record TodoDraft(string Title, string Description, DateOnly? Dat
 {
     internal static readonly DateOnly FirstSupportedDate = new(2000, 1, 1);
     internal static readonly DateOnly LastSupportedDate = new(9999, 11, 30);
+    public string? CategoryId { get; init; }
+    public string[] TagIds { get; init; } = [];
     internal int? ReminderOffset { get; init; }
 
     internal string? ValidationError()

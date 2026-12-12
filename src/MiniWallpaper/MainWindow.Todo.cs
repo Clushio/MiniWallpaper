@@ -52,7 +52,7 @@ public partial class MainWindow
         lastTodoDay = today;
         overdueCount = todo.Items.Count(item => item.IsOverdue(DateTime.Now));
         PruneReminders();
-        TodoPage.Present(todo.Items, today, todoError);
+        TodoPage.Present(todo.Items, today, todoError, todo.Labels);
         HomePage.TodayTasks.Present(todo.On(today).ToArray(),
             todo.Items.Count(item => !item.Completed && item.Draft.Date is null), overdueCount, todoError);
         if (currentUsageReport is { } report && report.Range == UsagePeriod)
@@ -196,6 +196,7 @@ public partial class MainWindow
             var offset = TodoChoice("开始前提醒", new[] { "使用默认设置" }.Concat(TodoOptions.ReminderOffsets.Select(ReminderOffsetLabel)),
                 draft.ReminderOffset is int minutes ? Array.IndexOf(TodoOptions.ReminderOffsets, minutes) + 1 : 0);
             AddTodoField(body, "开始前提醒", offset);
+            var labels = AddTodoLabels(body, draft);
             if (item?.CompletedAt is { } completed)
                 body.Children.Add(DrawerNote($"完成于 {completed.ToLocalTime():yyyy/M/d HH:mm}"));
             else if (item?.IsOverdue(DateTime.Now) == true)
@@ -243,6 +244,7 @@ public partial class MainWindow
                 var updated = new TodoDraft(title.Text, description.Text,
                     schedule.Date, first, last, (TodoPriority)priority.SelectedIndex)
                 {
+                    CategoryId = labels.Category, TagIds = [.. labels.Tags],
                     ReminderOffset = offset.SelectedIndex > 0 ? TodoOptions.ReminderOffsets[offset.SelectedIndex - 1] : null,
                 };
                 if (updated.ValidationError() is { } validation)

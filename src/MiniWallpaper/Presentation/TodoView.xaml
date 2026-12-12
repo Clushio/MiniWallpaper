@@ -43,7 +43,7 @@
                                                     <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Fill="{Binding Accent}" Margin="2,5,9,0" VerticalAlignment="Top" />
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource SettingsHint}" Margin="0,3,0,0" />
+                                                        <TextBlock Text="{Binding Subtitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource SettingsHint}" Margin="0,3,0,0" />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Button>

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Globalization;
 using MiniWallpaper.Todo;
+using MiniWallpaper.Usage;
 
 namespace MiniWallpaper.Presentation;
 
@@ -17,6 +18,7 @@ public partial class TodoView : UserControl
     private DateOnly Month => new(selectedDate.Year, selectedDate.Month, 1);
     private readonly TodoTimeline timeline = new();
     private TodoOptions calendarOptions = new();
+    private Dictionary<string, TodoLabel> labels = [];
     private IReadOnlyList<TodoItem> items = [];
 
     private sealed record TaskRow(TodoItem Item, string Subtitle, Brush Accent)
@@ -77,8 +79,9 @@ public partial class TodoView : UserControl
         TodoScroll.ScrollToTop();
     }
 
-    internal void Present(IReadOnlyList<TodoItem> tasks, DateOnly now, string? error)
+    internal void Present(IReadOnlyList<TodoItem> tasks, DateOnly now, string? error, TodoLabel[] taskLabels)
     {
+        labels = taskLabels.ToDictionary(label => label.Id);
         if (selectedDate == today)
             selectedDate = now;
         items = tasks;
@@ -111,7 +114,14 @@ public partial class TodoView : UserControl
             var subtitle = item.CompletedAt is { } completed
                 ? $"完成于 {completed.ToLocalTime():M/d HH:mm}"
                 : item.Draft.Date is { } date ? $"{(overdue ? "逾期　" : "")}{date:M/d}　{TimeLabel(item.Draft)}" : "未安排";
-            return new TaskRow(item, subtitle, overdue ? (Brush)FindResource("WarningInkBrush") : PriorityBrush(item.Draft.Priority));
+            var category = labels.GetValueOrDefault(item.Draft.CategoryId ?? "");
+            if (category is not null)
+                subtitle += "   " + category.Name;
+            foreach (var tag in item.Draft.TagIds)
+                if (labels.TryGetValue(tag, out var label))
+                    subtitle += "   #" + label.Name;
+            var accent = category?.Color is int color ? UsageChart.ColorAt(color) : PriorityBrush(item.Draft.Priority);
+            return new TaskRow(item, subtitle, overdue ? (Brush)FindResource("WarningInkBrush") : accent);
         }).ToArray();
         if (!TaskRows.Items.Cast<TaskRow>().SequenceEqual(rows))
             TaskRows.ItemsSource = rows;

@@ -12,12 +12,19 @@ internal sealed partial class UsageStore
             return [];
 
         using var connection = Open();
+        return ReadTodos(connection);
+    });
+
+    private static List<TodoItem> ReadTodos(SqliteConnection connection, SqliteTransaction? tx = null, string? only = null)
+    {
         using var command = Create(connection, """
             SELECT id, title, description, scheduled_day, start_minute, end_minute, priority,
-                created_ticks, updated_ticks, completed_ticks, reminder_offset, snooze_ticks, last_reminder_ticks, archived_ticks
-            FROM TodoItems
+                created_ticks, updated_ticks, completed_ticks, reminder_offset, snooze_ticks, last_reminder_ticks, archived_ticks,
+                category_id, (SELECT group_concat(tag_id) FROM TodoItemTags WHERE item_id=TodoItems.id)
+            FROM TodoItems WHERE $only IS NULL OR id=$only
             ORDER BY scheduled_day IS NULL, scheduled_day, start_minute IS NULL, start_minute, created_ticks DESC, id
-            """);
+            """, ("$only", only));
+        command.Transaction = tx;
         using var reader = command.ExecuteReader();
         var items = new List<TodoItem>();
         while (reader.Read())
@@ -26,6 +33,8 @@ internal sealed partial class UsageStore
                 reader.IsDBNull(3) ? null : DateOnly.FromDayNumber(reader.GetInt32(3)),
                 ReadTime(reader, 4), ReadTime(reader, 5), (TodoPriority)reader.GetInt32(6))
             {
+                CategoryId = reader.IsDBNull(14) ? null : reader.GetString(14),
+                TagIds = reader.IsDBNull(15) ? [] : reader.GetString(15).Split(','),
                 ReminderOffset = reader.IsDBNull(10) ? null : reader.GetInt32(10),
             };
             items.Add(new(Guid.ParseExact(reader.GetString(0), "N"), draft,
@@ -38,23 +47,36 @@ internal sealed partial class UsageStore
             });
         }
         return items;
-    });
+    }
 
     internal Task SaveTodoAsync(Guid id, TodoDraft draft, DateTimeOffset now) => WriteAsync(connection =>
+    {
+        using var tx = connection.BeginTransaction();
+        WriteTodo(connection, tx, id, draft, now);
+        tx.Commit();
+    });
+
+    private static void WriteTodo(SqliteConnection connection, SqliteTransaction tx, Guid id, TodoDraft draft, DateTimeOffset now)
+    {
         Execute(connection, """
-            INSERT INTO TodoItems(id, title, description, scheduled_day, start_minute, end_minute, priority, created_ticks, updated_ticks, reminder_offset)
-            VALUES($id, $title, $description, $day, $start, $end, $priority, $now, $now, $offset)
+            INSERT INTO TodoItems(id, title, description, scheduled_day, start_minute, end_minute, priority, created_ticks, updated_ticks, reminder_offset, category_id)
+            VALUES($id, $title, $description, $day, $start, $end, $priority, $now, $now, $offset, $category)
             ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description,
                 scheduled_day=excluded.scheduled_day, start_minute=excluded.start_minute,
                 end_minute=excluded.end_minute, priority=excluded.priority, updated_ticks=excluded.updated_ticks,
-                reminder_offset=excluded.reminder_offset,
+                reminder_offset=excluded.reminder_offset, category_id=excluded.category_id,
                 snooze_ticks=CASE WHEN scheduled_day IS NOT $day OR start_minute IS NOT $start OR end_minute IS NOT $end
                     OR reminder_offset IS NOT $offset THEN NULL ELSE snooze_ticks END,
                 last_reminder_ticks=CASE WHEN scheduled_day IS NOT $day OR start_minute IS NOT $start OR end_minute IS NOT $end
                     OR reminder_offset IS NOT $offset THEN NULL ELSE last_reminder_ticks END
-            """, null, ("$id", id.ToString("N")), ("$title", draft.Title.Trim()), ("$description", draft.Description.Trim()),
+            """, tx, ("$category", draft.CategoryId), ("$id", id.ToString("N")), ("$title", draft.Title.Trim()), ("$description", draft.Description.Trim()),
             ("$day", draft.Date?.DayNumber), ("$start", Minutes(draft.Start)), ("$end", Minutes(draft.End)),
-            ("$priority", (int)draft.Priority), ("$now", now.UtcTicks), ("$offset", draft.ReminderOffset)));
+            ("$priority", (int)draft.Priority), ("$now", now.UtcTicks), ("$offset", draft.ReminderOffset));
+        Execute(connection, "DELETE FROM TodoItemTags WHERE item_id=$id", tx, ("$id", id.ToString("N")));
+        foreach (var tag in draft.TagIds.Distinct())
+            Execute(connection, "INSERT INTO TodoItemTags(item_id,tag_id) VALUES($id,$tag)", tx,
+                ("$id", id.ToString("N")), ("$tag", tag));
+    }
 
     internal Task SetTodoCompletedAsync(Guid id, bool completed, DateTimeOffset now) => WriteAsync(connection =>
         Execute(connection, """

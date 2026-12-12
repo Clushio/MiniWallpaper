@@ -7,7 +7,10 @@ internal sealed class TodoService(UsageStore store)
     private readonly SemaphoreSlim gate = new(1, 1);
 
     internal IReadOnlyList<TodoItem> Items { get; private set; } = [];
+    internal TodoLabel[] Labels { get; private set; } = [];
     internal event Action? Changed;
+    internal Task SaveLabelAsync(TodoLabel label) => RefreshAsync(() => store.SaveLabelAsync(label));
+    internal Task DeleteLabelAsync(TodoLabel label) => RefreshAsync(() => store.DeleteLabelAsync(label));
 
     internal Task LoadAsync() => RefreshAsync();
 
@@ -55,6 +58,7 @@ internal sealed class TodoService(UsageStore store)
         {
             if (write is not null)
                 await write();
+            Labels = await store.ReadLabelsAsync();
             Items = await store.ReadTodosAsync();
         }
         finally

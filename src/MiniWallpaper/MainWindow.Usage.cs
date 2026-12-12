@@ -399,14 +399,20 @@ public partial class MainWindow
         ManageCategoryChoice.SelectedValue = updated.Id;
     }
 
-    private (string Name, int Color)? PromptCategorySettings(UsageCategory? category)
+    private (string Name, int Color)? PromptCategorySettings(UsageCategory? category) =>
+        PromptLabel(this, category?.Name, category?.ColorIndex, false, usage.Categories
+            .Where(item => item.Id != category?.Id).Select(item => (item.Name, item.ColorIndex)));
+
+    private (string Name, int Color)? PromptLabel(Window owner, string? original, int? color, bool tag,
+        IEnumerable<(string Name, int ColorIndex)> existing)
     {
-        var dialog = new PopupWindow(category is null ? "新建分类" : "编辑分类", this, 380);
+        var kind = tag ? "标签" : "分类";
+        var dialog = new PopupWindow((original is null ? "新建" : "编辑") + kind, owner, 380);
         var body = new StackPanel();
-        var name = new TextBox { Style = (Style)FindResource("FlatField"), Text = category?.Name ?? "", MaxLength = 45 };
-        body.Children.Add(CategoryLabel("分类名称"));
+        var name = new TextBox { Style = (Style)FindResource("FlatField"), Text = original ?? "", MaxLength = 45 };
+        body.Children.Add(CategoryLabel(kind + "名称"));
         body.Children.Add(name);
-        body.Children.Add(CategoryLabel("分类颜色"));
+        if (!tag) body.Children.Add(CategoryLabel("分类颜色"));
         var palette = new ComboBox { Style = (Style)FindResource("UsageCombo") };
         var colors = new[] { "蓝色", "薄荷绿", "珊瑚红", "橙色", "紫色", "青色", "粉色", "黄绿色" };
         for (var index = 0; index < UsageChart.PaletteSize; index++)
@@ -416,11 +422,11 @@ public partial class MainWindow
             row.Children.Add(new TextBlock { Text = colors[index] });
             palette.Items.Add(new ComboBoxItem { Content = row, Tag = index, ToolTip = colors[index] });
         }
-        var occupied = usage.Categories.ToLookup(item => (int)((uint)item.ColorIndex % (uint)UsageChart.PaletteSize));
-        palette.SelectedIndex = category is null
+        var occupied = existing.ToLookup(item => (int)((uint)item.ColorIndex % (uint)UsageChart.PaletteSize));
+        palette.SelectedIndex = color is null
             ? Enumerable.Range(0, UsageChart.PaletteSize).MinBy(index => occupied[index].Count())
-            : (int)((uint)category.ColorIndex % (uint)UsageChart.PaletteSize);
-        body.Children.Add(palette);
+            : (int)((uint)color.Value % (uint)UsageChart.PaletteSize);
+        if (!tag) body.Children.Add(palette);
         var validation = CategoryLabel("");
         validation.Foreground = (Brush)FindResource("DangerInkBrush");
         body.Children.Add(validation);
@@ -440,9 +446,9 @@ public partial class MainWindow
         void Validate()
         {
             var text = name.Text.Trim();
-            var duplicate = text == "未分类" || usage.Categories.Any(item => item.Id != category?.Id
-                && string.Equals(text, item.Name, StringComparison.OrdinalIgnoreCase));
-            validation.Text = duplicate ? "此名称已用于其他分类。" : "";
+            var duplicate = (!tag && text == "未分类") || existing.Any(item =>
+                string.Equals(text, item.Name, StringComparison.OrdinalIgnoreCase));
+            validation.Text = duplicate ? $"此名称已用于其他{kind}。" : "";
             dialog.AcceptButton.IsEnabled = text.Length > 0 && !duplicate;
         }
     }
