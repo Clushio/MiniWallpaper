@@ -1,12 +1,10 @@
 using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using MiniWallpaper.Usage;
 using MiniWallpaper.Presentation;
 
@@ -470,35 +468,6 @@ public partial class MainWindow
         };
         if (row is not null && !usage.Busy)
             ShowApplicationDetail(row.App, appPage == AppPage.Usage ? UsagePeriod : null);
-    }
-
-    private async void ExportUsage(object sender, RoutedEventArgs e)
-    {
-        var picker = new SaveFileDialog
-        {
-            Title = "导出近 7 天使用时间", Filter = "CSV 文件|*.csv", AddExtension = true,
-            FileName = $"MiniWallpaper-使用时间-{DateTime.Today:yyyy-MM-dd}.csv",
-        };
-        if (picker.ShowDialog(Window.GetWindow((DependencyObject)sender) ?? this) != true)
-            return;
-        try
-        {
-            var report = await usage.ReadReportAsync(7, DateTimeOffset.UtcNow, TimeZoneInfo.Local);
-            var text = new StringBuilder("日期,应用,分类,秒数\r\n");
-            foreach (var row in report.Days)
-                text.Append(CultureInfo.InvariantCulture, $"{row.Date:yyyy-MM-dd},{Csv(row.App.Name)},{Csv(row.Category?.Name ?? "未分类")},{row.Duration.TotalSeconds:F3}\r\n");
-            await File.WriteAllTextAsync(picker.FileName, text.ToString(), new UTF8Encoding(true));
-            UsageDataStatus.Text = "已导出近 7 天使用时间。";
-        }
-        catch (Exception error) when (UsageService.IsStorageError(error)) { UsageDataStatus.Text = "无法导出使用时间。"; }
-    }
-
-    private static string Csv(string value)
-    {
-        var first = value.TrimStart();
-        if (first.Length > 0 && first[0] is '=' or '+' or '-' or '@')
-            value = "'" + value;
-        return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 
     private async void ClearUsageHistory(object sender, RoutedEventArgs e)

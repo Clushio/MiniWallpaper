@@ -886,7 +886,7 @@
                             <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="导出 CSV" Click="ExportUsage" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,10,0">
                                 <TextBlock Text="导出使用记录" Style="{StaticResource SettingsLabel}" />
-                                <TextBlock Text="导出最近 7 天的应用使用时长。" Style="{StaticResource SettingsHint}" />
+                                <TextBlock Text="按天和应用汇总，可选日期范围或全部历史。" Style="{StaticResource SettingsHint}" />
                             </StackPanel>
                         </DockPanel>
                         <Border Height="1" Background="{StaticResource DividerBrush}" />
