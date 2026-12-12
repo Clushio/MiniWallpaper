@@ -94,5 +94,20 @@ internal static class ManagementChecks
         var ordered = TodoQuery.Sort(tasks.Items, TodoSort.Manual).Select(task => task.Id).ToList();
         Program.Check(ordered.IndexOf(march.Id) + 1 == ordered.IndexOf(edit) && ordered.Distinct().Count() == tasks.Items.Count
             && !TodoQuery.Sort(tasks.Items, TodoSort.State).First().Completed, "manual moves after a target do not duplicate tasks and state sorting puts active tasks first");
+        await tasks.ArchiveAsync(id);
+        var json = Path.ChangeExtension(path, "json");
+        var csv = Path.ChangeExtension(path, "csv");
+        var now = DateTimeOffset.Now;
+        DataExport.Tasks(json, true, null, tasks.Items, tasks.Labels, now);
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(json));
+        var exported = document.RootElement.GetProperty("tasks").EnumerateArray().ToArray();
+        Program.Check(exported.Length == tasks.Items.Count && exported.Any(task => task.GetProperty("status").GetString() == "已归档")
+            && exported.Any(task => task.GetProperty("status").GetString() == "已跳过")
+            && exported.Any(task => task.GetProperty("series").ValueKind == System.Text.Json.JsonValueKind.Object
+                && task.GetProperty("draft").GetProperty("steps").GetArrayLength() == 1),
+            "Todo JSON preserves series, steps, active items and archived or skipped history");
+        var count = DataExport.Tasks(csv, false, new(date, date), tasks.Items, tasks.Labels, now);
+        Program.Check(count == tasks.On(date).Count() && File.ReadAllText(csv).Contains("[x] 摘要修订")
+            && File.ReadAllText(csv).Contains("已归档"), "Todo CSV filters by inclusive schedule date and includes checklist state");
     }
 }

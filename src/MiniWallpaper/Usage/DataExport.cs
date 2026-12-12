@@ -1,4 +1,7 @@
 using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using MiniWallpaper.Todo;
 using System.Text;
 
 namespace MiniWallpaper.Usage;
@@ -41,6 +44,62 @@ internal static class DataExport
         foreach (var row in rows)
             writer.WriteLine(FormattableString.Invariant($"{row.Date:yyyy-MM-dd},{Csv(row.App.Name)},{Csv(row.Category?.Name ?? "未分类")},{row.Duration.TotalSeconds:F3}"));
     });
+
+    internal static int Tasks(string path, bool json, ExportRange? range, IReadOnlyList<TodoItem> items,
+        IReadOnlyList<TodoLabel> labels, DateTimeOffset now)
+    {
+        var selected = items.Where(item => range is null ||
+            range.Includes(item.Draft.Date ?? DateOnly.FromDateTime(item.CreatedAt.LocalDateTime))).ToArray();
+        var lookup = labels.ToDictionary(label => label.Id);
+        TodoLabel? Category(TodoItem item) => lookup.GetValueOrDefault(item.Draft.CategoryId ?? "");
+        IEnumerable<TodoLabel> Tags(TodoItem item) => item.Draft.TagIds.Where(lookup.ContainsKey).Select(id => lookup[id]);
+        string Status(TodoItem item) => item.SkippedAt.HasValue ? "已跳过" : item.InArchive(now) ? "已归档"
+            : item.Completed ? "已完成" : "待完成";
+        Write(path, stream =>
+        {
+            if (json)
+            {
+                var options = new JsonSerializerOptions
+                {
+                    WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All),
+                    Converters = { new JsonStringEnumConverter() },
+                };
+                var tasks = selected.Select(item => new
+                {
+                    item.Id, Status = Status(item), item.CompletedAt, item.ArchivedAt, item.SkippedAt,
+                    item.CreatedAt, item.UpdatedAt, item.LastReminderAt, item.SnoozeUntil,
+                    item.Draft, item.Series, item.Position,
+                    Category = Category(item), Tags = Tags(item),
+                });
+                JsonSerializer.Serialize(stream, new { Format = 1, ExportedAt = now, Range = range, Tasks = tasks }, options);
+                return;
+            }
+
+            using var writer = new StreamWriter(stream, new UTF8Encoding(true));
+            writer.WriteLine("任务ID,标题,描述,状态,优先级,安排日期,开始,结束,分类,标签,重复规则,系列ID,原定日期,进度,子任务,创建时间,完成时间,归档时间,跳过时间,更新时间,提前提醒分钟,手动顺序");
+            foreach (var item in selected)
+            {
+                var draft = item.Draft;
+                var priority = draft.Priority switch { TodoPriority.High => "高", TodoPriority.Medium => "中", _ => "低" };
+                string[] fields =
+                [
+                    item.Id.ToString("N"), draft.Title, draft.Description, Status(item), priority,
+                    $"{draft.Date:yyyy-MM-dd}", $"{draft.Start:HH:mm}", $"{draft.End:HH:mm}", Category(item)?.Name ?? "未分类",
+                    string.Join("、", Tags(item).Select(tag => tag.Name)), item.Series?.Rule.Label ?? "不重复",
+                    item.Series?.Id ?? "", $"{item.Series?.Occurrence:yyyy-MM-dd}", draft.Progress,
+                    string.Join("\n", draft.Steps.Select(step => (step.Done ? "[x] " : "[ ] ") + step.Title)),
+                    Stamp(item.CreatedAt), Stamp(item.CompletedAt), Stamp(item.ArchivedAt), Stamp(item.SkippedAt), Stamp(item.UpdatedAt),
+                    draft.ReminderOffset switch { null => "默认", -1 => "关闭", var minutes => minutes.Value.ToString() },
+                    item.Position?.ToString() ?? "",
+                ];
+                writer.WriteLine(string.Join(",", fields.Select(Csv)));
+            }
+        });
+        return selected.Length;
+
+        static string Stamp(DateTimeOffset? value) => value?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz") ?? "";
+    }
 
     private static string Csv(string value)
     {

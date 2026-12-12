@@ -25,6 +25,24 @@ public partial class MainWindow
         }
     }
 
+    private async void ExportTasks(object sender, RoutedEventArgs e)
+    {
+        if (ChooseExport("待办", 3) is not { } output)
+            return;
+        try
+        {
+            await todo.LoadAsync();
+            var tasks = todo.Items;
+            var labels = todo.Labels;
+            var count = await Task.Run(() => DataExport.Tasks(output.Path, output.Json, output.Range, tasks, labels, DateTimeOffset.Now));
+            UsageDataStatus.Text = $"已导出 {count} 项待办。";
+        }
+        catch (Exception error) when (UsageService.IsStorageError(error))
+        {
+            UsageDataStatus.Text = "无法导出待办，请检查文件位置和权限。";
+        }
+    }
+
     private (string Path, ExportRange? Range, bool Json)? ChooseExport(string name, int initial)
     {
         var owner = (Window?)settingsWindow ?? this;
@@ -40,7 +58,13 @@ public partial class MainWindow
         AddTodoField(custom, "结束日期（含当天）", end);
         range.SelectionChanged += (_, _) => custom.Visibility = range.SelectedIndex == 4 ? Visibility.Visible : Visibility.Collapsed;
         body.Children.Add(custom);
-        var json = false;
+        ComboBox? format = null;
+        if (name == "待办")
+        {
+            format = TodoChoice("导出格式", ["JSON · 完整结构", "CSV · Excel 表格"], 0);
+            AddTodoField(body, "文件格式", format);
+            body.Children.Add(DrawerNote("按安排日期筛选，未安排的待办按创建日期筛选。包含已完成、已跳过和归档事项。"));
+        }
         var feedback = TodoFeedback();
         body.Children.Add(feedback);
         popup.SetActions("选择文件…");
@@ -56,6 +80,7 @@ public partial class MainWindow
         };
         if (popup.ShowDialog() != true)
             return null;
+        var json = format?.SelectedIndex == 0;
         var extension = json ? ".json" : ".csv";
         var picker = new SaveFileDialog
         {

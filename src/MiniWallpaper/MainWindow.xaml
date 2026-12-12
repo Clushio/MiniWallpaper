@@ -891,6 +891,14 @@
                         </DockPanel>
                         <Border Height="1" Background="{StaticResource DividerBrush}" />
                         <DockPanel Style="{StaticResource SettingsRow}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="导出待办…" Click="ExportTasks" VerticalAlignment="Center" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="导出待办" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="支持 JSON 和 CSV，包含完成与归档历史。" Style="{StaticResource SettingsHint}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
                             <Button DockPanel.Dock="Right" Style="{StaticResource DangerButton}" Content="清除记录…" Click="ClearUsageHistory" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,10,0">
                                 <TextBlock Text="清除使用记录" Style="{StaticResource SettingsLabel}" />
