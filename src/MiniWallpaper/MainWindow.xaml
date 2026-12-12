@@ -760,7 +760,7 @@
                                 <TextBlock Text="记录与隐私" />
                             </StackPanel>
                         </RadioButton>
-                    <RadioButton GroupName="SettingsNavigation" Tag="Data" Style="{StaticResource UsageNav}" Click="ChangeSettingsSection" AutomationProperties.Name="数据管理">
+                    <RadioButton x:Name="DataNav" GroupName="SettingsNavigation" Tag="Data" Style="{StaticResource UsageNav}" Click="ChangeSettingsSection" AutomationProperties.Name="数据管理">
                             <StackPanel Orientation="Horizontal">
                                 <Rectangle Width="15" Height="15" Margin="0,0,7,0" Fill="{StaticResource SecondaryInkBrush}" OpacityMask="{StaticResource Glyph.Data}" />
                                 <TextBlock Text="数据管理" />
@@ -878,6 +878,25 @@
                     </StackPanel>
                     <StackPanel x:Name="SettingsData" Visibility="Collapsed">
                         <TextBlock Text="数据管理" Style="{StaticResource SettingsHeading}" />
+                        <TextBlock x:Name="UsageDataStatus" Style="{StaticResource SettingsHint}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                        <StackPanel x:Name="BackupControls" Margin="0,5,0,12">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="立即备份" Click="BackupNow" Margin="6,0,0,0" />
+                                <Button x:Name="BackupSchedule" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="自动备份" Click="BackupOptionsClicked" />
+                                <TextBlock Text="备份与恢复" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Text="包含使用记录、待办和设置，壁纸视频单独保留。" Style="{StaticResource SettingsHint}" Margin="0,5,0,8" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="更改位置" Click="ChooseBackupDirectory" Margin="6,0,0,0" />
+                                <TextBox x:Name="BackupPath" Style="{StaticResource FlatField}" IsReadOnly="True" AutomationProperties.Name="备份位置" />
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,4">
+                                <Button x:Name="RestoreSelected" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="恢复…" Click="RestoreBackup" Margin="6,0,0,0" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="浏览…" ToolTip="选择其他备份文件" Click="RestoreBackup" Margin="6,0,0,0" />
+                                <ComboBox x:Name="BackupList" Style="{StaticResource UsageCombo}" SelectionChanged="SelectBackup" AutomationProperties.Name="备份时间和类型" />
+                            </DockPanel>
+                            <TextBlock x:Name="BackupFile" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Style="{StaticResource SettingsHint}" />
+                        </StackPanel>
                         <TextBlock Text="使用记录位置" Style="{StaticResource SettingsLabel}" />
                         <TextBox x:Name="UsageDataPath" Style="{StaticResource FlatField}" IsReadOnly="True" Margin="0,7,0,12"
                                  AutomationProperties.Name="使用记录保存位置" />
@@ -905,7 +924,6 @@
                                 <TextBlock Text="保留应用分类和记录设置。" Style="{StaticResource SettingsHint}" />
                             </StackPanel>
                         </DockPanel>
-                        <TextBlock x:Name="UsageDataStatus" Style="{StaticResource SettingsHint}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                     <StackPanel x:Name="SettingsStartup" Visibility="Collapsed">
                         <TextBlock Text="常规与启动" Style="{StaticResource SettingsHeading}" />

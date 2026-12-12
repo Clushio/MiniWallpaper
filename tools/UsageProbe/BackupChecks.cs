@@ -49,6 +49,24 @@ internal static class BackupChecks
         catch (InvalidDataException) { }
         Program.Check((await store.ReadTodosAsync()).Count == 0 && File.ReadAllText(store.SettingsFile) == "{}",
             "a corrupt backup is rejected without touching the live files");
+        using (var stage = await store.PrepareRestoreAsync(snapshot.FileName))
+        using (var blocker = new SqliteConnection($"Data Source={db};Pooling=False"))
+        {
+            blocker.Open();
+            using var transaction = blocker.BeginTransaction(deferred: false);
+            var restore = store.RestoreAsync(stage);
+            if (await Task.WhenAny(restore, Task.Delay(TimeSpan.FromSeconds(12))) != restore)
+            {
+                transaction.Rollback();
+                await restore;
+                throw new Exception("Restore was supposed to reject a busy database");
+            }
+            try { await restore; throw new Exception("Overwrote a locked database"); }
+            catch (SqliteException) { }
+            transaction.Rollback();
+        }
+        Program.Check((await store.ReadTodosAsync()).Count == 0 && File.ReadAllText(store.SettingsFile) == "{}",
+            "the original settings and rows survive a write lock during restore");
         BackupEntry before;
         using (var stage = await store.PrepareRestoreAsync(snapshot.FileName))
             before = await store.RestoreAsync(stage);
@@ -63,6 +81,10 @@ internal static class BackupChecks
         for (var n = 0; n < 4; n++)
             await store.BackupAsync(BackupKind.Automatic, 2);
         var backups = UsageStore.ListBackups(store.Backups);
+        var latest = backups.First(entry => entry.Kind == BackupKind.Automatic);
+        var options = new BackupOptions(IntervalDays: 7);
+        Program.Check(!options.IsDue(backups, latest.Created.AddDays(6)) && options.IsDue(backups, latest.Created.AddDays(7))
+            && !new BackupOptions().IsDue([], DateTimeOffset.Now), "an overdue schedule catches up once and disabled backups stay off");
         Program.Check(backups.Count(entry => entry.Kind == BackupKind.Automatic) == 2 && File.Exists(snapshot.FileName)
             && File.Exists(before.FileName), "automatic retention keeps manual and safety snapshots");
     }

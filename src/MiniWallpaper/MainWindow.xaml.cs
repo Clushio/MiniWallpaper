@@ -28,7 +28,8 @@ public partial class MainWindow : Window
     internal MainWindow(SettingsStore store, WallpaperLibrary? overrideLibrary, UsageStore? usageStore = null)
     {
         settingsStore = store;
-        var data = usageStore ?? new UsageStore(UsageStore.DefaultPath);
+        libraryOverride = overrideLibrary;
+        data = usageStore ?? new UsageStore(UsageStore.DefaultPath);
         data.SettingsFile = store.PathOnDisk;
         usage = new UsageService(data);
         todo = new TodoService(data);
@@ -58,6 +59,7 @@ public partial class MainWindow : Window
             settings = settings with { ManagedWallpaperId = wallpaperId, VideoPath = library.VideoPath(wallpaperId) };
         InitializeComponent();
         ConfigureUsageUi();
+        ConfigureBackups();
         ConfigureTodoPage();
         ConfigureReminders();
         ConfigureQuickTodo();
@@ -144,6 +146,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
+        backupTimer.Stop();
         usageRefresh.Stop();
         overviewClock.Stop();
         StopReminders();

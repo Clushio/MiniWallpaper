@@ -38,6 +38,8 @@ public partial class MainWindow
             SizeToContent = SizeToContent.Manual,
             InitialFocus = SettingsRecordNav,
         };
+        var bar = typeof(System.Windows.Controls.Primitives.ScrollBar);
+        popup.Resources[bar] = FindResource(bar);
         popup.Body.Margin = new Thickness(0, 3, 0, 0);
         popup.Body.Content = PreferencesPanel;
         popup.Closed += (_, _) =>
@@ -70,6 +72,8 @@ public partial class MainWindow
         SettingsWallpaper.Visibility = section == "Wallpaper" ? Visibility.Visible : Visibility.Collapsed;
         SettingsTodo.Visibility = section == "Todo" ? Visibility.Visible : Visibility.Collapsed;
         SettingsScroll.ScrollToTop();
+        if (section == "Data")
+            RefreshBackups();
         if (section == "Wallpaper")
         {
             ResetRenderingSample();

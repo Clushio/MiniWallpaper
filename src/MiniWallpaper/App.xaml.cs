@@ -44,7 +44,7 @@ public partial class App : Application
         MainWindow = window;
         window.Launch(background);
         activationWait = ThreadPool.RegisterWaitForSingleObject(activationEvent,
-            (_, _) => Dispatcher.BeginInvoke(window.ShowControls), null, Timeout.Infinite, executeOnlyOnce: false);
+            (_, _) => Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.ShowControls()), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
     protected override void OnExit(ExitEventArgs e)

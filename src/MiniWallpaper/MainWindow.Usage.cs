@@ -65,6 +65,7 @@ public partial class MainWindow
         {
             RequestUsageRefresh();
             CheckReminders();
+            await SaveBackupAsync(true);
         }
     }
 

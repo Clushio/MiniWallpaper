@@ -345,6 +345,8 @@ internal sealed class UsageService
 
     private void Interrupt() => timeline.Interrupt(Now());
 
+    internal Task FlushForBackupAsync() => FlushAsync();
+
     private async Task FlushAsync()
     {
         pending.AddRange(timeline.Drain());

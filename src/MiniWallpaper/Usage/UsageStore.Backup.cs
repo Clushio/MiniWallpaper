@@ -10,6 +10,9 @@ internal enum BackupKind { Manual, Automatic, Upgrade, BeforeRestore }
 
 internal sealed record BackupOptions(string? Directory = null, int IntervalDays = 0, int Retain = 7)
 {
+    internal bool IsDue(IEnumerable<BackupEntry> entries, DateTimeOffset now) => IntervalDays > 0 &&
+        !entries.Any(entry => entry.Kind == BackupKind.Automatic && entry.Created > now.AddDays(-IntervalDays));
+
     internal BackupOptions Validated() => this with
     {
         Directory = Path.IsPathFullyQualified(Directory ?? "") ? Directory : null,
@@ -136,7 +139,9 @@ internal sealed partial class UsageStore
             {
                 using var zip = ZipFile.OpenRead(file);
                 var info = ReadManifest(zip);
-                if (Path.GetFileName(file).StartsWith($"MiniWallpaper-{info.Kind}-{info.Created:yyyyMMdd-HHmmss-fffffff}-", StringComparison.Ordinal))
+                var prefix = $"MiniWallpaper-{info.Kind}-{info.Created:yyyyMMdd-HHmmss-fffffff}-";
+                var stem = Path.GetFileNameWithoutExtension(file);
+                if (stem.StartsWith(prefix, StringComparison.Ordinal) && Guid.TryParseExact(stem[prefix.Length..], "N", out _))
                     results.Add(new(file, info.Created, info.Kind));
             }
             catch (Exception e) when (e is InvalidDataException or IOException or JsonException or UnauthorizedAccessException) { }
@@ -183,11 +188,16 @@ internal sealed partial class UsageStore
                 CheckIntegrity(source);
                 Upgrade(source, manifest.Schema);
                 CheckIntegrity(source);
+                using var templates = Create(source, "SELECT template FROM TodoSeries");
+                using (var rows = templates.ExecuteReader())
+                    while (rows.Read())
+                        ReadTemplate(rows.GetString(0));
                 using var spans = Create(source, "SELECT id,app_key,start_ticks,end_ticks FROM spans LIMIT 0");
                 spans.ExecuteNonQuery();
             }).ConfigureAwait(false);
             var staged = new UsageStore(stage.Database);
             await staged.LoadAsync().ConfigureAwait(false);
+            await staged.ReadLabelsAsync().ConfigureAwait(false);
             var tasks = await staged.ReadTodosAsync().ConfigureAwait(false);
             if (tasks.Any(task => task.Draft.ValidationError() is not null))
                 throw new InvalidDataException("待办数据无效。");
