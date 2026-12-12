@@ -22,6 +22,7 @@ internal sealed record WallpaperSettings
 
 internal sealed class SettingsStore(string path)
 {
+    internal string PathOnDisk => path;
     internal static string LocalPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "MiniWallpaper", "settings.json");

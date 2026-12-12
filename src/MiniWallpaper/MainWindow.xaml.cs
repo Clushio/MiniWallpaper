@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     {
         settingsStore = store;
         var data = usageStore ?? new UsageStore(UsageStore.DefaultPath);
+        data.SettingsFile = store.PathOnDisk;
         usage = new UsageService(data);
         todo = new TodoService(data);
         appIcons = new ApplicationIcons(Path.Combine(Path.GetDirectoryName(data.PathOnDisk)!, "Icons"));

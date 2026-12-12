@@ -203,30 +203,15 @@ internal sealed partial class UsageStore(string path)
     private SqliteConnection Open()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = path,
-            ForeignKeys = true,
-            Pooling = false,
-            DefaultTimeout = 3,
-        }.ToString());
+        var connection = Connect(path);
         try
         {
-            connection.Open();
-            using (var versionCommand = Create(connection, "PRAGMA user_version"))
-            {
-                var version = (long)versionCommand.ExecuteScalar()!;
-                if (version is < 0 or > 4)
-                    throw new InvalidDataException("使用时间数据库版本较新。");
-                if (version == 0)
-                    CreateSchema(connection);
-                if (version < 2)
-                    MigratePrivacy(connection);
-                if (version < 3)
-                    MigrateTodo(connection);
-                if (version < 4)
-                    MigrateTodoReminders(connection);
-            }
+            var version = SchemaVersion(connection);
+            if (version is < 0 or > CurrentSchema)
+                throw new InvalidDataException("使用时间数据库版本较新。");
+            if (version is > 0 and < CurrentSchema)
+                Snapshot(connection, BackupKind.Upgrade, DefaultBackups);
+            Upgrade(connection, version);
             return connection;
         }
         catch
@@ -234,6 +219,20 @@ internal sealed partial class UsageStore(string path)
             connection.Dispose();
             throw;
         }
+    }
+
+    private const int CurrentSchema = 4;
+
+    private static void Upgrade(SqliteConnection connection, long version)
+    {
+        if (version == 0)
+            CreateSchema(connection);
+        if (version < 2)
+            MigratePrivacy(connection);
+        if (version < 3)
+            MigrateTodo(connection);
+        if (version < 4)
+            MigrateTodoReminders(connection);
     }
 
     private static void MigratePrivacy(SqliteConnection connection)
