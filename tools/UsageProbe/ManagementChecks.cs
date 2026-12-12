@@ -32,5 +32,17 @@ internal static class ManagementChecks
         await tasks.DeleteLabelAsync(first);
         Program.Check(tasks.Items.Single().Draft is { CategoryId: null, TagIds: ["b"], Title: "论文" },
             "removing task labels detaches their links only");
+        await tasks.SaveAsync(id, draft with { Steps = [new("摘要", true), new("实验", false), new("编译", false)] });
+        var partial = tasks.Items.Single();
+        Program.Check(!partial.Completed && partial.Draft.Progress == "1/3" && partial.Draft.Start == draft.Start,
+            "partial checklist progress leaves the schedule and reminder active");
+        await tasks.SaveAsync(id, draft with { Steps = [new("编译", true), new("摘要修订", true)] });
+        await tasks.LoadAsync();
+        Program.Check(tasks.Items.Single().Completed && tasks.Items.Single().Draft.Steps[0].Title == "编译",
+            "reordering, editing and finishing the last step closes the task");
+        await tasks.SetCompletedAsync(id, false);
+        Program.Check(tasks.Items.Single().Draft.Progress == "1/2", "reopening preserves prior completed steps");
+        await tasks.SetCompletedAsync(id, true);
+        Program.Check(tasks.Items.Single().Draft.Progress == "2/2", "manual completion closes remaining steps");
     }
 }

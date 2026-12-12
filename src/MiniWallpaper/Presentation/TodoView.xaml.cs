@@ -114,6 +114,8 @@ public partial class TodoView : UserControl
             var subtitle = item.CompletedAt is { } completed
                 ? $"完成于 {completed.ToLocalTime():M/d HH:mm}"
                 : item.Draft.Date is { } date ? $"{(overdue ? "逾期　" : "")}{date:M/d}　{TimeLabel(item.Draft)}" : "未安排";
+            if (item.Draft.Steps.Length > 0)
+                subtitle = item.Draft.Progress + "   " + subtitle;
             var category = labels.GetValueOrDefault(item.Draft.CategoryId ?? "");
             if (category is not null)
                 subtitle += "   " + category.Name;

@@ -27,7 +27,7 @@ internal static class TodoChecks
         {
             connection.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "DROP TABLE TodoItemTags; DROP TABLE TodoCategories; DROP TABLE TodoTags; DROP TABLE TodoItems; PRAGMA user_version=2;";
+            command.CommandText = "DROP TABLE TodoSteps; DROP TABLE TodoItemTags; DROP TABLE TodoCategories; DROP TABLE TodoTags; DROP TABLE TodoItems; PRAGMA user_version=2;";
             command.ExecuteNonQuery();
         }
         await todo.LoadAsync();

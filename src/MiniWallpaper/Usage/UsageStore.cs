@@ -221,7 +221,7 @@ internal sealed partial class UsageStore(string path)
         }
     }
 
-    private const int CurrentSchema = 5;
+    private const int CurrentSchema = 6;
 
     private static void Upgrade(SqliteConnection connection, long version)
     {
@@ -235,6 +235,8 @@ internal sealed partial class UsageStore(string path)
             MigrateTodoReminders(connection);
         if (version < 5)
             MigrateLabels(connection);
+        if (version < 6)
+            MigrateSteps(connection);
     }
 
     private static void MigratePrivacy(SqliteConnection connection)

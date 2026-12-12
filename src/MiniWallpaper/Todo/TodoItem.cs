@@ -1,5 +1,7 @@
 namespace MiniWallpaper.Todo;
 
+internal sealed record TodoStep(string Title, bool Done);
+
 internal sealed record TodoLabel(string Id, string Name, int? Color)
 {
     internal bool IsTag => Color is null;
@@ -12,6 +14,8 @@ internal sealed record TodoDraft(string Title, string Description, DateOnly? Dat
 {
     internal static readonly DateOnly FirstSupportedDate = new(2000, 1, 1);
     internal static readonly DateOnly LastSupportedDate = new(9999, 11, 30);
+    public TodoStep[] Steps { get; init; } = [];
+    internal string Progress => Steps.Length == 0 ? "" : $"{Steps.Count(step => step.Done)}/{Steps.Length}";
     public string? CategoryId { get; init; }
     public string[] TagIds { get; init; } = [];
     internal int? ReminderOffset { get; init; }

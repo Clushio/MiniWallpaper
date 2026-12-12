@@ -17,6 +17,7 @@ internal sealed partial class UsageStore
 
     private static List<TodoItem> ReadTodos(SqliteConnection connection, SqliteTransaction? tx = null, string? only = null)
     {
+        var steps = ReadSteps(connection, tx, only);
         using var command = Create(connection, """
             SELECT id, title, description, scheduled_day, start_minute, end_minute, priority,
                 created_ticks, updated_ticks, completed_ticks, reminder_offset, snooze_ticks, last_reminder_ticks, archived_ticks,
@@ -33,6 +34,7 @@ internal sealed partial class UsageStore
                 reader.IsDBNull(3) ? null : DateOnly.FromDayNumber(reader.GetInt32(3)),
                 ReadTime(reader, 4), ReadTime(reader, 5), (TodoPriority)reader.GetInt32(6))
             {
+                Steps = steps.GetValueOrDefault(reader.GetString(0)) ?? [],
                 CategoryId = reader.IsDBNull(14) ? null : reader.GetString(14),
                 TagIds = reader.IsDBNull(15) ? [] : reader.GetString(15).Split(','),
                 ReminderOffset = reader.IsDBNull(10) ? null : reader.GetInt32(10),
@@ -53,6 +55,8 @@ internal sealed partial class UsageStore
     {
         using var tx = connection.BeginTransaction();
         WriteTodo(connection, tx, id, draft, now);
+        if (draft.Steps.Length > 0)
+            ChangeCompletion(connection, tx, id, draft.Steps.All(step => step.Done), now);
         tx.Commit();
     });
 
@@ -76,13 +80,38 @@ internal sealed partial class UsageStore
         foreach (var tag in draft.TagIds.Distinct())
             Execute(connection, "INSERT INTO TodoItemTags(item_id,tag_id) VALUES($id,$tag)", tx,
                 ("$id", id.ToString("N")), ("$tag", tag));
+        Execute(connection, "DELETE FROM TodoSteps WHERE item_id=$id", tx, ("$id", id.ToString("N")));
+        for (var position = 0; position < draft.Steps.Length; position++)
+            Execute(connection, "INSERT INTO TodoSteps(item_id,position,title,done) VALUES($id,$position,$title,$done)", tx,
+                ("$id", id.ToString("N")), ("$position", position), ("$title", draft.Steps[position].Title), ("$done", draft.Steps[position].Done));
     }
 
     internal Task SetTodoCompletedAsync(Guid id, bool completed, DateTimeOffset now) => WriteAsync(connection =>
-        Execute(connection, """
+    {
+        using var tx = connection.BeginTransaction();
+        ChangeCompletion(connection, tx, id, completed, now);
+        tx.Commit();
+    });
+
+    private static void ChangeCompletion(SqliteConnection connection, SqliteTransaction tx, Guid id, bool completed, DateTimeOffset now)
+    {
+        var key = id.ToString("N");
+        using var update = Create(connection, """
             UPDATE TodoItems SET completed_ticks=$completed, updated_ticks=$now, snooze_ticks=NULL, archived_ticks=NULL
             WHERE id=$id AND ((completed_ticks IS NULL) != ($completed IS NULL))
-            """, null, ("$id", id.ToString("N")), ("$completed", completed ? now.UtcTicks : null), ("$now", now.UtcTicks)));
+            """, ("$id", key), ("$completed", completed ? now.UtcTicks : null), ("$now", now.UtcTicks));
+        update.Transaction = tx;
+        if (update.ExecuteNonQuery() == 0)
+            return;
+        if (completed)
+            Execute(connection, "UPDATE TodoSteps SET done=1 WHERE item_id=$id", tx, ("$id", key));
+        else
+            Execute(connection, """
+                UPDATE TodoSteps SET done=0 WHERE item_id=$id
+                    AND position=(SELECT MAX(position) FROM TodoSteps WHERE item_id=$id)
+                    AND NOT EXISTS(SELECT 1 FROM TodoSteps WHERE item_id=$id AND done=0)
+                """, tx, ("$id", key));
+    }
 
     private static int? Minutes(TimeOnly? time) => time is { } value ? value.Hour * 60 + value.Minute : null;
 

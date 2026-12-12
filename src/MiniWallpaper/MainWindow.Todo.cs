@@ -141,7 +141,7 @@ public partial class MainWindow
             text.Children.Add(new TextBlock { Text = item.Draft.Title, TextTrimming = TextTrimming.CharacterEllipsis,
                 FontWeight = FontWeights.SemiBold });
             var time = TodoView.TimeLabel(item.Draft);
-            var details = $"{time}　{PriorityLabel(item.Draft.Priority)}";
+            var details = $"{time}　{PriorityLabel(item.Draft.Priority)}　{item.Draft.Progress}";
             if (item.CompletedAt is { } completed)
                 details += $"　完成于 {completed.ToLocalTime():M/d HH:mm}";
             else if (item.IsOverdue(DateTime.Now))
@@ -197,6 +197,7 @@ public partial class MainWindow
                 draft.ReminderOffset is int minutes ? Array.IndexOf(TodoOptions.ReminderOffsets, minutes) + 1 : 0);
             AddTodoField(body, "开始前提醒", offset);
             var labels = AddTodoLabels(body, draft);
+            var steps = AddTodoSteps(body, draft);
             if (item?.CompletedAt is { } completed)
                 body.Children.Add(DrawerNote($"完成于 {completed.ToLocalTime():yyyy/M/d HH:mm}"));
             else if (item?.IsOverdue(DateTime.Now) == true)
@@ -244,6 +245,7 @@ public partial class MainWindow
                 var updated = new TodoDraft(title.Text, description.Text,
                     schedule.Date, first, last, (TodoPriority)priority.SelectedIndex)
                 {
+                    Steps = steps(),
                     CategoryId = labels.Category, TagIds = [.. labels.Tags],
                     ReminderOffset = offset.SelectedIndex > 0 ? TodoOptions.ReminderOffsets[offset.SelectedIndex - 1] : null,
                 };
