@@ -15,6 +15,8 @@ public partial class TodoView
     internal void ConfigureSort(TodoSort mode)
     {
         sort = mode;
+        if (mode == TodoSort.State)
+            query = query with { IncludeHistory = true };
         TaskSort.ItemsSource = new[] { "默认排序", "手动排序", "截止时间", "优先级", "创建时间", "完成状态" };
         TaskSort.SelectedIndex = (int)mode;
         TaskSort.SelectionChanged += (_, _) =>

@@ -18,7 +18,7 @@ public partial class TodoView : UserControl
     private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private DateOnly selectedDate;
     private DateOnly Month => new(selectedDate.Year, selectedDate.Month, 1);
-    private readonly TodoTimeline timeline = new();
+    private readonly TodoTimeline timeline;
     private TodoOptions calendarOptions = new();
     private Dictionary<string, TodoLabel> labels = [];
     private IReadOnlyList<TodoItem> items = [];
@@ -26,7 +26,7 @@ public partial class TodoView : UserControl
     private sealed record TaskRow(TodoItem Item, string Subtitle, Brush Accent)
     {
         public string Title => Item.Draft.Title;
-        public string Help => $"{Title}，{Subtitle}";
+        public string Help => $"{Title}，{Subtitle}" + (Item.Series is { } series ? $"　{series.Rule.Label}" : "");
         public string StateAction => $"{(Item.Completed ? "恢复" : "完成")} {Title}";
         public string StateGlyph => Item.Completed ? "↶" : "✓";
     }
@@ -41,6 +41,7 @@ public partial class TodoView : UserControl
     public TodoView()
     {
         selectedDate = today;
+        timeline = new TodoTimeline { ViewportHost = this };
         InitializeComponent();
         ConfigureDrag();
         TimelineHost.Content = timeline;
@@ -150,8 +151,11 @@ public partial class TodoView : UserControl
             var subtitle = item.SkippedAt is { } skipped ? $"已跳过 {skipped.ToLocalTime():M/d HH:mm}" : item.CompletedAt is { } completed
                 ? $"完成于 {completed.ToLocalTime():M/d HH:mm}"
                 : item.Draft.Date is { } date ? $"{(overdue ? "逾期　" : "")}{date:M/d}　{TimeLabel(item.Draft)}" : "未安排";
+            if (item.Draft.Start is null && !item.Completed && item.Draft.Date is { } allDay &&
+                (item.Draft.CategoryId is not null || item.Draft.TagIds.Length > 0))
+                subtitle = $"{(overdue ? "逾期　" : "")}{allDay:M/d}";
             if (item.Series is not null)
-                subtitle += "   ↻ " + item.Series.Rule.Label;
+                subtitle = "↻  " + subtitle;
             if (item.Draft.Steps.Length > 0)
                 subtitle = item.Draft.Progress + "   " + subtitle;
             var category = labels.GetValueOrDefault(item.Draft.CategoryId ?? "");

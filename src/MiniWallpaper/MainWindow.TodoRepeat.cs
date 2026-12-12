@@ -49,13 +49,13 @@ public partial class MainWindow
             row.Children.Add(interval);
             row.Children.Add(unit);
             AddTodoField(panel, "每隔", row);
-            var weekdays = new WrapPanel { Margin = new(0, 10, 0, 0) };
+            var weekdays = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7, Margin = new(0, 10, 0, 0) };
             var days = Enumerable.Range(1, 7).Select(i => (DayOfWeek)(i % 7)).ToArray();
             var checks = days.Select(day =>
             {
                 var bit = 1 << (int)day;
                 var check = new CheckBox { Content = ClockCulture.DateTimeFormat.GetAbbreviatedDayName(day),
-                    Style = (Style)FindResource("DarkCheck"), Margin = new(0, 5, 12, 5),
+                    Style = (Style)FindResource("DarkCheck"), Margin = new(0, 5, 0, 5),
                     IsChecked = old is { Weekdays: > 0 } ? (old.Weekdays & bit) != 0 : schedule.Date?.DayOfWeek == day };
                 weekdays.Children.Add(check);
                 return check;
