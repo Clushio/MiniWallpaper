@@ -44,5 +44,42 @@ internal static class ManagementChecks
         Program.Check(tasks.Items.Single().Draft.Progress == "1/2", "reopening preserves prior completed steps");
         await tasks.SetCompletedAsync(id, true);
         Program.Check(tasks.Items.Single().Draft.Progress == "2/2", "manual completion closes remaining steps");
+        var daily = new TodoRepeat(RepeatUnit.Day, 3);
+        var weekly = new TodoRepeat(RepeatUnit.Week, 2, (1 << (int)DayOfWeek.Monday) | (1 << (int)DayOfWeek.Friday));
+        var monday = new DateOnly(2027, 2, 1);
+        Program.Check(daily.Next(date, date) == date.AddDays(3) && weekly.Next(monday, monday) == monday.AddDays(4)
+            && weekly.Next(monday, monday.AddDays(4)) == monday.AddDays(14)
+            && new TodoRepeat(RepeatUnit.Year).Next(new(2028, 2, 29), new(2028, 2, 29)) == new DateOnly(2029, 2, 28),
+            "custom day, multi-weekday intervals and leap year rules use calendar dates");
+        var recurring = Guid.NewGuid();
+        var original = draft with { ReminderOffset = 15, Steps = [new("摘要", false)], TagIds = ["b"] };
+        var monthly = new TodoRepeat(RepeatUnit.Month, Until: new(2027, 3, 31));
+        await tasks.SaveSeriesAsync(recurring, original, monthly);
+        await tasks.SaveAsync(recurring, original with { Title = "仅本次", Date = date.AddDays(2) });
+        await Task.WhenAll(tasks.SetCompletedAsync(recurring, true), tasks.SetCompletedAsync(recurring, true));
+        tasks = new(new UsageStore(path));
+        await tasks.LoadAsync();
+        var feb = tasks.Items.Single(task => !task.Completed);
+        Program.Check(feb.Series?.Rule == monthly && feb.Draft is { Title: "论文", TagIds: ["b"], Progress: "0/1", ReminderOffset: 15 }
+            && feb.Draft.Date == new DateOnly(2027, 2, 28) && tasks.Items.Count == 3
+            && ReminderService.Due(feb, new(), new DateTimeOffset(2027, 2, 28, 8, 45, 0, TimeSpan.Zero), TimeZoneInfo.Utc) is not null,
+            "one-off edits preserve the template, anchor, fresh reminder and unique successor across retries and restart");
+        await tasks.SetCompletedAsync(recurring, false);
+        await tasks.SetCompletedAsync(recurring, true);
+        await tasks.DeleteLabelAsync(second);
+        await tasks.SkipAsync(feb.Id);
+        await tasks.SkipAsync(feb.Id);
+        var march = tasks.Items.Single(task => !task.Completed);
+        Program.Check(march.Draft.Date == new DateOnly(2027, 3, 31) && march.Draft.TagIds.Length == 0
+            && tasks.Items.Single(task => task.Id == feb.Id) is { CompletedAt: null, SkippedAt: not null },
+            "skip has separate history, does not recreate deleted tags and recovers the original month-end");
+        await tasks.SetCompletedAsync(march.Id, true);
+        Program.Check(tasks.Items.Count == 4 && tasks.Items.All(task => task.Completed), "the repeat end date is inclusive");
+        var edit = Guid.NewGuid();
+        await tasks.SaveSeriesAsync(edit, draft, daily);
+        await tasks.SaveSeriesAsync(edit, draft with { Title = "全系列" }, weekly);
+        await tasks.SetCompletedAsync(edit, true);
+        Program.Check(tasks.Items.Single(task => !task.Completed).Draft.Title == "全系列"
+            && tasks.Items.Single(task => !task.Completed).Series?.Rule == weekly, "editing a series changes the template and next interval");
     }
 }

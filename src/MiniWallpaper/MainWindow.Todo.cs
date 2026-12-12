@@ -197,8 +197,11 @@ public partial class MainWindow
                 draft.ReminderOffset is int minutes ? Array.IndexOf(TodoOptions.ReminderOffsets, minutes) + 1 : 0);
             AddTodoField(body, "开始前提醒", offset);
             var labels = AddTodoLabels(body, draft);
+            var repeat = AddTodoRepeat(body, item, schedule);
             var steps = AddTodoSteps(body, draft);
-            if (item?.CompletedAt is { } completed)
+            if (item?.SkippedAt is { } skipped)
+                body.Children.Add(DrawerNote($"跳过于 {skipped.ToLocalTime():yyyy/M/d HH:mm}"));
+            else if (item?.CompletedAt is { } completed)
                 body.Children.Add(DrawerNote($"完成于 {completed.ToLocalTime():yyyy/M/d HH:mm}"));
             else if (item?.IsOverdue(DateTime.Now) == true)
             {
@@ -226,6 +229,8 @@ public partial class MainWindow
                     AddAction("归档", () => todo.ArchiveAsync(id));
                 if (!item.Completed && item.Draft.Date is not null)
                     AddAction("推迟到明天", () => PostponeTodoAsync(item));
+                if (!item.Completed && item.Series is { Advanced: false })
+                    AddAction("跳过本次", () => todo.SkipAsync(id));
                 AddAction("删除…", () => todo.DeleteAsync(id), confirmDelete: true);
             }
             if (back is not null)
@@ -254,7 +259,12 @@ public partial class MainWindow
                     feedback.Text = validation;
                     return;
                 }
-                await CommitAsync(() => todo.SaveAsync(id, updated));
+                if (repeat.Replace && repeat.Rule is { } rule && (updated.Date is not { } anchor || !rule.Valid(anchor)))
+                {
+                    feedback.Text = "重复任务需安排日期，结束日期不能早于首次安排。";
+                    return;
+                }
+                await CommitAsync(() => repeat.Replace ? todo.SaveSeriesAsync(id, updated, repeat.Rule) : todo.SaveAsync(id, updated));
             };
             return Task.FromResult(body);
 

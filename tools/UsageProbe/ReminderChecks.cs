@@ -24,6 +24,12 @@ internal static class ReminderChecks
             connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = """
+                DROP INDEX TodoOccurrence;
+                ALTER TABLE TodoItems DROP COLUMN series_id;
+                ALTER TABLE TodoItems DROP COLUMN occurrence_day;
+                ALTER TABLE TodoItems DROP COLUMN advanced;
+                ALTER TABLE TodoItems DROP COLUMN skipped_ticks;
+                DROP TABLE TodoSeries;
                 DROP TABLE TodoSteps;
                 DROP TABLE TodoItemTags;
                 ALTER TABLE TodoItems DROP COLUMN category_id;

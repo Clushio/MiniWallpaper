@@ -111,9 +111,11 @@ public partial class TodoView : UserControl
         var rows = shown.Select(item =>
         {
             var overdue = item.IsOverdue(now.DateTime);
-            var subtitle = item.CompletedAt is { } completed
+            var subtitle = item.SkippedAt is { } skipped ? $"已跳过 {skipped.ToLocalTime():M/d HH:mm}" : item.CompletedAt is { } completed
                 ? $"完成于 {completed.ToLocalTime():M/d HH:mm}"
                 : item.Draft.Date is { } date ? $"{(overdue ? "逾期　" : "")}{date:M/d}　{TimeLabel(item.Draft)}" : "未安排";
+            if (item.Series is not null)
+                subtitle += "   ↻ " + item.Series.Rule.Label;
             if (item.Draft.Steps.Length > 0)
                 subtitle = item.Draft.Progress + "   " + subtitle;
             var category = labels.GetValueOrDefault(item.Draft.CategoryId ?? "");
@@ -181,7 +183,7 @@ public partial class TodoView : UserControl
             }
             var date = month.AddDays(offset);
             var tasks = pending[date].ToArray();
-            var completed = calendarOptions.ShowCompleted ? items.Count(item => item.Completed && item.Draft.Date == date) : 0;
+            var completed = calendarOptions.ShowCompleted ? items.Count(item => item.CompletedAt.HasValue && item.Draft.Date == date) : 0;
             cells[index] = new(date, tasks.Length > 0 ? $"{tasks.Length} 项" : completed > 0 ? $"{completed} 已完成" : "",
                 tasks.Length == 0 ? (Brush)FindResource("SecondaryInkBrush")
                     : PriorityBrush(tasks.Max(item => item.Draft.Priority)),

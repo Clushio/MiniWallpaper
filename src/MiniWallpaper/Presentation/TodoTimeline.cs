@@ -48,7 +48,7 @@ internal sealed partial class TodoTimeline : ScrollViewer
     internal void Present(DateOnly first, int days, DateOnly selected, IReadOnlyList<TodoItem> items, TodoOptions options, DateTime local)
     {
         var today = DateOnly.FromDateTime(local);
-        var shown = items.Where(item => item.Draft.Date is { } date && date.DayNumber - first.DayNumber >= 0
+        var shown = items.Where(item => item.SkippedAt is null && item.Draft.Date is { } date && date.DayNumber - first.DayNumber >= 0
             && date.DayNumber - first.DayNumber < days && (options.ShowCompleted || !item.Completed)).ToArray();
         var snapshot = shown.Select(item => new PlannedItem(item.Id, item.Draft, item.Completed, item.IsOverdue(local))).ToArray();
         var next = (first, days, selected, today, options);

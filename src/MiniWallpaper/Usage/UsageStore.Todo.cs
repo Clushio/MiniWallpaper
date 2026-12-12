@@ -19,11 +19,12 @@ internal sealed partial class UsageStore
     {
         var steps = ReadSteps(connection, tx, only);
         using var command = Create(connection, """
-            SELECT id, title, description, scheduled_day, start_minute, end_minute, priority,
+            SELECT TodoItems.id, title, description, scheduled_day, start_minute, end_minute, priority,
                 created_ticks, updated_ticks, completed_ticks, reminder_offset, snooze_ticks, last_reminder_ticks, archived_ticks,
-                category_id, (SELECT group_concat(tag_id) FROM TodoItemTags WHERE item_id=TodoItems.id)
-            FROM TodoItems WHERE $only IS NULL OR id=$only
-            ORDER BY scheduled_day IS NULL, scheduled_day, start_minute IS NULL, start_minute, created_ticks DESC, id
+                category_id, (SELECT group_concat(tag_id) FROM TodoItemTags WHERE item_id=TodoItems.id),
+                series_id, occurrence_day, advanced, skipped_ticks, s.anchor_day, s.unit, s.frequency, s.weekdays, s.until_day
+            FROM TodoItems LEFT JOIN TodoSeries s ON s.id=series_id WHERE $only IS NULL OR TodoItems.id=$only
+            ORDER BY scheduled_day IS NULL, scheduled_day, start_minute IS NULL, start_minute, created_ticks DESC, TodoItems.id
             """, ("$only", only));
         command.Transaction = tx;
         using var reader = command.ExecuteReader();
@@ -43,6 +44,11 @@ internal sealed partial class UsageStore
                 new(reader.GetInt64(7), TimeSpan.Zero), new(reader.GetInt64(8), TimeSpan.Zero),
                 ReadInstant(reader, 9))
             {
+                Series = reader.IsDBNull(16) ? null : new(reader.GetString(16), DateOnly.FromDayNumber(reader.GetInt32(20)),
+                    new((RepeatUnit)reader.GetInt32(21), reader.GetInt32(22), reader.GetInt32(23),
+                        reader.IsDBNull(24) ? null : DateOnly.FromDayNumber(reader.GetInt32(24))),
+                    DateOnly.FromDayNumber(reader.GetInt32(17)), reader.GetBoolean(18)),
+                SkippedAt = ReadInstant(reader, 19),
                 SnoozeUntil = ReadInstant(reader, 11),
                 LastReminderAt = ReadInstant(reader, 12),
                 ArchivedAt = ReadInstant(reader, 13),
@@ -51,12 +57,15 @@ internal sealed partial class UsageStore
         return items;
     }
 
-    internal Task SaveTodoAsync(Guid id, TodoDraft draft, DateTimeOffset now) => WriteAsync(connection =>
+    internal Task SaveTodoAsync(Guid id, TodoDraft draft, DateTimeOffset now,
+        bool replaceSeries = false, TodoRepeat? rule = null) => WriteAsync(connection =>
     {
         using var tx = connection.BeginTransaction();
         WriteTodo(connection, tx, id, draft, now);
+        if (replaceSeries)
+            ChangeRule(connection, tx, id.ToString("N"), draft, rule);
         if (draft.Steps.Length > 0)
-            ChangeCompletion(connection, tx, id, draft.Steps.All(step => step.Done), now);
+            ChangeCompletion(connection, tx, id, draft.Steps.All(step => step.Done), now, fromSteps: true);
         tx.Commit();
     });
 
@@ -93,18 +102,21 @@ internal sealed partial class UsageStore
         tx.Commit();
     });
 
-    private static void ChangeCompletion(SqliteConnection connection, SqliteTransaction tx, Guid id, bool completed, DateTimeOffset now)
+    private static void ChangeCompletion(SqliteConnection connection, SqliteTransaction tx, Guid id, bool completed, DateTimeOffset now, bool fromSteps = false)
     {
         var key = id.ToString("N");
         using var update = Create(connection, """
-            UPDATE TodoItems SET completed_ticks=$completed, updated_ticks=$now, snooze_ticks=NULL, archived_ticks=NULL
-            WHERE id=$id AND ((completed_ticks IS NULL) != ($completed IS NULL))
-            """, ("$id", key), ("$completed", completed ? now.UtcTicks : null), ("$now", now.UtcTicks));
+            UPDATE TodoItems SET completed_ticks=$completed, skipped_ticks=NULL, updated_ticks=$now, snooze_ticks=NULL, archived_ticks=NULL
+            WHERE id=$id AND (NOT $fromSteps OR skipped_ticks IS NULL) AND ((completed_ticks IS NULL AND skipped_ticks IS NULL) != ($completed IS NULL))
+            """, ("$fromSteps", fromSteps), ("$id", key), ("$completed", completed ? now.UtcTicks : null), ("$now", now.UtcTicks));
         update.Transaction = tx;
         if (update.ExecuteNonQuery() == 0)
             return;
         if (completed)
+        {
             Execute(connection, "UPDATE TodoSteps SET done=1 WHERE item_id=$id", tx, ("$id", key));
+            AdvanceSeries(connection, tx, key, now);
+        }
         else
             Execute(connection, """
                 UPDATE TodoSteps SET done=0 WHERE item_id=$id
@@ -122,7 +134,12 @@ internal sealed partial class UsageStore
         reader.IsDBNull(column) ? null : new(reader.GetInt64(column), TimeSpan.Zero);
 
     internal Task DeleteTodoAsync(Guid id) => WriteAsync(connection =>
-        Execute(connection, "DELETE FROM TodoItems WHERE id=$id", null, ("$id", id.ToString("N"))));
+    {
+        using var tx = connection.BeginTransaction();
+        Execute(connection, "DELETE FROM TodoItems WHERE id=$id", tx, ("$id", id.ToString("N")));
+        PruneSeries(connection, tx);
+        tx.Commit();
+    });
 
     internal Task ArchiveTodoAsync(Guid id, DateTimeOffset now) => WriteAsync(connection =>
         Execute(connection, "UPDATE TodoItems SET archived_ticks=$now WHERE id=$id AND completed_ticks IS NOT NULL", null,
@@ -132,14 +149,14 @@ internal sealed partial class UsageStore
         Execute(connection, """
             UPDATE TodoItems SET scheduled_day=$day, start_minute=$start, end_minute=$end, updated_ticks=$now,
                 snooze_ticks=NULL, last_reminder_ticks=NULL
-            WHERE id=$id AND completed_ticks IS NULL AND
+            WHERE id=$id AND skipped_ticks IS NULL AND completed_ticks IS NULL AND
                 (scheduled_day IS NOT $day OR start_minute IS NOT $start OR end_minute IS NOT $end)
             """, null, ("$id", id.ToString("N")), ("$day", date.DayNumber), ("$start", Minutes(start)), ("$end", Minutes(end)), ("$now", now.UtcTicks)));
 
     internal Task SnoozeTodoAsync(Guid id, DateTimeOffset until, long notification) => WriteAsync(connection =>
         Execute(connection, """
             UPDATE TodoItems SET snooze_ticks=$until
-            WHERE id=$id AND completed_ticks IS NULL AND last_reminder_ticks=$notification AND snooze_ticks IS NULL
+            WHERE id=$id AND skipped_ticks IS NULL AND completed_ticks IS NULL AND last_reminder_ticks=$notification AND snooze_ticks IS NULL
             """, null, ("$id", id.ToString("N")), ("$until", until.UtcTicks), ("$notification", notification)));
 
     internal async Task<IReadOnlyList<Guid>> ClaimTodoRemindersAsync(IReadOnlyList<TodoItem> candidates, DateTimeOffset now)
@@ -152,7 +169,7 @@ internal sealed partial class UsageStore
             {
                 using var command = Create(connection, """
                     UPDATE TodoItems SET last_reminder_ticks=$now, snooze_ticks=NULL
-                    WHERE id=$id AND completed_ticks IS NULL AND updated_ticks=$updated
+                    WHERE id=$id AND skipped_ticks IS NULL AND completed_ticks IS NULL AND updated_ticks=$updated
                         AND last_reminder_ticks IS $last AND snooze_ticks IS $snooze
                     """, ("$id", item.Id.ToString("N")), ("$now", now.UtcTicks), ("$updated", item.UpdatedAt.UtcTicks),
                     ("$last", item.LastReminderAt?.UtcTicks), ("$snooze", item.SnoozeUntil?.UtcTicks));

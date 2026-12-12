@@ -21,6 +21,15 @@ internal sealed class TodoService(UsageStore store)
         return RefreshAsync(() => store.SaveTodoAsync(id, draft, DateTimeOffset.UtcNow));
     }
 
+    internal Task SaveSeriesAsync(Guid id, TodoDraft draft, TodoRepeat? rule)
+    {
+        if (draft.ValidationError() is { } error)
+            throw new ArgumentException(error, nameof(draft));
+        return RefreshAsync(() => store.SaveTodoAsync(id, draft, DateTimeOffset.UtcNow, true, rule));
+    }
+
+    internal Task SkipAsync(Guid id) => RefreshAsync(() => store.SkipTodoAsync(id, DateTimeOffset.UtcNow));
+
     internal Task SetCompletedAsync(Guid id, bool completed) =>
         RefreshAsync(() => store.SetTodoCompletedAsync(id, completed, DateTimeOffset.UtcNow));
 
@@ -43,7 +52,7 @@ internal sealed class TodoService(UsageStore store)
         return ids;
     }
 
-    internal IEnumerable<TodoItem> On(DateOnly day) => Items.Where(item => item.Draft.Date == day);
+    internal IEnumerable<TodoItem> On(DateOnly day) => Items.Where(item => item.SkippedAt is null && item.Draft.Date == day);
 
     internal Dictionary<DateOnly, int> PendingCounts(DateOnly first, int days) =>
         Items.Where(item => !item.Completed && item.Draft.Date is { } date
