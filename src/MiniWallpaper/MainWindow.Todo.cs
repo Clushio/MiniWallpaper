@@ -229,7 +229,7 @@ public partial class MainWindow
                     Style = (Style)FindResource("FlatButton"), Margin = new(0, 0, 8, 0),
                 };
                 actions.Children.Add(state);
-                state.Click += async (_, _) => await CommitAsync(() => todo.SetCompletedAsync(id, !item.Completed));
+                state.Click += async (_, _) => await SaveEdits(!item.Completed);
                 if (item.Completed && !item.InArchive(DateTimeOffset.Now))
                     AddAction("归档", () => todo.ArchiveAsync(id));
                 if (!item.Completed && item.Draft.Date is not null)
@@ -245,7 +245,10 @@ public partial class MainWindow
                 cancel.Click += (_, _) => back();
             }
             body.Children.Add(actions);
-            save.Click += async (_, _) =>
+            save.Click += async (_, _) => await SaveEdits(null);
+            return Task.FromResult(body);
+
+            async Task SaveEdits(bool? completed)
             {
                 if (!schedule.ReadTimes(out var first, out var last))
                 {
@@ -269,9 +272,8 @@ public partial class MainWindow
                     feedback.Text = "重复任务需安排日期，结束日期不能早于首次安排。";
                     return;
                 }
-                await CommitAsync(() => repeat.Replace ? todo.SaveSeriesAsync(id, updated, repeat.Rule) : todo.SaveAsync(id, updated));
-            };
-            return Task.FromResult(body);
+                await CommitAsync(() => todo.SaveEditorAsync(id, updated, repeat.Replace, repeat.Rule, completed));
+            }
 
             void AddAction(string label, Func<Task> action, bool confirmDelete = false)
             {

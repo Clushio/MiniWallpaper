@@ -32,10 +32,14 @@ internal sealed partial class UsageStore
     private static void ChangeRule(SqliteConnection db, SqliteTransaction tx, string key, TodoDraft draft, TodoRepeat? rule)
     {
         var series = rule is null ? null : Guid.NewGuid().ToString("N");
+        var occurrence = draft.Date;
         if (rule is not null)
         {
             if (draft.Date is not { } anchor || !rule.Valid(anchor))
                 throw new InvalidDataException("请检查重复周期和结束日期。");
+            var prior = ReadTodos(db, tx, key).Single().Series;
+            if (prior is not null && prior.Rule == rule && prior.Occurrence == anchor)
+                anchor = prior.Anchor;
             var template = draft with { Steps = draft.Steps.Select(step => step with { Done = false }).ToArray() };
             Execute(db, """
                 INSERT INTO TodoSeries(id,anchor_day,unit,frequency,weekdays,until_day,template)
@@ -47,7 +51,7 @@ internal sealed partial class UsageStore
         using var command = Create(db, """
             UPDATE TodoItems SET series_id=$series, occurrence_day=$day
                 WHERE id=$key AND advanced=0 AND completed_ticks IS NULL AND skipped_ticks IS NULL
-            """, ("$key", key), ("$series", series), ("$day", rule is null ? null : draft.Date?.DayNumber));
+            """, ("$key", key), ("$series", series), ("$day", rule is null ? null : occurrence?.DayNumber));
         command.Transaction = tx;
         if (command.ExecuteNonQuery() != 1)
             throw new InvalidDataException("本期已结束，请编辑最新一期。");

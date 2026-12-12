@@ -14,18 +14,16 @@ internal sealed class TodoService(UsageStore store)
 
     internal Task LoadAsync() => RefreshAsync();
 
-    internal Task SaveAsync(Guid id, TodoDraft draft)
-    {
-        if (draft.ValidationError() is { } error)
-            throw new ArgumentException(error, nameof(draft));
-        return RefreshAsync(() => store.SaveTodoAsync(id, draft, DateTimeOffset.UtcNow));
-    }
+    internal Task SaveAsync(Guid id, TodoDraft draft) => SaveEditorAsync(id, draft, false, null, null);
 
-    internal Task SaveSeriesAsync(Guid id, TodoDraft draft, TodoRepeat? rule)
+    internal Task SaveSeriesAsync(Guid id, TodoDraft draft, TodoRepeat? rule) =>
+        SaveEditorAsync(id, draft, true, rule, null);
+
+    internal Task SaveEditorAsync(Guid id, TodoDraft draft, bool replaceSeries, TodoRepeat? rule, bool? completed)
     {
         if (draft.ValidationError() is { } error)
             throw new ArgumentException(error, nameof(draft));
-        return RefreshAsync(() => store.SaveTodoAsync(id, draft, DateTimeOffset.UtcNow, true, rule));
+        return RefreshAsync(() => store.SaveTodoAsync(id, draft, DateTimeOffset.UtcNow, replaceSeries, rule, completed));
     }
 
     internal Task MoveAsync(Guid id, Guid target, bool after) => RefreshAsync(() => store.MoveTodoAsync(id, target, after));

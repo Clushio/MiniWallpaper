@@ -109,5 +109,12 @@ internal static class ManagementChecks
         var count = DataExport.Tasks(csv, false, new(date, date), tasks.Items, tasks.Labels, now);
         Program.Check(count == tasks.On(date).Count() && File.ReadAllText(csv).Contains("[x] 摘要修订")
             && File.ReadAllText(csv).Contains("已归档"), "Todo CSV filters by inclusive schedule date and includes checklist state");
+        var firstMonth = Guid.NewGuid();
+        await tasks.SaveEditorAsync(firstMonth, draft, true, monthly, true);
+        var middle = tasks.Items.Single(t => t.Series?.Id == tasks.Items.Single(old => old.Id == firstMonth).Series?.Id && !t.Completed);
+        await tasks.SaveEditorAsync(middle.Id, middle.Draft with { Title = "复核月报", Steps = [new("复核", false)] }, true, monthly, true);
+        Program.Check(tasks.Items.Single(t => t.Id == middle.Id).Draft.Progress == "1/1"
+            && tasks.Items.Any(t => !t.Completed && t.Draft.Title == "复核月报" && t.Draft.Date == new DateOnly(2027, 3, 31)),
+            "completion saves pending checklist edits and editing the series in February retains the original month-end");
     }
 }

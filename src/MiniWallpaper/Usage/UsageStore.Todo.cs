@@ -59,13 +59,15 @@ internal sealed partial class UsageStore
     }
 
     internal Task SaveTodoAsync(Guid id, TodoDraft draft, DateTimeOffset now,
-        bool replaceSeries = false, TodoRepeat? rule = null) => WriteAsync(connection =>
+        bool replaceSeries = false, TodoRepeat? rule = null, bool? completed = null) => WriteAsync(connection =>
     {
         using var tx = connection.BeginTransaction();
         WriteTodo(connection, tx, id, draft, now);
         if (replaceSeries)
             ChangeRule(connection, tx, id.ToString("N"), draft, rule);
-        if (draft.Steps.Length > 0)
+        if (completed.HasValue)
+            ChangeCompletion(connection, tx, id, completed.Value, now);
+        else if (draft.Steps.Length > 0)
             ChangeCompletion(connection, tx, id, draft.Steps.All(step => step.Done), now, fromSteps: true);
         tx.Commit();
     });
