@@ -67,6 +67,9 @@ public partial class MainWindow
         }
         var feedback = TodoFeedback();
         body.Children.Add(feedback);
+        start.SelectedDateChanged += (_, _) => feedback.Text = "";
+        end.SelectedDateChanged += (_, _) => feedback.Text = "";
+        range.SelectionChanged += (_, _) => feedback.Text = "";
         popup.SetActions("选择文件…");
         ExportRange? selected = null;
         popup.AcceptRequested += () =>
