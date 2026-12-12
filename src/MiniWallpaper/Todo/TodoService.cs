@@ -28,6 +28,7 @@ internal sealed class TodoService(UsageStore store)
         return RefreshAsync(() => store.SaveTodoAsync(id, draft, DateTimeOffset.UtcNow, true, rule));
     }
 
+    internal Task MoveAsync(Guid id, Guid target, bool after) => RefreshAsync(() => store.MoveTodoAsync(id, target, after));
     internal Task SkipAsync(Guid id) => RefreshAsync(() => store.SkipTodoAsync(id, DateTimeOffset.UtcNow));
 
     internal Task SetCompletedAsync(Guid id, bool completed) =>

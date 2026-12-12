@@ -22,7 +22,7 @@ internal sealed partial class UsageStore
             SELECT TodoItems.id, title, description, scheduled_day, start_minute, end_minute, priority,
                 created_ticks, updated_ticks, completed_ticks, reminder_offset, snooze_ticks, last_reminder_ticks, archived_ticks,
                 category_id, (SELECT group_concat(tag_id) FROM TodoItemTags WHERE item_id=TodoItems.id),
-                series_id, occurrence_day, advanced, skipped_ticks, s.anchor_day, s.unit, s.frequency, s.weekdays, s.until_day
+                series_id, occurrence_day, advanced, skipped_ticks, s.anchor_day, s.unit, s.frequency, s.weekdays, s.until_day, sort_position
             FROM TodoItems LEFT JOIN TodoSeries s ON s.id=series_id WHERE $only IS NULL OR TodoItems.id=$only
             ORDER BY scheduled_day IS NULL, scheduled_day, start_minute IS NULL, start_minute, created_ticks DESC, TodoItems.id
             """, ("$only", only));
@@ -44,6 +44,7 @@ internal sealed partial class UsageStore
                 new(reader.GetInt64(7), TimeSpan.Zero), new(reader.GetInt64(8), TimeSpan.Zero),
                 ReadInstant(reader, 9))
             {
+                Position = reader.IsDBNull(25) ? null : reader.GetInt64(25),
                 Series = reader.IsDBNull(16) ? null : new(reader.GetString(16), DateOnly.FromDayNumber(reader.GetInt32(20)),
                     new((RepeatUnit)reader.GetInt32(21), reader.GetInt32(22), reader.GetInt32(23),
                         reader.IsDBNull(24) ? null : DateOnly.FromDayNumber(reader.GetInt32(24))),

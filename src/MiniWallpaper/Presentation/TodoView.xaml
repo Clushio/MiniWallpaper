@@ -7,6 +7,8 @@
         <StackPanel Margin="28,22,28,28" MaxWidth="1512">
             <DockPanel Margin="0,0,0,16">
                 <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="新建待办" Click="CreateTodo" />
+                <ComboBox x:Name="TaskSort" DockPanel.Dock="Right" Width="115" Style="{DynamicResource UsageCombo}"
+                          AutomationProperties.Name="任务排序" ToolTip="手动排序时可拖动待办或使用 Alt + ↑ / ↓" Margin="0,0,10,0" />
                 <TextBlock Text="待办" Style="{StaticResource DashboardHeading}" />
             </DockPanel>
             <TextBlock x:Name="TodoError" Visibility="Collapsed" Foreground="{StaticResource DangerInkBrush}" Margin="0,0,0,10"
@@ -41,7 +43,7 @@
                             </Grid>
                         </DockPanel>
                         <TextBlock x:Name="EmptyTasks" Text="暂无待办。" Style="{StaticResource SettingsHint}" />
-                        <ScrollViewer MaxHeight="472" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ScrollViewer x:Name="TaskList" MaxHeight="472" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl x:Name="TaskRows">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -49,6 +51,7 @@
                                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="ToggleTask"
                                                     Content="{Binding StateGlyph}" ToolTip="{Binding StateAction}"
                                                     AutomationProperties.Name="{Binding StateAction}" />
+                                            <Border BorderBrush="Transparent" BorderThickness="0,2,0,0">
                                             <Button Style="{DynamicResource UsageRowButton}" Loaded="AttachTaskDrag" Click="OpenTask" ToolTip="{Binding Help}"
                                                     AutomationProperties.Name="{Binding Help}" Padding="5,5">
                                                 <DockPanel>
@@ -59,6 +62,7 @@
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Button>
+                                            </Border>
                                         </DockPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

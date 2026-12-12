@@ -20,7 +20,7 @@ internal static class TodoDrag
 
     internal static bool CanOpen(Button button) => !sources.TryGetValue(button, out var gesture) || !gesture.Dragged;
 
-    internal static void Source(Button button, Func<TodoItem?> read, Action? open, Action finished, double minuteHeight = 0)
+    internal static void Source(Button button, Func<TodoItem?> read, Action? open, Action finished, double minuteHeight = 0, Func<bool>? allowHistory = null)
     {
         if (sources.TryGetValue(button, out _))
             return;
@@ -30,7 +30,7 @@ internal static class TodoDrag
         button.PreviewMouseLeftButtonDown += (_, e) =>
         {
             gesture.Dragged = false;
-            pressed = read() is { Completed: false } ? e.GetPosition(button) : null;
+            pressed = read() is { } task && (!task.Completed || allowHistory?.Invoke() == true) ? e.GetPosition(button) : null;
         };
         button.PreviewKeyDown += (_, _) => gesture.Dragged = false;
         if (open is not null)
@@ -38,7 +38,7 @@ internal static class TodoDrag
         button.PreviewMouseMove += (_, e) =>
         {
             if (current is not null || pressed is not { } anchor || e.LeftButton != MouseButtonState.Pressed
-                || read() is not { Completed: false } item)
+                || read() is not { } item || (item.Completed && allowHistory?.Invoke() != true))
                 return;
             var cursor = e.GetPosition(button);
             if (Math.Abs(cursor.X - anchor.X) < SystemParameters.MinimumHorizontalDragDistance &&
@@ -93,7 +93,7 @@ internal static class TodoDrag
 
         (TodoDragState State, TodoSlot Slot)? Read(DragEventArgs e)
         {
-            if (current is not { } state || !e.Data.GetDataPresent(Format, autoConvert: false))
+            if (current is not { Item.Completed: false } state || !e.Data.GetDataPresent(Format, autoConvert: false))
                 return null;
             var slot = destination(state, e.GetPosition(target));
             return slot is not null && slot.Date >= TodoDraft.FirstSupportedDate && slot.Date <= TodoDraft.LastSupportedDate

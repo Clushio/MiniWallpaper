@@ -143,7 +143,7 @@ public partial class TodoView : UserControl
             Filter.All when query.IncludeHistory => items,
             _ => items.Where(item => !item.Completed),
         };
-        shown = query.Apply(shown, TaskSearch.Text);
+        shown = TodoQuery.Sort(query.Apply(shown, TaskSearch.Text), sort);
         var rows = shown.Select(item =>
         {
             var overdue = item.IsOverdue(now.DateTime);
@@ -285,7 +285,11 @@ public partial class TodoView : UserControl
     private void AttachTaskDrag(object sender, RoutedEventArgs e)
     {
         if (sender is Button button)
-            TodoDrag.Source(button, () => (button.DataContext as TaskRow)?.Item, null, AfterGesture);
+        {
+            TodoDrag.Source(button, () => (button.DataContext as TaskRow)?.Item, null, AfterGesture,
+                allowHistory: () => sort == TodoSort.Manual);
+            SetReorderTarget(button);
+        }
     }
 
     private void OpenTask(object sender, RoutedEventArgs e)

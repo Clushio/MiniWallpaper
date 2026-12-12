@@ -43,6 +43,7 @@ internal sealed record TodoDraft(string Title, string Description, DateOnly? Dat
 internal sealed record TodoItem(Guid Id, TodoDraft Draft, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     DateTimeOffset? CompletedAt)
 {
+    internal long? Position { get; init; }
     internal TodoSeries? Series { get; init; }
     internal DateTimeOffset? SkippedAt { get; init; }
     internal bool Completed => CompletedAt.HasValue || SkippedAt.HasValue;

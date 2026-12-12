@@ -17,6 +17,10 @@ public partial class MainWindow
     private void ConfigureTodoPage()
     {
         todo.Changed += PresentTodos;
+        TodoPage.ConfigureSort(settings.Todo.Sort);
+        TodoPage.SortRequested += sort => ChangeSettings(settings with { Todo = settings.Todo with { Sort = sort } });
+        TodoPage.ReorderRequested += (id, target, after) =>
+            Dispatcher.BeginInvoke(new Action(async () => await SaveTodoChangeAsync(() => todo.MoveAsync(id, target, after))));
         TodoPage.FilterRequested += ChooseTodoFilter;
         TodoPage.CreateRequested += () => ShowTodoEditor(null);
         TodoPage.EditRequested += item => ShowTodoEditor(item);

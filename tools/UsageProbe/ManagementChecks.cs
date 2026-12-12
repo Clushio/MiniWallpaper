@@ -86,5 +86,13 @@ internal static class ManagementChecks
         await tasks.SetCompletedAsync(edit, true);
         Program.Check(tasks.Items.Single(task => !task.Completed).Draft.Title == "全系列"
             && tasks.Items.Single(task => !task.Completed).Series?.Rule == weekly, "editing a series changes the template and next interval");
+        await tasks.MoveAsync(edit, id, false);
+        tasks = new(new UsageStore(path));
+        await tasks.LoadAsync();
+        Program.Check(TodoQuery.Sort(tasks.Items, TodoSort.Manual).First().Id == edit, "moving a row before another persists across restart");
+        await tasks.MoveAsync(edit, march.Id, true);
+        var ordered = TodoQuery.Sort(tasks.Items, TodoSort.Manual).Select(task => task.Id).ToList();
+        Program.Check(ordered.IndexOf(march.Id) + 1 == ordered.IndexOf(edit) && ordered.Distinct().Count() == tasks.Items.Count
+            && !TodoQuery.Sort(tasks.Items, TodoSort.State).First().Completed, "manual moves after a target do not duplicate tasks and state sorting puts active tasks first");
     }
 }
