@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using MiniWallpaper.Todo;
 
 namespace MiniWallpaper.Presentation;
@@ -18,10 +19,68 @@ internal sealed partial class TodoTimeline
     internal event Action<Guid, TodoSlot>? ScheduleRequested;
     internal event Action? GestureEnded;
 
+    private readonly DispatcherTimer scrollTimer = new() { Interval = TimeSpan.FromMilliseconds(32) };
+    private double scrollSpeed;
+    private Action? refreshSlot;
+
+    internal void RevealDate(DateOnly day)
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            var track = dayTracks.FirstOrDefault(track => track.Date == day);
+            if (track is null || !IsVisible)
+                return;
+            var x = track.TranslatePoint(new Point(), this).X;
+            ScrollToHorizontalOffset(HorizontalOffset + x - (ViewportWidth - track.ActualWidth) / 2);
+        });
+    }
+
+    private void AutoScroll(double y, Action update)
+    {
+        var viewport = Math.Min(vertical.ViewportHeight, vertical.ActualHeight);
+        var edge = Math.Min(42, viewport / 4);
+        var distance = y < edge ? y - edge : Math.Max(0, y - viewport + edge);
+        scrollSpeed = Math.Clamp(distance * .38, -17, 17);
+        if (Math.Abs(scrollSpeed) < 1 || viewport <= 0)
+        {
+            StopScrolling();
+            return;
+        }
+        refreshSlot = update;
+        scrollTimer.Start();
+    }
+
+    private void ScrollStep(object? sender, EventArgs e)
+    {
+        if ((!TodoDrag.InProgress && !resizing) || !IsVisible)
+        {
+            StopScrolling();
+            return;
+        }
+        var next = Math.Clamp(vertical.VerticalOffset + scrollSpeed, 0, vertical.ScrollableHeight);
+        if (next == vertical.VerticalOffset)
+            return;
+        vertical.ScrollToVerticalOffset(next);
+        vertical.UpdateLayout();
+        refreshSlot?.Invoke();
+    }
+
+    internal void StopScrolling()
+    {
+        scrollTimer.Stop();
+        refreshSlot = null;
+    }
+
     private void EnableTrackDrop(DayTrack track, IReadOnlyList<TodoItem> items, TodoOptions options)
     {
-        TodoDrag.Target(track, (state, point) => TodoPlan.Place(state.Item, track.Date, point.Y / MinuteHeight - state.OffsetMinutes,
-                options.DefaultDuration),
+        TodoDrag.Target(track, (state, point) =>
+        {
+            var y = point.Y - vertical.VerticalOffset;
+            TodoSlot Slot() => TodoPlan.Place(state.Item, track.Date,
+                (y + vertical.VerticalOffset) / MinuteHeight - state.OffsetMinutes, options.DefaultDuration);
+            AutoScroll(y, () => PreviewTime(track, state.Item, Slot(), items));
+            return Slot();
+        },
             (state, slot) => PreviewTime(track, state.Item, slot, items), () => ClearPreview(track),
             (id, slot) => ScheduleRequested?.Invoke(id, slot));
     }
@@ -44,7 +103,7 @@ internal sealed partial class TodoTimeline
         {
             var thumb = new Thumb
             {
-                Height = 4, Width = 18, HorizontalAlignment = HorizontalAlignment.Right,
+                Height = block.Parent is Border { Height: < 22 } ? 3 : 6, HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = upper ? VerticalAlignment.Top : VerticalAlignment.Bottom,
                 Cursor = Cursors.SizeNS, Background = Brushes.Transparent, Focusable = true,
                 ToolTip = upper ? "调整开始时间" : "调整结束时间",
@@ -52,29 +111,45 @@ internal sealed partial class TodoTimeline
             var template = new ControlTemplate(typeof(Thumb));
             var panel = new FrameworkElementFactory(typeof(Border));
             panel.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            var grip = new FrameworkElementFactory(typeof(Border));
+            grip.SetValue(Border.BackgroundProperty, Brush("AccentBrush"));
+            grip.SetValue(FrameworkElement.WidthProperty, 17d);
+            grip.SetValue(FrameworkElement.HeightProperty, 2d);
+            grip.SetValue(FrameworkElement.VerticalAlignmentProperty, upper ? VerticalAlignment.Top : VerticalAlignment.Bottom);
+            grip.SetValue(Border.CornerRadiusProperty, new CornerRadius(1));
+            panel.AppendChild(grip);
             template.VisualTree = panel;
+            thumb.Opacity = .36;
+            thumb.MouseEnter += (_, _) => thumb.Opacity = 1;
+            thumb.MouseLeave += (_, _) => thumb.Opacity = .36;
             thumb.Template = template;
             block.Children.Add(thumb);
             var origin = TodoPlan.Minute((upper ? item.Draft.Start : item.Draft.End)!.Value);
-            var delta = 0d;
             TodoSlot? candidate = null;
             thumb.DragStarted += (_, _) =>
             {
                 resizing = true;
-                delta = 0;
                 candidate = null;
                 thumb.Focus();
             };
             thumb.DragDelta += (_, movement) =>
             {
-                delta += movement.VerticalChange;
-                candidate = TodoPlan.Resize(item, upper, origin + delta / MinuteHeight);
-                if (candidate is { } slot)
-                    PreviewTime(track, item, slot, items);
+                // Thumb reports displacement relative to its original grab point. The block stays fixed until release.
+                var y = origin * MinuteHeight - vertical.VerticalOffset + movement.VerticalChange;
+                void Update()
+                {
+                    candidate = TodoPlan.Resize(item, upper, (y + vertical.VerticalOffset) / MinuteHeight);
+                    if (candidate is { } slot)
+                        PreviewTime(track, item, slot, items);
+                }
+                Update();
+                if (thumb.IsDragging)
+                    AutoScroll(y, Update);
             };
             thumb.DragCompleted += (_, result) =>
             {
                 resizing = false;
+                StopScrolling();
                 ClearPreview();
                 if (!result.Canceled && candidate is { } slot)
                     ScheduleRequested?.Invoke(item.Id, slot);
@@ -123,6 +198,8 @@ internal sealed partial class TodoTimeline
     {
         if (previewTrack is null || (track is not null && !ReferenceEquals(previewTrack, track)))
             return;
+        if (track is not null)
+            StopScrolling();
         previewTrack.Children.Remove(previewBlock);
         previewTrack = null;
         previewBlock = null;

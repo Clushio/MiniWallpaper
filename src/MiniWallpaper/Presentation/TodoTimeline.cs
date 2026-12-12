@@ -33,6 +33,7 @@ internal sealed partial class TodoTimeline : ScrollViewer
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        scrollTimer.Tick += ScrollStep;
         var root = new DockPanel();
         DockPanel.SetDock(headers, Dock.Top);
         root.Children.Add(headers);

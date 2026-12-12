@@ -38,6 +38,7 @@ public partial class TodoView : UserControl
     {
         selectedDate = today;
         InitializeComponent();
+        ConfigureDrag();
         TimelineHost.Content = timeline;
         timeline.DateRequested += date =>
         {
@@ -45,7 +46,11 @@ public partial class TodoView : UserControl
             DateRequested?.Invoke(date);
         };
         timeline.ItemRequested += item => EditRequested?.Invoke(item);
-        timeline.ScheduleRequested += (id, slot) => ScheduleRequested?.Invoke(id, slot);
+        timeline.ScheduleRequested += (id, slot) =>
+        {
+            monthOrigin = null;
+            ScheduleRequested?.Invoke(id, slot);
+        };
         timeline.GestureEnded += AfterGesture;
     }
 
@@ -116,9 +121,9 @@ public partial class TodoView : UserControl
         EmptyTasks.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void RenderCalendar()
+    private void RenderCalendar(bool duringDrag = false)
     {
-        if (TodoDrag.InProgress || timeline.IsResizing)
+        if ((!duringDrag && TodoDrag.InProgress) || timeline.IsResizing)
             return;
         var monthly = calendarMode == CalendarMode.Month;
         MonthWeekdays.Visibility = TodoDates.Visibility = monthly ? Visibility.Visible : Visibility.Collapsed;
@@ -238,15 +243,20 @@ public partial class TodoView : UserControl
 
     private void AttachDateDrop(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { AllowDrop: false } button)
+        if (sender is not Button button || button.ReadLocalValue(AllowDropProperty) != DependencyProperty.UnsetValue)
             return;
         TodoDrag.Target(button, (state, _) => button.DataContext is DayCell { Date: { } day }
-                ? TodoSlot.For(state.Item.Draft, day) : null, (_, _) => button.Opacity = .72, () => button.Opacity = 1,
+                ? TodoSlot.For(state.Item.Draft, day) : null, (_, _) => HoverDate(button),
+            () => { if (hoveredDate == button) StopHover(); },
             (id, slot) => ScheduleRequested?.Invoke(id, slot));
     }
 
     private void AfterGesture()
     {
+        StopHover();
+        ReturnToMonth();
+        DragCard.Visibility = Visibility.Collapsed;
+        timeline.StopScrolling();
         RenderTasks();
         RenderCalendar();
     }

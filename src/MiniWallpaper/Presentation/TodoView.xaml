@@ -1,6 +1,7 @@
 <UserControl x:Class="MiniWallpaper.Presentation.TodoView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
     <ScrollViewer x:Name="TodoScroll" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="28,22,28,28" MaxWidth="1512">
@@ -66,8 +67,8 @@
                             <TextBlock x:Name="MonthLabel" Style="{StaticResource DashboardSectionTitle}" VerticalAlignment="Center" />
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <RadioButton GroupName="TodoCalendarMode" Style="{DynamicResource UsageTab}" Content="月" Tag="Month" IsChecked="True" Click="SelectCalendarMode" />
-                            <RadioButton GroupName="TodoCalendarMode" Style="{DynamicResource UsageTab}" Content="周" Tag="Week" Click="SelectCalendarMode" />
+                            <RadioButton x:Name="MonthMode" GroupName="TodoCalendarMode" Style="{DynamicResource UsageTab}" Content="月" Tag="Month" IsChecked="True" Click="SelectCalendarMode" />
+                            <RadioButton x:Name="WeekMode" GroupName="TodoCalendarMode" Style="{DynamicResource UsageTab}" Content="周" Tag="Week" Click="SelectCalendarMode" />
                             <RadioButton GroupName="TodoCalendarMode" Style="{DynamicResource UsageTab}" Content="日" Tag="Day" Click="SelectCalendarMode" />
                         </StackPanel>
                         <UniformGrid x:Name="MonthWeekdays" Columns="7" Rows="1" Margin="0,0,0,6" TextElement.Foreground="{StaticResource SecondaryInkBrush}">
@@ -112,4 +113,17 @@
             </Grid>
         </StackPanel>
     </ScrollViewer>
+    <Canvas IsHitTestVisible="False" ClipToBounds="True">
+        <Border x:Name="DragCard" Visibility="Collapsed" Width="220" CornerRadius="8" Padding="10,7"
+                Background="{StaticResource SelectedBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1">
+            <StackPanel>
+                <DockPanel>
+                    <Ellipse Width="7" Height="7" Margin="0,0,7,0" Fill="{StaticResource AccentBrush}" />
+                    <TextBlock x:Name="DragTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <TextBlock x:Name="DragHint" FontSize="11" Margin="0,3,0,0" Foreground="{StaticResource SecondaryInkBrush}" />
+            </StackPanel>
+        </Border>
+    </Canvas>
+    </Grid>
 </UserControl>

@@ -15,6 +15,7 @@ internal static class TodoDrag
     private static readonly ConditionalWeakTable<Button, Gesture> sources = new();
     private static TodoDragState? current;
     private static Action? clearOnEnd;
+    internal static TodoDragState? Current => current;
     internal static bool InProgress => current is not null;
 
     internal static bool CanOpen(Button button) => !sources.TryGetValue(button, out var gesture) || !gesture.Dragged;
