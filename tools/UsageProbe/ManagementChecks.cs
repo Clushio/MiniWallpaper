@@ -28,6 +28,11 @@ internal static class ManagementChecks
         Program.Check(tasks.Items.Single().Draft.TagIds.Length == 2 && tasks.Labels.Any(l => l.Name == "课题" && l.Color == 3)
             && (await db.LoadAsync()).Categories.Single(c => c.Id == "study").Name == "学习",
             "multiple tags and a colored category survive reopening without changing usage categories");
+        var query = new TodoQuery("study", "a", TodoPriority.High, date);
+        Program.Check(query.Apply(tasks.Items, "论文").Count() == 1 && query.Apply(tasks.Items, "实验").Count() == 1
+            && !(query with { Priority = TodoPriority.Low }).Apply(tasks.Items, "").Any()
+            && !(query with { Date = date.AddDays(1) }).Apply(tasks.Items, "").Any(),
+            "title and description search combine with tag, category, priority and date");
         await tasks.DeleteLabelAsync(category);
         await tasks.DeleteLabelAsync(first);
         Program.Check(tasks.Items.Single().Draft is { CategoryId: null, TagIds: ["b"], Title: "论文" },

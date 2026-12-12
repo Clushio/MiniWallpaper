@@ -24,10 +24,22 @@
                             <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="未安排" Tag="Unscheduled" Click="SelectFilter" />
                             <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="今天" Tag="Today" Click="SelectFilter" />
                             <RadioButton x:Name="AllTasks" GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="全部待办" Tag="All" IsChecked="True" Click="SelectFilter" />
-                            <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="已完成" Tag="Completed" Click="SelectFilter" />
+                            <RadioButton x:Name="CompletedFilter" GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="已完成" Tag="Completed" Click="SelectFilter" />
                             <RadioButton x:Name="OverdueFilter" GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="逾期" Tag="Overdue" Click="SelectFilter" />
-                            <RadioButton GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="归档" Tag="Archive" Click="SelectFilter" />
+                            <RadioButton x:Name="ArchiveFilter" GroupName="TodoFilter" Style="{DynamicResource UsageTab}" Content="归档" Tag="Archive" Click="SelectFilter" />
                         </UniformGrid>
+                        <DockPanel Margin="0,0,0,10">
+                            <Button x:Name="FilterButton" DockPanel.Dock="Right" Content="筛选" Style="{StaticResource FlatButton}"
+                                    Click="ChooseFilter" Padding="9,4" Margin="6,0,0,0" />
+                            <Grid>
+                                <TextBox x:Name="TaskSearch" Style="{StaticResource FlatField}" TextChanged="SearchChanged"
+                                         AutomationProperties.Name="搜索标题或描述" Padding="7,5,22,5" />
+                                <TextBlock x:Name="SearchHint" IsHitTestVisible="False" Text="搜索待办" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" Foreground="{StaticResource SecondaryInkBrush}" />
+                                <Button x:Name="ClearSearch" Content="×" ToolTip="清空搜索" Visibility="Collapsed" Width="22"
+                                        Style="{StaticResource IconButton}" HorizontalAlignment="Right" Click="ClearTaskSearch" />
+                            </Grid>
+                        </DockPanel>
                         <TextBlock x:Name="EmptyTasks" Text="暂无待办。" Style="{StaticResource SettingsHint}" />
                         <ScrollViewer MaxHeight="472" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl x:Name="TaskRows">

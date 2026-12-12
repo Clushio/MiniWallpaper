@@ -17,6 +17,7 @@ public partial class MainWindow
     private void ConfigureTodoPage()
     {
         todo.Changed += PresentTodos;
+        TodoPage.FilterRequested += ChooseTodoFilter;
         TodoPage.CreateRequested += () => ShowTodoEditor(null);
         TodoPage.EditRequested += item => ShowTodoEditor(item);
         TodoPage.DateRequested += ShowTodoDate;

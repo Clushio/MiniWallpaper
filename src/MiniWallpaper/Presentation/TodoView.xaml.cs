@@ -11,6 +11,8 @@ public partial class TodoView : UserControl
 {
     private enum Filter { Unscheduled, Today, All, Completed, Overdue, Archive }
     private enum CalendarMode { Month, Week, Day }
+    private TodoQuery query = new();
+    internal event Action<TodoQuery>? FilterRequested;
     private Filter filter = Filter.All;
     private CalendarMode calendarMode;
     private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
@@ -72,16 +74,47 @@ public partial class TodoView : UserControl
 
     internal void MoveClock(DateTime local) => timeline.MoveClock(local);
 
+    private void SearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!IsInitialized)
+            return;
+        SearchHint.Visibility = TaskSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClearSearch.Visibility = TaskSearch.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        RenderTasks();
+    }
+
+    private void ClearTaskSearch(object sender, RoutedEventArgs e) => TaskSearch.Clear();
+    private void ChooseFilter(object sender, RoutedEventArgs e) => FilterRequested?.Invoke(query);
+
+    internal void ApplyFilter(TodoQuery selected, int state)
+    {
+        query = selected;
+        if (state > 0)
+        {
+            var button = state switch { 3 => CompletedFilter, 4 => OverdueFilter, 5 => ArchiveFilter, _ => AllTasks };
+            button.IsChecked = true;
+            filter = Enum.Parse<Filter>((string)button.Tag);
+        }
+        RenderTasks();
+    }
+
     internal void ResetFilter()
     {
         filter = Filter.All;
         AllTasks.IsChecked = true;
+        query = new();
+        TaskSearch.Clear();
         TodoScroll.ScrollToTop();
+        RenderTasks();
     }
 
     internal void Present(IReadOnlyList<TodoItem> tasks, DateOnly now, string? error, TodoLabel[] taskLabels)
     {
         labels = taskLabels.ToDictionary(label => label.Id);
+        if (query.Category is { Length: > 0 } key && !labels.ContainsKey(key))
+            query = query with { Category = null };
+        if (query.Tag is { } tag && !labels.ContainsKey(tag))
+            query = query with { Tag = null };
         if (selectedDate == today)
             selectedDate = now;
         items = tasks;
@@ -99,6 +132,7 @@ public partial class TodoView : UserControl
         var now = DateTimeOffset.Now;
         var late = items.Where(item => item.IsOverdue(now.DateTime)).ToArray();
         OverdueFilter.Content = late.Length > 0 ? $"逾期 {late.Length}" : "逾期";
+        FilterButton.Content = query == new TodoQuery() ? "筛选" : "筛选 ·";
         var shown = filter switch
         {
             Filter.Unscheduled => items.Where(item => !item.Completed && item.Draft.Date is null),
@@ -106,8 +140,10 @@ public partial class TodoView : UserControl
             Filter.Completed => items.Where(item => item.Completed && !item.InArchive(now)).OrderByDescending(item => item.CompletedAt),
             Filter.Archive => items.Where(item => item.InArchive(now)).OrderByDescending(item => item.CompletedAt),
             Filter.Overdue => late,
+            Filter.All when query.IncludeHistory => items,
             _ => items.Where(item => !item.Completed),
         };
+        shown = query.Apply(shown, TaskSearch.Text);
         var rows = shown.Select(item =>
         {
             var overdue = item.IsOverdue(now.DateTime);
@@ -132,6 +168,8 @@ public partial class TodoView : UserControl
         EmptyTasks.Text = filter switch { Filter.Unscheduled => "暂无未安排待办。", Filter.Today => "今天没有待完成的事项。",
             Filter.Completed => "最近 30 天暂无已完成事项。", Filter.Archive => "暂无归档事项。",
             Filter.Overdue => "暂无逾期待办。", _ => "暂无待完成的事项。" };
+        if (query != new TodoQuery() || !string.IsNullOrWhiteSpace(TaskSearch.Text))
+            EmptyTasks.Text = "没有符合条件的待办。";
         EmptyTasks.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -219,6 +257,7 @@ public partial class TodoView : UserControl
         if (sender is RadioButton { Tag: string tag } && Enum.TryParse<Filter>(tag, out var choice))
         {
             filter = choice;
+            query = query with { IncludeHistory = false };
             RenderTasks();
         }
     }
