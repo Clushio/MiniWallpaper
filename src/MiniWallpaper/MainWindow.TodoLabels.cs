@@ -40,7 +40,7 @@ public partial class MainWindow
             foreach (var label in todo.Labels.Where(label => selection.Tags.Contains(label.Id)))
                 text += "   #" + label.Name;
             button.Content = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = category?.Color is int color ? UsageChart.ColorAt(color) : (Brush)FindResource("SecondaryInkBrush") };
+                Foreground = category?.Color is int color ? UsageChart.CategoryInk(color) : (Brush)FindResource("SecondaryInkBrush") };
             button.ToolTip = text;
         }
     }
@@ -101,7 +101,7 @@ public partial class MainWindow
                 var title = new TextBlock { Text = label.Name, TextTrimming = TextTrimming.CharacterEllipsis };
                 if (label.Color is int color)
                 {
-                    title.Foreground = UsageChart.ColorAt(color);
+                    title.Foreground = UsageChart.CategoryInk(color);
                     var choose = new RadioButton { GroupName = "TaskCategory", Content = title, IsChecked = category == label.Id,
                         Style = (Style)FindResource("UsageTab") };
                     choose.Checked += (_, _) => category = label.Id;

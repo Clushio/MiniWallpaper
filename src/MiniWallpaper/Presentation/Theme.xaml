@@ -23,16 +23,28 @@
 
     <SolidColorBrush x:Key="ChartGridBrush" Color="{views:ThemeColor #2B313B, #D8E0EB}" />
     <SolidColorBrush x:Key="ChartSelectionBrush" Color="{views:ThemeColor #202B3E, #E1EBFB}" />
-    <SolidColorBrush x:Key="ChartBlueBrush" Color="{views:ThemeColor #2196FF, #1569DB}" />
-    <SolidColorBrush x:Key="ChartGreenBrush" Color="{views:ThemeColor #42C8A1, #00856A}" />
-    <SolidColorBrush x:Key="ChartRedBrush" Color="{views:ThemeColor #FF685E, #D5443D}" />
-    <SolidColorBrush x:Key="ChartOrangeBrush" Color="{views:ThemeColor #FFAF2A, #AC6405}" />
-    <SolidColorBrush x:Key="ChartPurpleBrush" Color="{views:ThemeColor #AA93FF, #7951CC}" />
-    <SolidColorBrush x:Key="ChartCyanBrush" Color="{views:ThemeColor #36C8EB, #007B9E}" />
-    <SolidColorBrush x:Key="ChartPinkBrush" Color="{views:ThemeColor #F47FBA, #BE3C83}" />
-    <SolidColorBrush x:Key="ChartLimeBrush" Color="{views:ThemeColor #BDD45B, #617E0D}" />
-    <SolidColorBrush x:Key="ChartOtherBrush" Color="{views:ThemeColor #656E7D, #6E7D92}" />
+    <SolidColorBrush x:Key="ChartBlueBrush" Color="{views:ThemeColor #2196FF, #1677FF}" />
+    <SolidColorBrush x:Key="ChartGreenBrush" Color="{views:ThemeColor #42C8A1, #23B85C}" />
+    <SolidColorBrush x:Key="ChartRedBrush" Color="{views:ThemeColor #FF685E, #F2344D}" />
+    <SolidColorBrush x:Key="ChartOrangeBrush" Color="{views:ThemeColor #FFAF2A, #FF622B}" />
+    <SolidColorBrush x:Key="ChartPurpleBrush" Color="{views:ThemeColor #AA93FF, #8B5CF6}" />
+    <SolidColorBrush x:Key="ChartCyanBrush" Color="{views:ThemeColor #36C8EB, #05ACD2}" />
+    <SolidColorBrush x:Key="ChartPinkBrush" Color="{views:ThemeColor #F47FBA, #F0479A}" />
+    <SolidColorBrush x:Key="ChartLimeBrush" Color="{views:ThemeColor #BDD45B, #8BBD23}" />
+    <SolidColorBrush x:Key="ChartOtherBrush" Color="{views:ThemeColor #656E7D, #94A0B2}" />
     <SolidColorBrush x:Key="ChartTrackBrush" Color="{views:ThemeColor #303744, #E1E7F0}" />
+
+    <!-- Small category labels need stronger contrast than chart fills on light surfaces. -->
+    <SolidColorBrush x:Key="ChartBlueInkBrush" Color="{views:ThemeColor #2196FF, #125CBF}" />
+    <SolidColorBrush x:Key="ChartGreenInkBrush" Color="{views:ThemeColor #42C8A1, #08753B}" />
+    <SolidColorBrush x:Key="ChartRedInkBrush" Color="{views:ThemeColor #FF685E, #BD2039}" />
+    <SolidColorBrush x:Key="ChartOrangeInkBrush" Color="{views:ThemeColor #FFAF2A, #B33D0C}" />
+    <SolidColorBrush x:Key="ChartPurpleInkBrush" Color="{views:ThemeColor #AA93FF, #6C3FC0}" />
+    <SolidColorBrush x:Key="ChartCyanInkBrush" Color="{views:ThemeColor #36C8EB, #006D89}" />
+    <SolidColorBrush x:Key="ChartPinkInkBrush" Color="{views:ThemeColor #F47FBA, #AA286A}" />
+    <SolidColorBrush x:Key="ChartLimeInkBrush" Color="{views:ThemeColor #BDD45B, #516D0C}" />
+    <SolidColorBrush x:Key="ChartOtherInkBrush" Color="{views:ThemeColor #656E7D, #526178}" />
+
     <SolidColorBrush x:Key="CalendarEmptyBrush" Color="{views:ThemeColor #22262D, #E9EEF5}" />
     <SolidColorBrush x:Key="CalendarLowBrush" Color="{views:ThemeColor #20314A, #DCEBFF}" />
     <SolidColorBrush x:Key="CalendarMediumBrush" Color="{views:ThemeColor #204573, #C2DDFF}" />

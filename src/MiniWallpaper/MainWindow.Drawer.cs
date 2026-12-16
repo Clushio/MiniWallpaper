@@ -134,7 +134,7 @@ public partial class MainWindow
             title.Children.Add(new TextBlock
             {
                 Text = $"  {category?.Name ?? "未分类"}　{Percent(RankTime(reports[3], app.Key), reports[3].Total)}",
-                Foreground = UsageChart.ColorFor(category), VerticalAlignment = VerticalAlignment.Center,
+                Foreground = UsageChart.CategoryInk(category?.ColorIndex), VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = $"占 {RangeLabel(period)} 总时长的比例",
             });
             panel.Children.Add(title);

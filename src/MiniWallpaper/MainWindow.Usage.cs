@@ -413,7 +413,7 @@ public partial class MainWindow
         body.Children.Add(name);
         if (!tag) body.Children.Add(CategoryLabel("分类颜色"));
         var palette = new ComboBox { Style = (Style)FindResource("UsageCombo") };
-        var colors = new[] { "蓝色", "薄荷绿", "珊瑚红", "橙色", "紫色", "青色", "粉色", "黄绿色" };
+        var colors = new[] { "蓝色", "绿色", "红色", "橙色", "紫色", "青色", "粉色", "黄绿色" };
         for (var index = 0; index < UsageChart.PaletteSize; index++)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };

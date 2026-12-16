@@ -15,13 +15,14 @@ public sealed class UsageChart : FrameworkElement
     private static readonly Brush TextBrush = ChartBrush("SecondaryInkBrush");
     private static readonly Brush SelectionBrush = ChartBrush("ChartSelectionBrush");
     private static readonly Brush SelectionPoint = ChartBrush("InkBrush");
-    internal static readonly Brush Highlight = ChartBrush("ChartBlueBrush");
-    private static readonly Brush[] Palette =
+    // The order matches the color indices saved for app and task categories.
+    private static readonly (Brush Fill, Brush Ink)[] Palette =
     [
-        Highlight, ChartBrush("ChartGreenBrush"), ChartBrush("ChartRedBrush"), ChartBrush("ChartOrangeBrush"),
-        ChartBrush("ChartPurpleBrush"), ChartBrush("ChartCyanBrush"), ChartBrush("ChartPinkBrush"), ChartBrush("ChartLimeBrush"),
+        Swatch("Blue"), Swatch("Green"), Swatch("Red"), Swatch("Orange"),
+        Swatch("Purple"), Swatch("Cyan"), Swatch("Pink"), Swatch("Lime"),
     ];
-    private static readonly Brush Unclassified = ChartBrush("ChartOtherBrush");
+    private static readonly (Brush Fill, Brush Ink) Unclassified = Swatch("Other");
+    internal static Brush Highlight => Palette[0].Fill;
     private static readonly Typeface Labels = new("Segoe UI, Microsoft YaHei UI");
     private static readonly double[] ScaleSteps = [15d, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
     private static readonly DependencyProperty RevealProperty = DependencyProperty.Register(
@@ -66,9 +67,14 @@ public sealed class UsageChart : FrameworkElement
     }
 
     internal static Brush ColorFor(UsageCategory? category) =>
-        category is null ? Unclassified : ColorAt(category.ColorIndex);
+        category is null ? Unclassified.Fill : ColorAt(category.ColorIndex);
 
-    internal static Brush ColorAt(int index) => Palette[(uint)index % (uint)Palette.Length];
+    private static (Brush Fill, Brush Ink) Swatch(string color) =>
+        (ChartBrush($"Chart{color}Brush"), ChartBrush($"Chart{color}InkBrush"));
+
+    private static (Brush Fill, Brush Ink) SwatchAt(int index) => Palette[(uint)index % (uint)Palette.Length];
+    internal static Brush ColorAt(int index) => SwatchAt(index).Fill;
+    internal static Brush CategoryInk(int? index) => index is int i ? SwatchAt(i).Ink : Unclassified.Ink;
 
     protected override void OnRender(DrawingContext drawing)
     {
