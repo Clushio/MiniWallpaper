@@ -535,24 +535,6 @@
                                 Click="ToggleUsage" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Grid>
-                <ItemsControl x:Name="WeekTodoDays" Visibility="Collapsed" Margin="0,7,0,4"
-                              AutomationProperties.Name="本周每日待办">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Style="{StaticResource UsageRowButton}" Margin="1,0" Padding="3,5" Click="OpenWeekTodos"
-                                    ToolTip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="{Binding Date}" Foreground="{StaticResource SecondaryInkBrush}" HorizontalAlignment="Center" />
-                                    <TextBlock Text="{Binding Pending}" Foreground="{StaticResource AccentBrush}"
-                                               FontSize="11" HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
                 <StackPanel x:Name="MonthlyCalendar" Visibility="Collapsed" AutomationProperties.Name="月历">
                     <UniformGrid Columns="7" Rows="1" Margin="0,3,0,8" TextElement.Foreground="{StaticResource SecondaryInkBrush}">
                         <TextBlock Text="周一" HorizontalAlignment="Center" />
@@ -627,6 +609,40 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
+
+                <ItemsControl x:Name="WeekTodoDays" Visibility="Collapsed" Margin="-3,14,-3,0"
+                              AutomationProperties.Name="本周每日待办">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Margin="3,0" Padding="2,7" Click="OpenWeekTodos"
+                                    ToolTip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                        <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Today}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel HorizontalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Weekday}" FontSize="11" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource SecondaryInkBrush}" Margin="0,0,5,0" />
+                                        <TextBlock Text="{Binding Date}" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Pending}" Foreground="{StaticResource AccentBrush}"
+                                               FontSize="11" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <StackPanel x:Name="WeeklyTrendSection" Margin="0,19,0,0" Visibility="Collapsed">
                     <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,13" />

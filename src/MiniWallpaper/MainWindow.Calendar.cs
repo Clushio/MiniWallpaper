@@ -21,8 +21,9 @@ public partial class MainWindow
         internal static CalendarCell Empty { get; } = new(null, "", "", "", Brushes.Transparent, false, false, 0);
     }
 
-    private sealed record WeekTodoCell(DateOnly Day, int Count)
+    private sealed record WeekTodoCell(DateOnly Day, int Count, bool Today)
     {
+        public string Weekday => Day.ToString("ddd", ClockCulture);
         public string Date => $"{Day:M/d}";
         public string Pending => Count > 0 ? $"{Count} 项待办" : "";
         public string Detail => $"{Day:M 月 d 日}，{Count} 项待办";
@@ -60,7 +61,7 @@ public partial class MainWindow
             var days = Enumerable.Range(0, range.Days).Select(offset =>
             {
                 var date = range.FirstDay.AddDays(offset);
-                return new WeekTodoCell(date, counts.GetValueOrDefault(date));
+                return new WeekTodoCell(date, counts.GetValueOrDefault(date), date == Today);
             }).ToArray();
             if (!WeekTodoDays.Items.Cast<WeekTodoCell>().SequenceEqual(days))
                 WeekTodoDays.ItemsSource = days;
