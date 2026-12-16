@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -29,6 +30,7 @@ public partial class MainWindow
     private const string AllApps = "*", ClassifiedApps = ":classified", ExcludedApps = ":excluded";
     private CategoryChoice[] categoryChoices = [];
     private IReadOnlyList<UsageRow> catalogRows = [];
+    private ComboBox? openCategoryPicker;
     private sealed record CategoryChoice(string Id, string Name, Brush? Color = null)
     {
         public override string ToString() => Name;
@@ -39,7 +41,9 @@ public partial class MainWindow
     {
         public string Name => App.Name;
         public string Time => UsageChart.FormatDuration(Duration);
-        public string CategoryLabel => Suggestion is { } suggestion ? $"建议 {suggestion.Name}" : CategoryName;
+        public CategoryChoice[] Choices { get; init; } = [];
+        public string CategoryId => App.CategoryId ?? "";
+        public string? CatalogNote => App.Excluded ? "已排除" : Suggestion is { } suggestion ? $"建议 {suggestion.Name}" : null;
     }
 
     private void ConfigureUsageUi()
@@ -282,13 +286,19 @@ public partial class MainWindow
 
     private void PresentCatalog(UsageReport report)
     {
+        // A periodic refresh must not replace the row underneath an open menu.
+        if (openCategoryPicker is { IsDropDownOpen: true })
+            return;
         var durations = report.Rankings.ToDictionary(row => row.App.Key, row => row.Duration);
         var categories = usage.Categories.ToDictionary(category => category.Id);
         catalogRows = usage.Apps.Select(app => MakeRow(app, app.CategoryId is null ? null : categories.GetValueOrDefault(app.CategoryId),
-                durations.GetValueOrDefault(app.Key)) with { Suggestion = UsageCategorySuggestions.Find(app, categories) })
+                durations.GetValueOrDefault(app.Key)) with
+            {
+                Choices = categoryChoices,
+                Suggestion = UsageCategorySuggestions.Find(app, categories),
+            })
             .OrderByDescending(row => row.Duration).ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
-        if (usage.Error is null)
-            UsageCatalogStatus.Text = "";
+        UsageCatalogStatus.Text = usage.Error ?? "";
         FilterUsageCatalog();
     }
 
@@ -325,7 +335,7 @@ public partial class MainWindow
         var count = UsageCatalog.SelectedItems.Count;
         AssignCategoryButton.IsEnabled = !usage.Busy && count > 0;
         UsageDetailsButton.IsEnabled = !usage.Busy && count == 1;
-        UsageSelection.Text = count == 0 ? "选择应用后归类" : $"已选 {count} 个应用";
+        UsageSelection.Text = count == 0 ? "按住 Ctrl 或 Shift 多选" : $"已选 {count} 个应用";
         var suggestions = catalogRows.Count(row => row.Suggestion is not null);
         ApplyUsageSuggestions.Visibility = suggestions > 0 ? Visibility.Visible : Visibility.Collapsed;
         ApplyUsageSuggestions.Content = $"采纳 {suggestions} 条建议";
@@ -364,6 +374,40 @@ public partial class MainWindow
     {
         if (usageUiReady && !updatingUsageControls && UsageIdleChoice.SelectedIndex >= 0)
             await usage.SetIdleAsync(new[] { 1, 3, 5 }[UsageIdleChoice.SelectedIndex]);
+    }
+
+    private void RowCategoryOpened(object sender, EventArgs e) => openCategoryPicker = (ComboBox)sender;
+
+    private void RowCategoryClosed(object sender, EventArgs e)
+    {
+        if (ReferenceEquals(openCategoryPicker, sender))
+            openCategoryPicker = null;
+    }
+
+    private void RowCategoryMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        // Scroll the catalog without changing the focused row's category.
+        if (sender is ComboBox { IsDropDownOpen: false, IsKeyboardFocusWithin: true } picker
+            && VisualTreeHelper.GetParent(picker) is UIElement parent)
+        {
+            e.Handled = true;
+            parent.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = Mouse.MouseWheelEvent });
+        }
+    }
+
+    private async void RowCategoryChanged(object sender, SelectionChangedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not ComboBox { IsLoaded: true, DataContext: UsageRow row, SelectedValue: string id } picker
+            || row.CategoryId == id || (!picker.IsDropDownOpen && !picker.IsKeyboardFocusWithin))
+            return;
+
+        if (!usage.Busy && !applyingSuggestions)
+            await usage.AssignCategoryAsync([row.App], id.Length == 0 ? null : id);
+
+        if (ReferenceEquals(picker.DataContext, row) && usage.Apps.FirstOrDefault(a => a.Key == row.App.Key) is { } app
+            && app.CategoryId == row.App.CategoryId)
+            picker.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateTarget();
     }
 
     private async void AssignUsageCategory(object sender, RoutedEventArgs e)

@@ -270,23 +270,40 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <DataTemplate x:Key="CategoryOption">
+            <DockPanel MaxWidth="260" ToolTip="{Binding Name}">
+                <Ellipse Width="8" Height="8" Fill="{Binding Color}" Margin="0,0,7,0" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </DataTemplate>
         <DataTemplate x:Key="UsageAppRow">
             <Grid MinHeight="43">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="43" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="115" />
-                    <ColumnDefinition Width="116" />
+                    <ColumnDefinition Width="128" />
+                    <ColumnDefinition Width="156" />
                 </Grid.ColumnDefinitions>
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource UsageAppIcon}" Focusable="False" />
-                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" VerticalAlignment="Center" FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis" Margin="0,0,9,0" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="7" Height="7" Fill="{Binding Color}" Margin="0,0,7,0" />
-                    <TextBlock Text="{Binding CategoryLabel}" Foreground="{StaticResource SecondaryInkBrush}" MaxWidth="96" TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,9,0" ToolTip="{Binding Name}">
+                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Note" Text="{Binding CatalogNote}" Foreground="{StaticResource SecondaryInkBrush}"
+                               FontSize="12" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <TextBlock Grid.Column="3" Text="{Binding Time}" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="2" Text="{Binding Time}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" Margin="0,0,18,0" />
+                <ComboBox x:Name="RowCategory" Grid.Column="3" Style="{StaticResource UsageCombo}" VerticalAlignment="Center"
+                          ItemsSource="{Binding Choices}" ItemTemplate="{StaticResource CategoryOption}" TextSearch.TextPath="Name"
+                          SelectedValuePath="Id" SelectedValue="{Binding CategoryId, Mode=OneWay}" IsSynchronizedWithCurrentItem="False"
+                          SelectionChanged="RowCategoryChanged" DropDownOpened="RowCategoryOpened" DropDownClosed="RowCategoryClosed"
+                          PreviewMouseWheel="RowCategoryMouseWheel" ToolTip="{Binding CategoryName}"
+                          AutomationProperties.Name="{Binding Name, StringFormat={}{0} 的分类}" />
             </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding CatalogNote}" Value="{x:Null}">
+                    <Setter TargetName="Note" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate x:Key="UsageRankRow">
@@ -743,12 +760,12 @@
                     <Grid DockPanel.Dock="Top" Margin="8,0,8,7">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="115" />
-                            <ColumnDefinition Width="116" />
+                            <ColumnDefinition Width="128" />
+                            <ColumnDefinition Width="156" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="应用" Foreground="{StaticResource SecondaryInkBrush}" />
-                        <TextBlock Grid.Column="1" Text="分类" Foreground="{StaticResource SecondaryInkBrush}" />
-                        <TextBlock Grid.Column="2" Text="近 7 天" HorizontalAlignment="Right" Foreground="{StaticResource SecondaryInkBrush}" />
+                        <TextBlock Grid.Column="1" Text="近 7 天" HorizontalAlignment="Right" Margin="0,0,18,0" Foreground="{StaticResource SecondaryInkBrush}" />
+                        <TextBlock Grid.Column="2" Text="分类" Foreground="{StaticResource SecondaryInkBrush}" />
                     </Grid>
                     <Grid>
                         <ListBox x:Name="UsageCatalog" SelectionMode="Extended" Background="Transparent" BorderThickness="0"
@@ -763,7 +780,8 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="UsageDetailsButton" Style="{StaticResource UsageButton}" Content="应用详情" Click="ViewUsageApp" Margin="0,0,8,0" />
-                        <ComboBox x:Name="CategoryAssignment" Style="{StaticResource UsageCombo}" Width="130" DisplayMemberPath="Name" SelectedValuePath="Id"
+                        <ComboBox x:Name="CategoryAssignment" Style="{StaticResource UsageCombo}" Width="140" ItemTemplate="{StaticResource CategoryOption}"
+                                  TextSearch.TextPath="Name" SelectedValuePath="Id"
                                   AutomationProperties.Name="指定分类" />
                         <Button x:Name="AssignCategoryButton" Style="{StaticResource AccentButton}" Content="归类" Click="AssignUsageCategory" Margin="8,0,0,0" />
                     </StackPanel>
