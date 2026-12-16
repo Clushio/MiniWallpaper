@@ -87,8 +87,8 @@ public partial class MainWindow
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
-        AppearanceChoice.SelectedIndex = (int)settings.Appearance;
-        AnimationModeChoice.SelectedIndex = (int)InterfaceMotion.Mode;
+        AppearanceChoice.SelectedValue = settings.Appearance;
+        AnimationModeChoice.SelectedValue = InterfaceMotion.Mode;
         UpdateAnimationModeStatus();
         OpenLibraryFolderButton.IsEnabled = ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
@@ -97,9 +97,11 @@ public partial class MainWindow
 
     private void AppearanceChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ComboBox { SelectedIndex: >= 0 } choice)
+        if (AppearanceChoice.SelectedValue is not AppearanceMode mode)
+        {
+            AppearanceChoice.SelectedValue = settings.Appearance;
             return;
-        var mode = (AppearanceMode)choice.SelectedIndex;
+        }
         if (mode == settings.Appearance)
             return;
         ChangeSettings(settings with { Appearance = mode });
@@ -122,9 +124,11 @@ public partial class MainWindow
 
     private void AnimationPreferenceChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ComboBox { SelectedIndex: >= 0 } choice || AnimationModeStatus is null)
+        if (AnimationModeChoice.SelectedValue is not InterfaceMotionMode mode)
+        {
+            AnimationModeChoice.SelectedValue = InterfaceMotion.Mode;
             return;
-        var mode = (InterfaceMotionMode)choice.SelectedIndex;
+        }
         if (mode == InterfaceMotion.Mode)
             return;
         InterfaceMotion.Mode = mode;

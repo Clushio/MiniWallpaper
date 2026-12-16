@@ -947,22 +947,22 @@
                                    Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,8,0,0" />
                         <DockPanel Style="{StaticResource SettingsRow}">
-                            <ComboBox x:Name="AppearanceChoice" DockPanel.Dock="Right" Style="{StaticResource UsageCombo}" Width="122"
-                                      VerticalAlignment="Center" SelectionChanged="AppearanceChanged" AutomationProperties.Name="外观模式">
-                                <ComboBoxItem Content="深色" />
-                                <ComboBoxItem Content="浅色" />
-                                <ComboBoxItem Content="跟随系统" />
-                            </ComboBox>
+                            <ListBox x:Name="AppearanceChoice" DockPanel.Dock="Right" Style="{StaticResource SegmentedChoice}"
+                                     SelectedValuePath="Tag" SelectionChanged="AppearanceChanged" AutomationProperties.Name="外观模式">
+                                <ListBoxItem Tag="{x:Static local:AppearanceMode.System}" Content="跟随系统" MinWidth="63" />
+                                <ListBoxItem Tag="{x:Static local:AppearanceMode.Dark}" Content="深色" MinWidth="63" />
+                                <ListBoxItem Tag="{x:Static local:AppearanceMode.Light}" Content="浅色" MinWidth="63" />
+                            </ListBox>
                             <TextBlock Text="外观模式" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
                         </DockPanel>
                         <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,8,0,0" />
                         <DockPanel Style="{StaticResource SettingsRow}">
-                            <ComboBox x:Name="AnimationModeChoice" DockPanel.Dock="Right" Style="{StaticResource UsageCombo}" Width="122"
-                                      VerticalAlignment="Center" SelectionChanged="AnimationPreferenceChanged" AutomationProperties.Name="界面动画">
-                                <ComboBoxItem Content="跟随 Windows" />
-                                <ComboBoxItem Content="开启" />
-                                <ComboBoxItem Content="关闭" />
-                            </ComboBox>
+                            <ListBox x:Name="AnimationModeChoice" DockPanel.Dock="Right" Style="{StaticResource SegmentedChoice}"
+                                     SelectedValuePath="Tag" SelectionChanged="AnimationPreferenceChanged" AutomationProperties.Name="界面动画">
+                                <ListBoxItem Tag="{x:Static views:InterfaceMotionMode.FollowWindows}" Content="跟随系统" MinWidth="63" />
+                                <ListBoxItem Tag="{x:Static views:InterfaceMotionMode.On}" Content="开启" MinWidth="63" />
+                                <ListBoxItem Tag="{x:Static views:InterfaceMotionMode.Off}" Content="关闭" MinWidth="63" />
+                            </ListBox>
                             <StackPanel Margin="0,0,10,0">
                                 <TextBlock Text="界面动画" Style="{StaticResource SettingsLabel}" />
                                 <TextBlock x:Name="AnimationModeStatus" Style="{StaticResource SettingsHint}" />
