@@ -628,6 +628,7 @@
                                         <TextBlock Text="{Binding Date}" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
                                     </StackPanel>
                                     <TextBlock Text="{Binding Pending}" Foreground="{StaticResource AccentBrush}"
+                                               Visibility="{Binding HasWeeklyTasks, Converter={StaticResource WhenTrue}}"
                                                FontSize="11" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Button>
