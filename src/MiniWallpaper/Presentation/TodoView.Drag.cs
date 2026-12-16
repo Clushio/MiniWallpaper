@@ -7,7 +7,7 @@ namespace MiniWallpaper.Presentation;
 
 public partial class TodoView
 {
-    private readonly DispatcherTimer hover = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    private readonly DispatcherTimer hover = new() { Interval = TimeSpan.FromMilliseconds(800) };
     private Button? hoveredDate;
     private DateOnly? monthOrigin;
 
