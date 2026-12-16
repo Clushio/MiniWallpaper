@@ -7,13 +7,13 @@ namespace MiniWallpaper.Usage;
 
 public sealed class UsageRankBar : FrameworkElement
 {
-    private static readonly Brush Track = UsageChart.ChartBrush("#2A2F38");
+    private static readonly Brush Track = UsageChart.ChartBrush("ChartTrackBrush");
 
     public static readonly DependencyProperty RatioProperty = DependencyProperty.Register(nameof(Ratio), typeof(double),
         typeof(UsageRankBar), new PropertyMetadata(0d, OnRatioChanged));
 
     public static readonly DependencyProperty FillProperty = DependencyProperty.Register(nameof(Fill), typeof(Brush),
-        typeof(UsageRankBar), new FrameworkPropertyMetadata(UsageChart.Highlight, FrameworkPropertyMetadataOptions.AffectsRender));
+        typeof(UsageRankBar), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public static readonly DependencyProperty RevealProperty = DependencyProperty.Register(nameof(Reveal), typeof(double),
         typeof(UsageRankBar), new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -27,9 +27,9 @@ public sealed class UsageRankBar : FrameworkElement
         set => SetValue(RatioProperty, value);
     }
 
-    public Brush Fill
+    public Brush? Fill
     {
-        get => (Brush)GetValue(FillProperty);
+        get => (Brush?)GetValue(FillProperty);
         set => SetValue(FillProperty, value);
     }
 
@@ -60,6 +60,6 @@ public sealed class UsageRankBar : FrameworkElement
         var width = ActualWidth * (double)GetValue(DrawnRatioProperty) * Math.Clamp(Reveal, 0, 1);
         drawing.DrawRoundedRectangle(Track, null, new Rect(0, 0, ActualWidth, ActualHeight), radius, radius);
         if (width > 0)
-            drawing.DrawRoundedRectangle(Fill, null, new Rect(0, 0, width, ActualHeight), radius, radius);
+            drawing.DrawRoundedRectangle(Fill ?? UsageChart.Highlight, null, new Rect(0, 0, width, ActualHeight), radius, radius);
     }
 }

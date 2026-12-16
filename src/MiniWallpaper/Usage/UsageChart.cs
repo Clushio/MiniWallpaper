@@ -11,16 +11,17 @@ public sealed class UsageChart : FrameworkElement
 {
     private const double Left = 40;
     private const double Right = 3;
-    private static readonly Pen GridPen = new(ChartBrush("#2B313B"), 1);
-    private static readonly Brush TextBrush = ChartBrush("#A7AFBD");
-    private static readonly Brush SelectionBrush = ChartBrush("#202B3E");
-    internal static readonly Brush Highlight = ChartBrush("#2196FF");
+    private static readonly Pen GridPen = new(ChartBrush("ChartGridBrush"), 1);
+    private static readonly Brush TextBrush = ChartBrush("SecondaryInkBrush");
+    private static readonly Brush SelectionBrush = ChartBrush("ChartSelectionBrush");
+    private static readonly Brush SelectionPoint = ChartBrush("InkBrush");
+    internal static readonly Brush Highlight = ChartBrush("ChartBlueBrush");
     private static readonly Brush[] Palette =
     [
-        Highlight, ChartBrush("#42C8A1"), ChartBrush("#FF685E"), ChartBrush("#FFAF2A"),
-        ChartBrush("#AA93FF"), ChartBrush("#36C8EB"), ChartBrush("#F47FBA"), ChartBrush("#BDD45B"),
+        Highlight, ChartBrush("ChartGreenBrush"), ChartBrush("ChartRedBrush"), ChartBrush("ChartOrangeBrush"),
+        ChartBrush("ChartPurpleBrush"), ChartBrush("ChartCyanBrush"), ChartBrush("ChartPinkBrush"), ChartBrush("ChartLimeBrush"),
     ];
-    private static readonly Brush Unclassified = ChartBrush("#656E7D");
+    private static readonly Brush Unclassified = ChartBrush("ChartOtherBrush");
     private static readonly Typeface Labels = new("Segoe UI, Microsoft YaHei UI");
     private static readonly double[] ScaleSteps = [15d, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
     private static readonly DependencyProperty RevealProperty = DependencyProperty.Register(
@@ -125,7 +126,7 @@ public sealed class UsageChart : FrameworkElement
             for (var i = 1; i < points.Length; i++)
                 drawing.DrawLine(stroke, points[i - 1], points[i]);
             for (var i = 0; i < points.Length; i++)
-                drawing.DrawEllipse(i == selection ? Brushes.White : lineBrush, null, points[i], i == selection ? 4 : 2.7, i == selection ? 4 : 2.7);
+                drawing.DrawEllipse(i == selection ? SelectionPoint : lineBrush, null, points[i], i == selection ? 4 : 2.7, i == selection ? 4 : 2.7);
             drawing.Pop();
         }
     }
@@ -230,10 +231,5 @@ public sealed class UsageChart : FrameworkElement
         ? $"{(int)duration.TotalHours} 时 {duration.Minutes:00} 分"
         : FormatDuration(duration);
 
-    internal static Brush ChartBrush(string color)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
-        brush.Freeze();
-        return brush;
-    }
+    internal static Brush ChartBrush(string key) => (Brush)Application.Current.FindResource(key);
 }

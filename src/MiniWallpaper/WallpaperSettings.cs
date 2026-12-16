@@ -5,6 +5,8 @@ using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
 
+internal enum AppearanceMode { Dark, Light, System }
+
 internal sealed record WallpaperSettings
 {
     public string? VideoPath { get; init; }
@@ -16,6 +18,7 @@ internal sealed record WallpaperSettings
     public bool WallpaperEnabled { get; init; }
     public bool ReducedDesktopRendering { get; init; } = true;
     public bool PauseInFullscreen { get; init; } = true;
+    public AppearanceMode Appearance { get; init; }
     public bool ReduceAnimations { get; init; }
     public bool ForceAnimations { get; init; }
     public BackupOptions Backup { get; init; } = new();
@@ -40,6 +43,7 @@ internal sealed class SettingsStore(string path)
 
             return saved with
             {
+                Appearance = Enum.IsDefined(saved.Appearance) ? saved.Appearance : AppearanceMode.Dark,
                 Volume = Math.Clamp(saved.Volume, 0, 100),
                 Backup = (saved.Backup ?? new()).Validated(),
                 Todo = (saved.Todo ?? new()).Validated(),

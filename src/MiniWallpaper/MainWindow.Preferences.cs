@@ -87,11 +87,37 @@ public partial class MainWindow
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
+        AppearanceChoice.SelectedIndex = (int)settings.Appearance;
         AnimationModeChoice.SelectedIndex = (int)InterfaceMotion.Mode;
         UpdateAnimationModeStatus();
         OpenLibraryFolderButton.IsEnabled = ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
+    }
+
+    private void AppearanceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ComboBox { SelectedIndex: >= 0 } choice)
+            return;
+        var mode = (AppearanceMode)choice.SelectedIndex;
+        if (mode == settings.Appearance)
+            return;
+        ChangeSettings(settings with { Appearance = mode });
+        RefreshAppearance();
+    }
+
+    private void RefreshAppearance()
+    {
+        Appearance.Current.Apply(settings.Appearance);
+        if (mainWindowSource is { IsDisposed: false } source)
+            ApplyTitleBarTheme(source.Handle);
+    }
+
+    private static void ApplyTitleBarTheme(nint handle)
+    {
+        const uint useImmersiveDarkMode = 20;
+        int enabled = Appearance.Current.IsLight ? 0 : 1;
+        _ = NativeMethods.DwmSetWindowAttribute(handle, useImmersiveDarkMode, in enabled, sizeof(int));
     }
 
     private void AnimationPreferenceChanged(object sender, SelectionChangedEventArgs e)

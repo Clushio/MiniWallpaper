@@ -8,8 +8,8 @@ public partial class MainWindow
 {
     private static readonly Brush[] CalendarFills =
     [
-        UsageChart.ChartBrush("#22262D"), UsageChart.ChartBrush("#20314A"),
-        UsageChart.ChartBrush("#204573"), UsageChart.ChartBrush("#20568C"), UsageChart.ChartBrush("#1F69AD"),
+        UsageChart.ChartBrush("CalendarEmptyBrush"), UsageChart.ChartBrush("CalendarLowBrush"),
+        UsageChart.ChartBrush("CalendarMediumBrush"), UsageChart.ChartBrush("CalendarHighBrush"), UsageChart.ChartBrush("CalendarPeakBrush"),
     ];
     private IReadOnlyList<CalendarCell> calendarCells = [];
 

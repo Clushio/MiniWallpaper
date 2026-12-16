@@ -15,10 +15,6 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="WhenTrue" />
         <local:ThumbnailConverter x:Key="Thumbnail" />
-        <SolidColorBrush x:Key="Panel" Color="#1D2026" />
-        <SolidColorBrush x:Key="Line" Color="#2D323B" />
-        <SolidColorBrush x:Key="Muted" Color="#A7AFBD" />
-        <SolidColorBrush x:Key="Accent" Color="#9DBAFF" />
 
         <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource FlatButton}" />
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource AccentButton}" />
@@ -58,7 +54,7 @@
         </Style>
 
         <Style x:Key="SectionLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryInkBrush}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Margin" Value="0,13,0,5" />
         </Style>
@@ -113,31 +109,26 @@
             </Setter>
         </Style>
 
-        <SolidColorBrush x:Key="UsageMuted" Color="#AAB3C3" />
-        <SolidColorBrush x:Key="UsageSurface" Color="#1B2029" />
-        <SolidColorBrush x:Key="UsageStroke" Color="#323A48" />
-        <SolidColorBrush x:Key="UsageBlue" Color="#8DAEFA" />
-        <SolidColorBrush x:Key="UsageActive" Color="#75C6B6" />
         <Style x:Key="UsageCard" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource UsageSurface}" />
-            <Setter Property="BorderBrush" Value="{StaticResource UsageStroke}" />
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="20" />
         </Style>
         <Style x:Key="UsageButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
-            <Setter Property="Background" Value="#242B37" />
-            <Setter Property="BorderBrush" Value="{StaticResource UsageStroke}" />
-            <Setter Property="Foreground" Value="#ECF0F8" />
+            <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
         </Style>
         <Style x:Key="UsagePrimary" TargetType="Button" BasedOn="{StaticResource UsageButton}">
-            <Setter Property="Background" Value="{StaticResource UsageBlue}" />
-            <Setter Property="Foreground" Value="#131B28" />
-            <Setter Property="BorderBrush" Value="{StaticResource UsageBlue}" />
+            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style x:Key="UsageNav" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{StaticResource UsageMuted}" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryInkBrush}" />
             <Setter Property="Padding" Value="13,10" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="Background" Value="Transparent" />
@@ -149,12 +140,12 @@
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="#242B37" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{StaticResource RaisedBrush}" /></Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Frame" Property="Background" Value="#253451" />
-                                <Setter Property="Foreground" Value="#D6E4FF" />
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource SelectedBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource UsageBlue}" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -166,7 +157,7 @@
             <Setter Property="MinWidth" Value="65" />
         </Style>
         <Style x:Key="UsageRowButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#EDF1F7" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="7,4" />
             <Setter Property="Template">
@@ -177,16 +168,16 @@
                             <ContentPresenter HorizontalAlignment="Stretch" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Entry" Property="Background" Value="#242B37" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Entry" Property="Background" Value="{StaticResource RaisedBrush}" /></Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Entry" Property="Opacity" Value=".68" /></Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Entry" Property="BorderBrush" Value="{StaticResource UsageBlue}" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Entry" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
         <Style x:Key="UsagePickRow" TargetType="ListBoxItem">
-            <Setter Property="Foreground" Value="#EDF1F7" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="8,5" />
             <Setter Property="Template">
@@ -197,28 +188,28 @@
                             <ContentPresenter HorizontalAlignment="Stretch" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Entry" Property="Background" Value="#242B37" /></Trigger>
-                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Entry" Property="Background" Value="#253451" /></Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Entry" Property="BorderBrush" Value="{StaticResource UsageBlue}" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Entry" Property="Background" Value="{StaticResource RaisedBrush}" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Entry" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Entry" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
         <Style x:Key="UsageCombo" TargetType="ComboBox">
-            <Setter Property="Foreground" Value="#EDF1F7" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
             <Setter Property="MinHeight" Value="34" />
             <Setter Property="MaxDropDownHeight" Value="240" />
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ComboBoxItem">
-                        <Setter Property="Foreground" Value="#EDF1F7" />
+                        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ComboBoxItem">
                                     <Border x:Name="ItemFrame" Background="Transparent" CornerRadius="3" Padding="8,6"><ContentPresenter /></Border>
                                     <ControlTemplate.Triggers>
-                                        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ItemFrame" Property="Background" Value="#253451" /></Trigger>
+                                        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ItemFrame" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </Setter.Value>
@@ -234,11 +225,11 @@
                                           IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border x:Name="DropFrame" Background="#242B37" BorderBrush="#323A48" BorderThickness="1" CornerRadius="6">
+                                        <Border x:Name="DropFrame" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" CornerRadius="6">
                                             <ContentPresenter />
                                         </Border>
                                         <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="DropFrame" Property="BorderBrush" Value="{StaticResource UsageBlue}" /></Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="DropFrame" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
@@ -251,7 +242,7 @@
                             </ToggleButton>
                             <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
                                    AllowsTransparency="True" Focusable="False" PopupAnimation="None">
-                                <Border Background="#202632" BorderBrush="{StaticResource UsageStroke}" BorderThickness="1"
+                                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1"
                                         CornerRadius="6" Padding="3" MinWidth="{TemplateBinding ActualWidth}" Margin="0,3,0,0">
                                     <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -265,9 +256,9 @@
         </Style>
         <DataTemplate x:Key="UsageAppIcon">
             <Border Width="30" Height="30" HorizontalAlignment="Left" VerticalAlignment="Center"
-                    CornerRadius="7" Background="#2B3548">
+                    CornerRadius="7" Background="{StaticResource SelectedBrush}">
                 <Grid>
-                    <TextBlock x:Name="Fallback" Text="{Binding Initial}" FontWeight="SemiBold" FontSize="14" Foreground="#CBDCFD"
+                    <TextBlock x:Name="Fallback" Text="{Binding Initial}" FontWeight="SemiBold" FontSize="14" Foreground="{StaticResource AccentBrush}"
                                VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" />
                     <Image Source="{Binding AppIcon.Image}" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
                 </Grid>
@@ -341,7 +332,7 @@
 
         <Style TargetType="ScrollBar">
             <Setter Property="Width" Value="9" />
-            <Setter Property="Background" Value="#151920" />
+            <Setter Property="Background" Value="{StaticResource CanvasBrush}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
@@ -354,10 +345,10 @@
                                     <Thumb>
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Border x:Name="Grip" CornerRadius="3" Background="#596577" />
+                                                <Border x:Name="Grip" CornerRadius="3" Background="{StaticResource ScrollGripBrush}" />
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Grip" Property="Background" Value="#8997AD" />
+                                                        <Setter TargetName="Grip" Property="Background" Value="{StaticResource ScrollHoverBrush}" />
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -552,7 +543,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button x:Name="CalendarDay" Height="64" Margin="0,0,5,5" Padding="6,6"
-                                        Background="{Binding Fill}" ToolTip="{Binding Detail}"
+                                        Background="{Binding Fill}" BorderBrush="{StaticResource DividerBrush}" ToolTip="{Binding Detail}"
                                         AutomationProperties.Name="{Binding Detail}" Click="OpenCalendarDay">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
@@ -713,7 +704,7 @@
                     <TextBox x:Name="UsageSearch" Style="{StaticResource FlatField}" Padding="33,5,10,5" TextChanged="UsageFilterChanged" AutomationProperties.Name="搜索应用" />
                     <Rectangle Width="15" Height="15" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
                                Fill="{StaticResource SecondaryInkBrush}" OpacityMask="{StaticResource Glyph.Search}" IsHitTestVisible="False" />
-                    <TextBlock Text="搜索应用" Margin="33,0,0,0" Foreground="{StaticResource UsageMuted}" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <TextBlock Text="搜索应用" Margin="33,0,0,0" Foreground="{StaticResource SecondaryInkBrush}" VerticalAlignment="Center" IsHitTestVisible="False">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -737,15 +728,15 @@
                             <ColumnDefinition Width="115" />
                             <ColumnDefinition Width="116" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="应用" Foreground="{StaticResource UsageMuted}" />
-                        <TextBlock Grid.Column="1" Text="分类" Foreground="{StaticResource UsageMuted}" />
-                        <TextBlock Grid.Column="2" Text="近 7 天" HorizontalAlignment="Right" Foreground="{StaticResource UsageMuted}" />
+                        <TextBlock Text="应用" Foreground="{StaticResource SecondaryInkBrush}" />
+                        <TextBlock Grid.Column="1" Text="分类" Foreground="{StaticResource SecondaryInkBrush}" />
+                        <TextBlock Grid.Column="2" Text="近 7 天" HorizontalAlignment="Right" Foreground="{StaticResource SecondaryInkBrush}" />
                     </Grid>
                     <Grid>
                         <ListBox x:Name="UsageCatalog" SelectionMode="Extended" Background="Transparent" BorderThickness="0"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource UsagePickRow}"
                                  ItemTemplate="{StaticResource UsageAppRow}" SelectionChanged="UsageSelectionChanged" />
-                        <TextBlock x:Name="CatalogEmpty" Foreground="{StaticResource UsageMuted}" HorizontalAlignment="Center"
+                        <TextBlock x:Name="CatalogEmpty" Foreground="{StaticResource SecondaryInkBrush}" HorizontalAlignment="Center"
                                    VerticalAlignment="Center" IsHitTestVisible="False" />
                     </Grid>
                 </DockPanel>
@@ -758,9 +749,9 @@
                                   AutomationProperties.Name="指定分类" />
                         <Button x:Name="AssignCategoryButton" Style="{StaticResource AccentButton}" Content="归类" Click="AssignUsageCategory" Margin="8,0,0,0" />
                     </StackPanel>
-                    <TextBlock x:Name="UsageSelection" VerticalAlignment="Center" Foreground="{StaticResource UsageMuted}" />
+                    <TextBlock x:Name="UsageSelection" VerticalAlignment="Center" Foreground="{StaticResource SecondaryInkBrush}" />
                 </DockPanel>
-                <TextBlock x:Name="UsageCatalogStatus" Foreground="#FFC4C7" Margin="0,5,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="UsageCatalogStatus" Foreground="{StaticResource DangerInkBrush}" Margin="0,5,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </Grid>
         <Grid x:Name="PreferencesPanel" Grid.Column="1" Visibility="Collapsed">
@@ -955,6 +946,16 @@
                                    Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,8,0,0" />
                         <DockPanel Style="{StaticResource SettingsRow}">
+                            <ComboBox x:Name="AppearanceChoice" DockPanel.Dock="Right" Style="{StaticResource UsageCombo}" Width="122"
+                                      VerticalAlignment="Center" SelectionChanged="AppearanceChanged" AutomationProperties.Name="外观模式">
+                                <ComboBoxItem Content="深色" />
+                                <ComboBoxItem Content="浅色" />
+                                <ComboBoxItem Content="跟随系统" />
+                            </ComboBox>
+                            <TextBlock Text="外观模式" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,8,0,0" />
+                        <DockPanel Style="{StaticResource SettingsRow}">
                             <ComboBox x:Name="AnimationModeChoice" DockPanel.Dock="Right" Style="{StaticResource UsageCombo}" Width="122"
                                       VerticalAlignment="Center" SelectionChanged="AnimationPreferenceChanged" AutomationProperties.Name="界面动画">
                                 <ComboBoxItem Content="跟随 Windows" />
@@ -1104,9 +1105,9 @@
                                         <Image Source="{Binding ThumbnailPath, Converter={StaticResource Thumbnail}}"
                                                Stretch="UniformToFill" />
                                         <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Padding="5,2"
-                                                CornerRadius="4" Background="#2D645C"
+                                                CornerRadius="4" Background="{StaticResource ActiveBadgeBrush}"
                                                 Visibility="{Binding IsApplied, Converter={StaticResource WhenTrue}}">
-                                            <TextBlock Text="使用中" FontSize="11" Foreground="#ECFFF8" />
+                                            <TextBlock Text="使用中" FontSize="11" Foreground="{StaticResource ActiveBadgeInkBrush}" />
                                         </Border>
                                     </Grid>
                                     <DockPanel Margin="4,7,3,3">

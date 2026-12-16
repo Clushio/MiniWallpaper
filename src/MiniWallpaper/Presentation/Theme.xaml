@@ -1,20 +1,44 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:views="clr-namespace:MiniWallpaper.Presentation"
                     xmlns:primitives="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework">
-    <SolidColorBrush x:Key="CanvasBrush" Color="#15171B" />
-    <SolidColorBrush x:Key="RailBrush" Color="#17181C" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#1D2026" />
-    <SolidColorBrush x:Key="RaisedBrush" Color="#242831" />
-    <SolidColorBrush x:Key="SelectedBrush" Color="#24344F" />
-    <SolidColorBrush x:Key="DividerBrush" Color="#2D323B" />
-    <SolidColorBrush x:Key="InkBrush" Color="#ECEFF5" />
-    <SolidColorBrush x:Key="SecondaryInkBrush" Color="#A7AFBD" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#9DBAFF" />
-    <SolidColorBrush x:Key="OnAccentBrush" Color="#132241" />
-    <SolidColorBrush x:Key="DangerBrush" Color="#593440" />
-    <SolidColorBrush x:Key="DangerInkBrush" Color="#FFD4DA" />
-    <SolidColorBrush x:Key="WarningInkBrush" Color="#F6BD70" />
-    <SolidColorBrush x:Key="ActivityBrush" Color="#40E29C" />
+    <SolidColorBrush x:Key="CanvasBrush" Color="{views:ThemeColor #15171B, #F5F7FA}" />
+    <SolidColorBrush x:Key="RailBrush" Color="{views:ThemeColor #17181C, #EEF1F6}" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{views:ThemeColor #1D2026, #FFFFFF}" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="{views:ThemeColor #242831, #E8EDF5}" />
+    <SolidColorBrush x:Key="SelectedBrush" Color="{views:ThemeColor #24344F, #DCE9FF}" />
+    <SolidColorBrush x:Key="DividerBrush" Color="{views:ThemeColor #2D323B, #D6DEE9}" />
+    <SolidColorBrush x:Key="InkBrush" Color="{views:ThemeColor #ECEFF5, #172237}" />
+    <SolidColorBrush x:Key="SecondaryInkBrush" Color="{views:ThemeColor #A7AFBD, #53627A}" />
+    <SolidColorBrush x:Key="AccentBrush" Color="{views:ThemeColor #9DBAFF, #235CC2}" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="{views:ThemeColor #132241, #FFFFFF}" />
+    <SolidColorBrush x:Key="DangerBrush" Color="{views:ThemeColor #593440, #FCE2E7}" />
+    <SolidColorBrush x:Key="DangerInkBrush" Color="{views:ThemeColor #FFD4DA, #A5213C}" />
+    <SolidColorBrush x:Key="WarningInkBrush" Color="{views:ThemeColor #F6BD70, #914C00}" />
+    <SolidColorBrush x:Key="ActivityBrush" Color="{views:ThemeColor #40E29C, #007751}" />
+    <SolidColorBrush x:Key="ActiveBadgeBrush" Color="{views:ThemeColor #2D645C, #D3F2E6}" />
+    <SolidColorBrush x:Key="ActiveBadgeInkBrush" Color="{views:ThemeColor #ECFFF8, #0B654E}" />
+    <SolidColorBrush x:Key="ScrollGripBrush" Color="{views:ThemeColor #596577, #ABB8CA}" />
+    <SolidColorBrush x:Key="ScrollHoverBrush" Color="{views:ThemeColor #8997AD, #788BA5}" />
+
+    <SolidColorBrush x:Key="ChartGridBrush" Color="{views:ThemeColor #2B313B, #D8E0EB}" />
+    <SolidColorBrush x:Key="ChartSelectionBrush" Color="{views:ThemeColor #202B3E, #E1EBFB}" />
+    <SolidColorBrush x:Key="ChartBlueBrush" Color="{views:ThemeColor #2196FF, #1569DB}" />
+    <SolidColorBrush x:Key="ChartGreenBrush" Color="{views:ThemeColor #42C8A1, #00856A}" />
+    <SolidColorBrush x:Key="ChartRedBrush" Color="{views:ThemeColor #FF685E, #D5443D}" />
+    <SolidColorBrush x:Key="ChartOrangeBrush" Color="{views:ThemeColor #FFAF2A, #AC6405}" />
+    <SolidColorBrush x:Key="ChartPurpleBrush" Color="{views:ThemeColor #AA93FF, #7951CC}" />
+    <SolidColorBrush x:Key="ChartCyanBrush" Color="{views:ThemeColor #36C8EB, #007B9E}" />
+    <SolidColorBrush x:Key="ChartPinkBrush" Color="{views:ThemeColor #F47FBA, #BE3C83}" />
+    <SolidColorBrush x:Key="ChartLimeBrush" Color="{views:ThemeColor #BDD45B, #617E0D}" />
+    <SolidColorBrush x:Key="ChartOtherBrush" Color="{views:ThemeColor #656E7D, #6E7D92}" />
+    <SolidColorBrush x:Key="ChartTrackBrush" Color="{views:ThemeColor #303744, #E1E7F0}" />
+    <SolidColorBrush x:Key="CalendarEmptyBrush" Color="{views:ThemeColor #22262D, #E9EEF5}" />
+    <SolidColorBrush x:Key="CalendarLowBrush" Color="{views:ThemeColor #20314A, #DCEBFF}" />
+    <SolidColorBrush x:Key="CalendarMediumBrush" Color="{views:ThemeColor #204573, #C2DDFF}" />
+    <SolidColorBrush x:Key="CalendarHighBrush" Color="{views:ThemeColor #20568C, #A3CCFF}" />
+    <SolidColorBrush x:Key="CalendarPeakBrush" Color="{views:ThemeColor #1F69AD, #80B9FF}" />
+
     <CornerRadius x:Key="ControlRadius">6</CornerRadius>
     <CornerRadius x:Key="SurfaceRadius">10</CornerRadius>
     <CornerRadius x:Key="CardRadius">14</CornerRadius>
