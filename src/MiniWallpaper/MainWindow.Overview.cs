@@ -44,9 +44,12 @@ public partial class MainWindow
         var week = report.Range.Days == UsageRange.WeekDays;
         var month = usageDays == UsageRange.MonthDays;
         var elapsedDays = Math.Clamp(Today.DayNumber - report.Range.FirstDay.DayNumber + 1, 1, report.Range.Days);
-        UsageHeroLabel.Text = report.Range.Days == 1 ? "当日活跃时间" : "日均活跃时间";
-        SetUsageHero(TimeSpan.FromTicks(report.Total.Ticks / elapsedDays));
-        UsageTotalSecondary.Text = $"累计 {UsageChart.FormatDuration(report.Total)}";
+        var average = TimeSpan.FromTicks(report.Total.Ticks / elapsedDays);
+        UsageHeroLabel.Text = month ? "月总时长" : week ? "日均活跃时间" : "当日活跃时间";
+        SetUsageHero(week ? average : report.Total);
+        UsageTotalSecondary.Text = month
+            ? $"日均 {UsageChart.FormatDuration(average)}"
+            : $"累计 {UsageChart.FormatDuration(report.Total)}";
         UsageTotalSecondary.Visibility = week || month ? Visibility.Visible : Visibility.Collapsed;
         WeeklyChartOptions.Visibility = week ? Visibility.Visible : Visibility.Collapsed;
         MonthlyCalendar.Visibility = month ? Visibility.Visible : Visibility.Collapsed;
