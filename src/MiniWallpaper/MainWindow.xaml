@@ -698,10 +698,29 @@
             </Border>
             <Grid Grid.Row="2" Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="*" MinWidth="165" MaxWidth="250" />
                 </Grid.ColumnDefinitions>
-                <Grid Margin="0,0,10,0">
+                <ListBox x:Name="CategoryFilter" Style="{StaticResource SegmentedChoice}" Margin="0,0,12,0" MaxHeight="93"
+                         SelectedValuePath="Id" SelectionChanged="UsageFilterChanged" AutomationProperties.Name="按类别筛选">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel ToolTip="{Binding Name}" MaxWidth="145">
+                                <Ellipse x:Name="Swatch" Fill="{Binding Color}" Width="8" Height="8" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Color}" Value="{x:Null}">
+                                    <Setter TargetName="Swatch" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                    <Setter TargetName="Swatch" Property="Stroke" Value="{StaticResource OnAccentBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Grid Grid.Column="1" VerticalAlignment="Top">
                     <TextBox x:Name="UsageSearch" Style="{StaticResource FlatField}" Padding="33,5,10,5" TextChanged="UsageFilterChanged" AutomationProperties.Name="搜索应用" />
                     <Rectangle Width="15" Height="15" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
                                Fill="{StaticResource SecondaryInkBrush}" OpacityMask="{StaticResource Glyph.Search}" IsHitTestVisible="False" />
@@ -718,8 +737,6 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Grid>
-                <ComboBox x:Name="CategoryFilter" Grid.Column="1" Style="{StaticResource UsageCombo}"
-                          DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="UsageFilterChanged" AutomationProperties.Name="按类别筛选" />
             </Grid>
             <Border Grid.Row="3" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,1" Padding="0,11">
                 <DockPanel>

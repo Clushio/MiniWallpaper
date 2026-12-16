@@ -26,9 +26,10 @@ public partial class MainWindow
     private bool usageClosing;
     private bool usageClosed;
     private UsageReport? currentUsageReport;
+    private const string AllApps = "*", ClassifiedApps = ":classified", ExcludedApps = ":excluded";
     private CategoryChoice[] categoryChoices = [];
     private IReadOnlyList<UsageRow> catalogRows = [];
-    private sealed record CategoryChoice(string Id, string Name)
+    private sealed record CategoryChoice(string Id, string Name, Brush? Color = null)
     {
         public override string ToString() => Name;
     }
@@ -187,16 +188,22 @@ public partial class MainWindow
 
     private void UpdateChoices()
     {
-        var choices = new[] { new CategoryChoice("", "未分类") }.Concat(usage.Categories.Select(c => new CategoryChoice(c.Id, c.Name))).ToArray();
+        var choices = new[] { new CategoryChoice("", "未分类", UsageChart.ColorFor(null)) }
+            .Concat(usage.Categories.Select(c => new CategoryChoice(c.Id, c.Name, UsageChart.ColorFor(c)))).ToArray();
         if (categoryChoices.SequenceEqual(choices))
             return;
         updatingUsageControls = true;
-        var filter = CategoryFilter.SelectedValue as string ?? "*";
+        var filter = CategoryFilter.SelectedValue as string ?? AllApps;
         var assigned = CategoryAssignment.SelectedValue as string ?? "";
         var managed = ManageCategoryChoice.SelectedValue as string;
         categoryChoices = choices;
-        CategoryFilter.ItemsSource = new[] { new CategoryChoice("*", "全部分类") }.Concat(choices);
-        CategoryFilter.SelectedValue = choices.Any(c => c.Id == filter) ? filter : "*";
+        CategoryChoice[] filters =
+        [
+            new(AllApps, "全部"), new("", "未分类"), new(ClassifiedApps, "已分类"), new(ExcludedApps, "已排除"),
+            .. choices.Skip(1),
+        ];
+        CategoryFilter.ItemsSource = filters;
+        CategoryFilter.SelectedValue = filters.Any(c => c.Id == filter) ? filter : AllApps;
         CategoryAssignment.ItemsSource = choices;
         CategoryAssignment.SelectedValue = choices.Any(c => c.Id == assigned) ? assigned : "";
         ManageCategoryChoice.ItemsSource = choices.Skip(1);
@@ -290,10 +297,17 @@ public partial class MainWindow
         if (!usageUiReady || updatingUsageControls)
             return;
         var search = UsageSearch.Text.Trim();
-        var filter = CategoryFilter.SelectedValue as string ?? "*";
+        var filter = CategoryFilter.SelectedValue as string ?? AllApps;
         var selected = UsageCatalog.SelectedItems.Cast<UsageRow>().Select(row => row.App.Key).ToHashSet();
         var result = catalogRows.Where(row => row.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-            && (filter == "*" || filter == (row.App.CategoryId ?? ""))).ToArray();
+            && (filter switch
+            {
+                AllApps => true,
+                ExcludedApps => row.App.Excluded,
+                ClassifiedApps => !row.App.Excluded && row.App.CategoryId is not null,
+                "" => !row.App.Excluded && row.App.CategoryId is null,
+                _ => row.App.CategoryId == filter,
+            })).ToArray();
         if (!UsageCatalog.Items.Cast<UsageRow>().SequenceEqual(result))
         {
             UsageCatalog.ItemsSource = result;
@@ -318,7 +332,15 @@ public partial class MainWindow
         ApplyUsageSuggestions.IsEnabled = !usage.Busy && !applyingSuggestions;
     }
 
-    private void UsageFilterChanged(object sender, RoutedEventArgs e) => FilterUsageCatalog();
+    private void UsageFilterChanged(object sender, RoutedEventArgs e)
+    {
+        if (!usageUiReady || updatingUsageControls)
+            return;
+        if (CategoryFilter.SelectedIndex < 0 && CategoryFilter.HasItems)
+            CategoryFilter.SelectedIndex = 0;
+        else
+            FilterUsageCatalog();
+    }
     private void UsageSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (usageUiReady)
