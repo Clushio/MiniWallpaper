@@ -7,7 +7,7 @@ namespace MiniWallpaper.Presentation;
 
 public partial class TodoView
 {
-    private readonly DispatcherTimer hover = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer hover = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private Button? hoveredDate;
     private DateOnly? monthOrigin;
 
@@ -39,7 +39,6 @@ public partial class TodoView
             WeekMode.IsChecked = true;
             calendarMode = CalendarMode.Week;
             RenderCalendar(duringDrag: true);
-            DragHint.Text = "拖入时间轴安排时段，拖回左栏返回月历";
             timeline.RevealDate(day);
         };
     }
@@ -53,16 +52,16 @@ public partial class TodoView
         {
             DragTitle.Text = state.Item.Draft.Title;
             DragCard.Visibility = Visibility.Visible;
-            DragHint.Text = calendarMode == CalendarMode.Month ? "悬停 3 秒进入周视图" : "拖到目标时段";
             if (InterfaceMotion.Enabled)
                 DragCard.BeginAnimation(OpacityProperty, InterfaceMotion.Reveal(.25, 140));
         }
-        Canvas.SetLeft(DragCard, Math.Max(0, p.X + 234 < ActualWidth ? p.X + 14 : p.X - 234));
-        Canvas.SetTop(DragCard, Math.Max(0, p.Y + 76 < ActualHeight ? p.Y + 14 : p.Y - 72));
+        const double gap = 14;
+        var width = DragCard.Width + gap;
+        var height = DragCard.ActualHeight + gap;
+        Canvas.SetLeft(DragCard, Math.Max(0, p.X + width < ActualWidth ? p.X + gap : p.X - width));
+        Canvas.SetTop(DragCard, Math.Max(0, p.Y + height < ActualHeight ? p.Y + gap : p.Y - height));
         if (TimelineHost.IsVisible && !state.Item.Completed)
             timeline.FollowEdge(e);
-        if (monthOrigin is null && !new Rect(TaskPanel.RenderSize).Contains(e.GetPosition(TaskPanel)))
-            DragHint.Text = calendarMode == CalendarMode.Month ? "悬停 3 秒进入周视图" : "拖到目标时段";
         if (TodoScroll.ScrollableHeight > 0 && (p.Y < 25 || p.Y > ActualHeight - 25))
             TodoScroll.ScrollToVerticalOffset(TodoScroll.VerticalOffset + (p.Y < 25 ? -14 : 14));
         if (hoveredDate is { } button && !new Rect(button.RenderSize).Contains(e.GetPosition(button)))
@@ -95,7 +94,6 @@ public partial class TodoView
         selectedDate = original;
         calendarMode = CalendarMode.Month;
         MonthMode.IsChecked = true;
-        DragHint.Text = "悬停 3 秒进入周视图";
         RenderCalendar(duringDrag: true);
     }
 }

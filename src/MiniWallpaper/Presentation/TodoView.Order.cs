@@ -74,7 +74,6 @@ public partial class TodoView
             else if (y > TaskList.ActualHeight - 25) TaskList.LineDown();
             line.BorderThickness = after ? new(0, 0, 0, 2) : new(0, 2, 0, 0);
             line.BorderBrush = (Brush)FindResource("AccentBrush");
-            DragHint.Text = after ? "放到此任务之后" : "放到此任务之前";
         }
     }
 }

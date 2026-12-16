@@ -132,13 +132,10 @@
     <Canvas IsHitTestVisible="False" ClipToBounds="True">
         <Border x:Name="DragCard" Visibility="Collapsed" Width="220" CornerRadius="8" Padding="10,7"
                 Background="{StaticResource SelectedBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1">
-            <StackPanel>
-                <DockPanel>
-                    <Ellipse Width="7" Height="7" Margin="0,0,7,0" Fill="{StaticResource AccentBrush}" />
-                    <TextBlock x:Name="DragTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                </DockPanel>
-                <TextBlock x:Name="DragHint" FontSize="11" Margin="0,3,0,0" Foreground="{StaticResource SecondaryInkBrush}" />
-            </StackPanel>
+            <DockPanel>
+                <Ellipse Width="7" Height="7" Margin="0,0,7,0" Fill="{StaticResource AccentBrush}" />
+                <TextBlock x:Name="DragTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
         </Border>
     </Canvas>
     </Grid>

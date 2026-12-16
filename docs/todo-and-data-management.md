@@ -8,7 +8,7 @@
 
 | 阶段与难度 | v2.3 的行为 | 本轮交付与主要文件 | 风险和验收场景 |
 |---|---|---|---|
-| 1 日历拖放 · 中 | 可拖动，缩放热区很小 | `Presentation/TodoDrag.cs`、`TodoView.xaml(.cs)`、`TodoView.Drag.cs`、`TodoTimeline.cs`、`TodoTimeline.Drag.cs` 实现跟手卡片、悬停进周、拖回月历、上下边缘调整和滚动 | 悬停 3 秒进入所选日期的周，拖回列表不改日期。检查跨列移动、上下滚动、连续缩放、取消和重叠确认 |
+| 1 日历拖放 · 中 | 可拖动，缩放热区很小 | `Presentation/TodoDrag.cs`、`TodoView.xaml(.cs)`、`TodoView.Drag.cs`、`TodoTimeline.cs`、`TodoTimeline.Drag.cs` 实现跟手卡片、悬停进周、拖回月历、上下边缘调整和滚动 | 悬停 1.5 秒进入所选日期的周，拖回列表不改日期。检查跨列移动、上下滚动、连续缩放、取消和重叠确认 |
 | 2 存储与升级保护 · 高 | 使用与待办共用 SQLite，无完整快照 | `Usage/UsageStore.cs`、`UsageStore.Backup.cs` 负责变更前快照、校验和恢复。后续阶段按版本扩展表 | 检查旧库首次打开、已提交的 WAL 数据、未提交事务、缺损备份、写锁回滚和恢复前副本 |
 | 3 分类与标签 · 中 | 只有任务优先级 | `Todo/TodoItem.cs`、`TodoService.cs`、`Usage/UsageStore.Labels.cs`、`UsageStore.Todo.cs`、`MainWindow.TodoLabels.cs`、`MainWindow.Usage.cs`、`MainWindow.Todo.cs` 复用选色弹窗，任务独立保存单分类和多个标签 | 新建、改名、改色、移除后检查任务、应用分类和其他标签未变 |
 | 4 检查清单 · 中 | 只有主任务状态 | `MainWindow.TodoSteps.cs`、`Usage/UsageStore.Steps.cs` 和待办服务支持逐项编辑、排序、勾选和进度 | 增删、上下移动、勾完全部后保存，确认主任务完成。手动恢复时保留前面已完成步骤，并检查原有时段 |
