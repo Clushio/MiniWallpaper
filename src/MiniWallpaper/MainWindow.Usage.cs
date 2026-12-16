@@ -351,6 +351,7 @@ public partial class MainWindow
         else
             FilterUsageCatalog();
     }
+
     private void UsageSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (usageUiReady)

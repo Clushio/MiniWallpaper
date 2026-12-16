@@ -756,25 +756,37 @@
                 </Grid>
             </Grid>
             <Border Grid.Row="3" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,1" Padding="0,11">
-                <DockPanel>
-                    <Grid DockPanel.Dock="Top" Margin="8,0,8,7">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="128" />
-                            <ColumnDefinition Width="156" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="应用" Foreground="{StaticResource SecondaryInkBrush}" />
-                        <TextBlock Grid.Column="1" Text="近 7 天" HorizontalAlignment="Right" Margin="0,0,18,0" Foreground="{StaticResource SecondaryInkBrush}" />
-                        <TextBlock Grid.Column="2" Text="分类" Foreground="{StaticResource SecondaryInkBrush}" />
-                    </Grid>
-                    <Grid>
-                        <ListBox x:Name="UsageCatalog" SelectionMode="Extended" Background="Transparent" BorderThickness="0"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource UsagePickRow}"
-                                 ItemTemplate="{StaticResource UsageAppRow}" SelectionChanged="UsageSelectionChanged" />
-                        <TextBlock x:Name="CatalogEmpty" Foreground="{StaticResource SecondaryInkBrush}" HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" IsHitTestVisible="False" />
-                    </Grid>
-                </DockPanel>
+                <Grid>
+                    <ListBox x:Name="UsageCatalog" SelectionMode="Extended" Background="Transparent" BorderThickness="0"
+                             ItemContainerStyle="{StaticResource UsagePickRow}" ItemTemplate="{StaticResource UsageAppRow}"
+                             SelectionChanged="UsageSelectionChanged">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <DockPanel Background="{TemplateBinding Background}">
+                                    <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Padding="9,0,9,7"
+                                            Width="{Binding ActualWidth, ElementName=ItemsPresenter}">
+                                        <Grid TextElement.Foreground="{StaticResource SecondaryInkBrush}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="128" />
+                                                <ColumnDefinition Width="156" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="应用" />
+                                            <TextBlock Grid.Column="1" Text="近 7 天" HorizontalAlignment="Right" Margin="0,0,18,0" />
+                                            <TextBlock Grid.Column="2" Text="分类" />
+                                        </Grid>
+                                    </Border>
+                                    <ScrollViewer x:Name="PART_ScrollViewer" Focusable="False" CanContentScroll="True"
+                                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter x:Name="ItemsPresenter" />
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </ControlTemplate>
+                        </ListBox.Template>
+                    </ListBox>
+                    <TextBlock x:Name="CatalogEmpty" Foreground="{StaticResource SecondaryInkBrush}" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Grid>
             </Border>
             <StackPanel Grid.Row="4" Margin="0,13,0,0">
                 <DockPanel>
