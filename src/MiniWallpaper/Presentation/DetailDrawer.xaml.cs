@@ -51,6 +51,12 @@ public partial class DetailDrawer : UserControl
             Body.BeginAnimation(OpacityProperty, InterfaceMotion.Ease(.66, 1, 170));
     }
 
+    internal void SetEditorFooter(FrameworkElement? actions, bool linked)
+    {
+        Footer.Content = actions;
+        Shade.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     internal void Dismiss(bool animate = true)
     {
         if (!IsOpen)

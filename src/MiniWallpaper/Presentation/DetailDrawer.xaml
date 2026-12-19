@@ -18,6 +18,7 @@
                                TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2" />
                 </DockPanel>
             </Border>
+            <ContentControl x:Name="Footer" DockPanel.Dock="Bottom" HorizontalContentAlignment="Stretch"/>
             <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ContentControl x:Name="Body" Margin="18,15,18,18" HorizontalContentAlignment="Stretch" />
             </ScrollViewer>

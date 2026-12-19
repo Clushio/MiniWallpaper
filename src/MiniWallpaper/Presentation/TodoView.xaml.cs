@@ -23,19 +23,24 @@ public partial class TodoView : UserControl
     private Dictionary<string, TodoLabel> labels = [];
     private IReadOnlyList<TodoItem> items = [];
 
-    private sealed record TaskRow(TodoItem Item, string Subtitle, Brush Accent)
+    private sealed record TaskRow(TodoItem Item, string Subtitle, Brush Accent, bool Expanded = false)
     {
         public string Title => Item.Draft.Title;
         public string Help => $"{Title}，{Subtitle}" + (Item.Series is { } series ? $"　{series.Rule.Label}" : "");
         public string StateAction => $"{(Item.Completed ? "恢复" : "完成")} {Title}";
-        public string StateGlyph => Item.Completed ? "↶" : "✓";
+        public string StateGlyph => Item.Completed ? "↶" : "○";
+        public string Progress => Item.Draft.Steps.Length == 0 && !Expanded ? "＋" : Item.Draft.Progress + (Expanded ? " ▾" : " ›");
+        public double Opacity => Item.Completed ? .65 : 1;
+        public TextDecorationCollection? Decoration => Item.Completed ? TextDecorations.Strikethrough : null;
     }
 
-    private sealed record DayCell(DateOnly? Date, string Pending, Brush? Accent, bool IsToday)
+    private sealed record DayCell(DateOnly? Date, TaskRow[] Entries, int Count, bool IsToday)
     {
         public bool HasDate => Date.HasValue;
         public string Number => Date?.Day.ToString() ?? "";
-        public string Help => $"{Date:yyyy 年 M 月 d 日} {Pending}";
+        public string Help => $"{Date:yyyy 年 M 月 d 日}　{Count} 项";
+        public string More => $"+{Count - Entries.Length}";
+        public Visibility MoreVisibility => Count > Entries.Length ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public TodoView()
@@ -43,23 +48,26 @@ public partial class TodoView : UserControl
         selectedDate = today;
         timeline = new TodoTimeline { ViewportHost = this };
         InitializeComponent();
+        noticeTimer.Tick += (_, _) => ClearNotice();
         ConfigureDrag();
         TimelineHost.Content = timeline;
         timeline.DateRequested += date =>
         {
             selectedDate = date;
-            DateRequested?.Invoke(date);
+            if (editing) RequestSlot(new(date));
+            else DateRequested?.Invoke(date);
         };
-        timeline.ItemRequested += item => EditRequested?.Invoke(item);
+        timeline.ItemRequested += item => OpenItem(item);
+        timeline.SlotRequested += slot => RequestSlot(slot);
         timeline.ScheduleRequested += (id, slot) =>
         {
+            if (editing) return;
             monthOrigin = null;
             ScheduleRequested?.Invoke(id, slot);
         };
         timeline.GestureEnded += AfterGesture;
     }
 
-    internal event Action? CreateRequested;
     internal event Action<TodoItem>? EditRequested;
     internal event Action<TodoItem>? StateRequested;
     internal event Action<DateOnly>? DateRequested;
@@ -70,6 +78,7 @@ public partial class TodoView : UserControl
         if (calendarOptions == options)
             return;
         calendarOptions = options;
+        ShowCompleted.IsChecked = options.ShowCompleted;
         RenderCalendar();
     }
 
@@ -116,6 +125,7 @@ public partial class TodoView : UserControl
             query = query with { Category = null };
         if (query.Tag is { } tag && !labels.ContainsKey(tag))
             query = query with { Tag = null };
+        expanded.RemoveWhere(id => !tasks.Any(item => item.Id == id));
         if (selectedDate == today)
             selectedDate = now;
         items = tasks;
@@ -131,6 +141,9 @@ public partial class TodoView : UserControl
         if (TodoDrag.InProgress || timeline.IsResizing)
             return;
         var now = DateTimeOffset.Now;
+        OverdueFilter.Visibility = filter == Filter.Overdue ? Visibility.Visible : Visibility.Collapsed;
+        ArchiveFilter.Visibility = filter == Filter.Archive ? Visibility.Visible : Visibility.Collapsed;
+        AllTasks.Content = $"全部 {items.Count(item => !item.Completed)}";
         var late = items.Where(item => item.IsOverdue(now.DateTime)).ToArray();
         OverdueFilter.Content = late.Length > 0 ? $"逾期 {late.Length}" : "逾期";
         FilterButton.Content = query == new TodoQuery() ? "筛选" : "筛选 ·";
@@ -145,7 +158,7 @@ public partial class TodoView : UserControl
             _ => items.Where(item => !item.Completed),
         };
         shown = TodoQuery.Sort(query.Apply(shown, TaskSearch.Text), sort);
-        var rows = shown.Select(item =>
+        var rows = shown.Where(item => item.Id != preview?.Id).Select(item =>
         {
             var overdue = item.IsOverdue(now.DateTime);
             var subtitle = item.SkippedAt is { } skipped ? $"已跳过 {skipped.ToLocalTime():M/d HH:mm}" : item.CompletedAt is { } completed
@@ -156,8 +169,7 @@ public partial class TodoView : UserControl
                 subtitle = $"{(overdue ? "逾期　" : "")}{allDay:M/d}";
             if (item.Series is not null)
                 subtitle = "↻  " + subtitle;
-            if (item.Draft.Steps.Length > 0)
-                subtitle = item.Draft.Progress + "   " + subtitle;
+
             var category = labels.GetValueOrDefault(item.Draft.CategoryId ?? "");
             if (category is not null)
                 subtitle += "   " + category.Name;
@@ -165,7 +177,7 @@ public partial class TodoView : UserControl
                 if (labels.TryGetValue(tag, out var label))
                     subtitle += "   #" + label.Name;
             var accent = category?.Color is int color ? UsageChart.ColorAt(color) : PriorityBrush(item.Draft.Priority);
-            return new TaskRow(item, subtitle, overdue ? (Brush)FindResource("WarningInkBrush") : accent);
+            return new TaskRow(item, subtitle, overdue ? (Brush)FindResource("WarningInkBrush") : accent, expanded.Contains(item.Id));
         }).ToArray();
         if (!TaskRows.Items.Cast<TaskRow>().SequenceEqual(rows))
             TaskRows.ItemsSource = rows;
@@ -200,39 +212,40 @@ public partial class TodoView : UserControl
             CalendarMode.Week => $"{first:M 月 d 日} – {last:M 月 d 日}",
             _ => $"{first:M 月 d 日}　{first.ToDateTime(TimeOnly.MinValue).ToString("ddd", CultureInfo.GetCultureInfo("zh-CN"))}",
         };
+        var planned = preview is null ? items : items.Where(item => item.Id != preview.Id).Prepend(preview).ToArray();
         if (!monthly)
         {
-            timeline.Present(first, days, selectedDate, items, calendarOptions, DateTime.Now);
+            timeline.Present(first, days, selectedDate, planned, calendarOptions, DateTime.Now);
             return;
         }
-        RenderMonth(first, days);
+        RenderMonth(first, days, planned);
     }
 
-    private void RenderMonth(DateOnly month, int count)
+    private void RenderMonth(DateOnly month, int count, IReadOnlyList<TodoItem> planned)
     {
-        var leading = ((int)month.DayOfWeek + 6) % 7;
-        var pending = items.Where(item => !item.Completed && item.Draft.Date is { } date
-                && date.DayNumber - month.DayNumber >= 0 && date.DayNumber - month.DayNumber < count)
-            .ToLookup(item => item.Draft.Date!.Value);
+        var leading = (7 + (int)month.DayOfWeek - (int)calendarOptions.FirstDay) % 7;
+        for (var i = 0; i < 7; i++)
+            ((TextBlock)MonthWeekdays.Children[i]).Text = "周" + "日一二三四五六"[((int)calendarOptions.FirstDay + i) % 7];
+        var scheduled = planned.Where(item => item.SkippedAt is null && (!item.Completed || calendarOptions.ShowCompleted)
+            && item.Draft.Date is not null).ToLookup(item => item.Draft.Date!.Value);
         var cells = new DayCell[((leading + count + 6) / 7) * 7];
         for (var index = 0; index < cells.Length; index++)
         {
             var offset = index - leading;
             if (offset < 0 || offset >= count)
             {
-                cells[index] = new(null, "", null, false);
+                cells[index] = new(null, [], 0, false);
                 continue;
             }
             var date = month.AddDays(offset);
-            var tasks = pending[date].ToArray();
-            var completed = calendarOptions.ShowCompleted ? items.Count(item => item.CompletedAt.HasValue && item.Draft.Date == date) : 0;
-            cells[index] = new(date, tasks.Length > 0 ? $"{tasks.Length} 项" : completed > 0 ? $"{completed} 已完成" : "",
-                tasks.Length == 0 ? (Brush)FindResource("SecondaryInkBrush")
-                    : PriorityBrush(tasks.Max(item => item.Draft.Priority)),
-                date == today);
+            var tasks = scheduled[date].OrderByDescending(item => item == preview || item.Id == spotlight)
+                .ThenBy(item => item.Completed).ToArray();
+            var entries = tasks.Take(2).Select(item => new TaskRow(item, TimeLabel(item.Draft),
+                labels.GetValueOrDefault(item.Draft.CategoryId ?? "")?.Color is int color
+                    ? UsageChart.CategoryInk(color) : PriorityBrush(item.Draft.Priority))).ToArray();
+            cells[index] = new(date, entries, tasks.Length, date == today);
         }
-        if (!TodoDates.Items.Cast<DayCell>().SequenceEqual(cells))
-            TodoDates.ItemsSource = cells;
+        TodoDates.ItemsSource = cells;
     }
 
     internal Brush PriorityBrush(TodoPriority priority) => (Brush)FindResource(priority switch
@@ -247,8 +260,14 @@ public partial class TodoView : UserControl
 
     private void ArrangeWorkspace(object sender, SizeChangedEventArgs e)
     {
-        var wide = e.NewSize.Width >= 720;
-        TaskColumn.Width = new(wide ? 1.05 : 1, GridUnitType.Star);
+        LayoutWorkspace(e.NewSize.Width);
+    }
+
+    private void LayoutWorkspace(double width)
+    {
+        var wide = width >= (editing ? 720 : 700);
+        MonthPanel.Visibility = editing && !wide ? Visibility.Collapsed : Visibility.Visible;
+        TaskColumn.Width = new(wide ? (editing ? 1.8 : 1.32) : 1, GridUnitType.Star);
         WorkspaceGutter.Width = new(wide ? 12 : 0);
         MonthColumn.Width = wide ? new(2, GridUnitType.Star) : new(0);
         Grid.SetColumn(MonthPanel, wide ? 2 : 0);
@@ -282,9 +301,10 @@ public partial class TodoView : UserControl
     {
         selectedDate = today;
         RenderCalendar();
+        timeline.CenterTime(DateTime.Now.TimeOfDay.TotalMinutes);
     }
 
-    private void CreateTodo(object sender, RoutedEventArgs e) => CreateRequested?.Invoke();
+    private void CreateTodo(object sender, RoutedEventArgs e) => OpenQuick(sender, e);
 
     private void AttachTaskDrag(object sender, RoutedEventArgs e)
     {
@@ -299,12 +319,12 @@ public partial class TodoView : UserControl
     private void OpenTask(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: TaskRow row } button && TodoDrag.CanOpen(button))
-            EditRequested?.Invoke(row.Item);
+            OpenItem(row.Item);
     }
 
     private void AttachDateDrop(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || button.ReadLocalValue(AllowDropProperty) != DependencyProperty.UnsetValue)
+        if (sender is not Grid button || button.ReadLocalValue(AllowDropProperty) != DependencyProperty.UnsetValue)
             return;
         TodoDrag.Target(button, (state, _) => button.DataContext is DayCell { Date: { } day }
                 ? TodoSlot.For(state.Item.Draft, day) : null, (_, _) => HoverDate(button),
@@ -333,7 +353,7 @@ public partial class TodoView : UserControl
         if (sender is FrameworkElement { DataContext: DayCell { Date: { } date } })
         {
             selectedDate = date;
-            DateRequested?.Invoke(date);
+            RequestSlot(new(date));
         }
     }
 
@@ -343,6 +363,9 @@ public partial class TodoView : UserControl
         {
             calendarMode = selected;
             RenderCalendar();
+            if (selected != CalendarMode.Month && (selectedDate == today ||
+                selected == CalendarMode.Week && TodoPlan.WeekStart(selectedDate, calendarOptions.FirstDay) == TodoPlan.WeekStart(today, calendarOptions.FirstDay)))
+                timeline.CenterTime(DateTime.Now.TimeOfDay.TotalMinutes);
         }
     }
 }

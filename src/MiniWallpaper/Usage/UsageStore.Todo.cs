@@ -136,9 +136,15 @@ internal sealed partial class UsageStore
     private static DateTimeOffset? ReadInstant(SqliteDataReader reader, int column) =>
         reader.IsDBNull(column) ? null : new(reader.GetInt64(column), TimeSpan.Zero);
 
-    internal Task DeleteTodoAsync(Guid id) => WriteAsync(connection =>
+    internal Task DeleteTodoAsync(Guid id, TodoUndo? undo = null) => WriteAsync(connection =>
     {
         using var tx = connection.BeginTransaction();
+        if (undo?.Before.GetValueOrDefault(id)?.Series is { } series)
+        {
+            using var command = Create(connection, "SELECT template FROM TodoSeries WHERE id=$id", ("$id", series.Id));
+            command.Transaction = tx;
+            undo.Template = command.ExecuteScalar() as string;
+        }
         Execute(connection, "DELETE FROM TodoItems WHERE id=$id", tx, ("$id", id.ToString("N")));
         PruneSeries(connection, tx);
         tx.Commit();

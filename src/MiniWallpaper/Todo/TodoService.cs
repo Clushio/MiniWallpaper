@@ -2,6 +2,29 @@ using MiniWallpaper.Usage;
 
 namespace MiniWallpaper.Todo;
 
+internal sealed class TodoUndo(IReadOnlyList<TodoItem> before, Guid? target)
+{
+    internal Dictionary<Guid, TodoItem> Before { get; } = before.ToDictionary(item => item.Id);
+    internal Dictionary<Guid, TodoItem> After { get; private set; } = [];
+    internal bool OrderOnly => target is null;
+    internal Guid[] Affected { get; private set; } = [];
+    internal string? Template { get; set; }
+
+    internal void Record(IReadOnlyList<TodoItem> after)
+    {
+        After = after.ToDictionary(item => item.Id);
+        if (target is not { } id)
+            Affected = Before.Keys.Where(key => After.TryGetValue(key, out var row) && row.Position != Before[key].Position).ToArray();
+        else
+        {
+            Affected = [id];
+            if (Before.GetValueOrDefault(id)?.Series is { Advanced: false } series
+                && After.GetValueOrDefault(id)?.Series?.Advanced == true)
+                Affected = [id, .. after.Where(x => x.Series?.Id == series.Id && !Before.ContainsKey(x.Id)).Select(x => x.Id)];
+        }
+    }
+}
+
 internal sealed class TodoService(UsageStore store)
 {
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -13,6 +36,14 @@ internal sealed class TodoService(UsageStore store)
     internal Task DeleteLabelAsync(TodoLabel label) => RefreshAsync(() => store.DeleteLabelAsync(label));
 
     internal Task LoadAsync() => RefreshAsync();
+
+    internal Task AdvanceOverdueAsync(DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var local = TimeZoneInfo.ConvertTime(now, zone).DateTime;
+        var ids = Items.Where(item => item.Series is { Advanced: false } && item.IsOverdue(local))
+            .Select(item => item.Id).ToArray();
+        return ids.Length == 0 ? Task.CompletedTask : RefreshAsync(() => store.AdvanceOverdueAsync(ids, now, local));
+    }
 
     internal Task SaveAsync(Guid id, TodoDraft draft) => SaveEditorAsync(id, draft, false, null, null);
 
@@ -32,7 +63,9 @@ internal sealed class TodoService(UsageStore store)
     internal Task SetCompletedAsync(Guid id, bool completed) =>
         RefreshAsync(() => store.SetTodoCompletedAsync(id, completed, DateTimeOffset.UtcNow));
 
-    internal Task DeleteAsync(Guid id) => RefreshAsync(() => store.DeleteTodoAsync(id));
+    internal Task DeleteAsync(Guid id, TodoUndo? undo = null) => RefreshAsync(() => store.DeleteTodoAsync(id, undo));
+    internal Task UndoAsync(TodoUndo undo) => RefreshAsync(() => store.UndoTodoAsync(undo));
+    internal Task UnarchiveAsync(Guid id) => RefreshAsync(() => store.UnarchiveTodoAsync(id));
     internal Task ArchiveAsync(Guid id) => RefreshAsync(() => store.ArchiveTodoAsync(id, DateTimeOffset.UtcNow));
     internal Task SnoozeAsync(Guid id, DateTimeOffset until, long notification) =>
         RefreshAsync(() => store.SnoozeTodoAsync(id, until, notification));

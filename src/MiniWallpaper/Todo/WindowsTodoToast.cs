@@ -88,10 +88,11 @@ internal sealed class WindowsTodoToast : IDisposable
         var first = reminders[0];
         var summary = reminders.Count > 1;
         string Arguments(string action) => summary ? "today" : $"{action}|{first.Item.Id:N}|{first.Token.ToString(CultureInfo.InvariantCulture)}";
-        var title = summary ? $"{reminders.Count} 项待办可以开始"
-            : first.Snoozed ? "稍后提醒" : now < first.StartsAt ? "即将开始" : "待办已到开始时间";
+        var title = summary ? TodoReminder.Summary(reminders)
+            : first.Overdue ? "已逾期" : first.Snoozed ? "稍后提醒" : now < first.StartsAt ? "即将开始" : "待办已到开始时间";
         var details = summary
             ? string.Join("、", reminders.Take(3).Select(reminder => XmlText(reminder.Item.Draft.Title)))
+            : first.Item.Draft.Start is null ? $"{first.Item.Draft.Date:M/d} 全天"
             : $"{TimeZoneInfo.ConvertTime(first.StartsAt, zone):M/d HH:mm}–{TimeZoneInfo.ConvertTime(first.EndsAt, zone):HH:mm}";
         var binding = new XElement("binding", new XAttribute("template", "ToastGeneric"),
             new XElement("text", summary ? title : XmlText(first.Item.Draft.Title)),

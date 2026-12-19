@@ -26,7 +26,7 @@ public partial class MainWindow
         }
         var button = new Button { Style = (Style)FindResource("FlatButton"), Content = selection.Rule?.Label ?? "不重复" };
         AutomationProperties.SetName(button, "设置重复");
-        AddTodoField(body, "重复", button);
+        AddEditorRow(body, "重复", button);
         ComboBox? scope = null;
         if (item?.Series is not null)
         {

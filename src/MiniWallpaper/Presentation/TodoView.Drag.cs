@@ -8,7 +8,7 @@ namespace MiniWallpaper.Presentation;
 public partial class TodoView
 {
     private readonly DispatcherTimer hover = new() { Interval = TimeSpan.FromMilliseconds(800) };
-    private Button? hoveredDate;
+    private FrameworkElement? hoveredDate;
     private DateOnly? monthOrigin;
 
     private void ConfigureDrag()
@@ -68,7 +68,7 @@ public partial class TodoView
             StopHover();
     }
 
-    private void HoverDate(Button button)
+    private void HoverDate(FrameworkElement button)
     {
         if (hoveredDate == button)
             return;

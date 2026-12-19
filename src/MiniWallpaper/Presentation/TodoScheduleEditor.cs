@@ -17,6 +17,8 @@ internal sealed class TodoScheduleEditor : StackPanel
     private readonly TextBox start;
     private readonly TextBox end;
     private string? suggestedEnd;
+    private readonly Grid columns;
+    private readonly Button timeButton;
 
     internal TodoScheduleEditor(TodoDraft draft, TodoOptions options)
     {
@@ -30,15 +32,31 @@ internal sealed class TodoScheduleEditor : StackPanel
             Style = (Style)FindResource("TodoDateField"),
         };
         AutomationProperties.SetName(date, "安排日期");
-        var dateLine = new DockPanel();
-        var clear = new Button { Content = "设为未安排", Style = (Style)FindResource("FlatButton"), Margin = new(8, 0, 0, 0) };
+        var dateLine = new DockPanel { Margin = new(0, 6, 0, 6) };
+        var clear = Shortcut("×", () => { date.SelectedDate = null; ClearTime(); });
+        AutomationProperties.SetName(clear, "设为未安排");
         DockPanel.SetDock(clear, Dock.Right);
         dateLine.Children.Add(clear);
+        dateLine.Children.Add(Label("日期"));
+        dateLine.Children.Add(Shortcut("今天", () => date.SelectedDate = DateTime.Today));
+        dateLine.Children.Add(Shortcut("明天", () => date.SelectedDate = DateTime.Today.AddDays(1)));
         dateLine.Children.Add(date);
-        Children.Add(Label("日期（可选）"));
         Children.Add(dateLine);
-
-        var columns = new Grid();
+        columns = new Grid { Visibility = Visibility.Collapsed };
+        var timeLine = new DockPanel();
+        var reset = Shortcut("×", ClearTime);
+        AutomationProperties.SetName(reset, "清除时间");
+        DockPanel.SetDock(reset, Dock.Right);
+        timeLine.Children.Add(reset);
+        timeLine.Children.Add(Label("时间"));
+        timeButton = Shortcut("添加时段", () =>
+        {
+            columns.Visibility = columns.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+            if (columns.IsVisible) columns.BringIntoView();
+        });
+        timeButton.HorizontalAlignment = HorizontalAlignment.Right;
+        timeLine.Children.Add(timeButton);
+        Children.Add(timeLine);
         columns.ColumnDefinitions.Add(new());
         columns.ColumnDefinitions.Add(new() { Width = new GridLength(8) });
         columns.ColumnDefinitions.Add(new());
@@ -48,7 +66,8 @@ internal sealed class TodoScheduleEditor : StackPanel
         columns.Children.Add(startField);
         columns.Children.Add(endField);
         Children.Add(columns);
-        clear.Click += (_, _) => { date.SelectedDate = null; start.Clear(); end.Clear(); };
+        Changed += UpdateTimeLabel;
+        UpdateTimeLabel();
         date.SelectedDateChanged += (_, _) => Changed?.Invoke();
         start.TextChanged += (_, _) =>
         {
@@ -66,6 +85,32 @@ internal sealed class TodoScheduleEditor : StackPanel
             Changed?.Invoke();
         };
         end.TextChanged += (_, _) => Changed?.Invoke();
+    }
+
+    private Button Shortcut(string text, Action action)
+    {
+        var button = new Button { Style = (Style)FindResource("FlatButton"), Content = text, Padding = new(8, 3, 8, 3),
+            Margin = new(4, 0, 4, 0), MinHeight = 30 };
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    private void UpdateTimeLabel() => timeButton.Content = string.IsNullOrEmpty(start.Text) && string.IsNullOrEmpty(end.Text)
+        ? "添加时段  ›" : $"{start.Text} – {end.Text}  ▾";
+
+    private void ClearTime()
+    {
+        start.Clear();
+        end.Clear();
+        columns.Visibility = Visibility.Collapsed;
+    }
+
+    internal void Apply(TodoSlot slot)
+    {
+        date.SelectedDate = slot.Date.ToDateTime(default);
+        if (slot.Start is null) return;
+        start.Text = $"{slot.Start:HH:mm}";
+        end.Text = $"{slot.End:HH:mm}";
     }
 
     internal event Action? Changed;

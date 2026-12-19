@@ -8,12 +8,12 @@ namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private Func<TodoStep[]> AddTodoSteps(Panel body, TodoDraft draft)
+    private Func<TodoStep[]> AddTodoSteps(Panel body, TodoDraft draft, Action changed)
     {
         var header = new DockPanel { Margin = new(0, 9, 0, 4) };
         var rows = new StackPanel();
         var summary = DrawerNote("");
-        var append = DrawerButton("添加子任务", () => Add(new("", false), true));
+        var append = DrawerButton("＋ 添加子任务", () => Add(new("", false), true));
         append.Margin = new();
         append.ToolTip = "保存时忽略空白项。全部勾选后，主任务也会完成。";
         DockPanel.SetDock(append, Dock.Right);
@@ -32,7 +32,8 @@ public partial class MainWindow
         void Update()
         {
             var steps = Read();
-            summary.Text = steps.Length == 0 ? "检查清单" : $"检查清单   {steps.Count(step => step.Done)}/{steps.Length}";
+            summary.Text = steps.Length == 0 ? "" : $"子任务   {steps.Count(step => step.Done)}/{steps.Length}";
+            changed();
         }
 
         void Add(TodoStep step, bool focus)
@@ -47,7 +48,7 @@ public partial class MainWindow
             text.TextChanged += (_, _) => Update();
             text.KeyDown += (_, e) =>
             {
-                if (e.Key != Key.Enter) return;
+                if (e.Key != Key.Enter || Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
                 e.Handled = true;
                 if (!string.IsNullOrWhiteSpace(text.Text))
                     Add(new("", false), true);
@@ -80,6 +81,7 @@ public partial class MainWindow
                 rows.Children.Remove(row);
                 rows.Children.Insert(next, row);
                 row.BringIntoView();
+                Update();
             }
         }
     }

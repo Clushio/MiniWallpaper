@@ -61,7 +61,19 @@ internal sealed partial class UsageStore
     private static void PruneSeries(SqliteConnection db, SqliteTransaction tx) =>
         Execute(db, "DELETE FROM TodoSeries WHERE NOT EXISTS (SELECT 1 FROM TodoItems WHERE series_id=TodoSeries.id)", tx);
 
-    private static void AdvanceSeries(SqliteConnection db, SqliteTransaction tx, string key, DateTimeOffset now)
+    internal Task AdvanceOverdueAsync(Guid[] ids, DateTimeOffset now, DateTime local) => WriteAsync(db =>
+    {
+        using var tx = db.BeginTransaction();
+        foreach (var id in ids)
+        {
+            var item = ReadTodos(db, tx, id.ToString("N")).SingleOrDefault();
+            if (item?.Series is { Advanced: false } && item.IsOverdue(local))
+                AdvanceSeries(db, tx, id.ToString("N"), now, local);
+        }
+        tx.Commit();
+    });
+
+    private static void AdvanceSeries(SqliteConnection db, SqliteTransaction tx, string key, DateTimeOffset now, DateTime? catchUp = null)
     {
         var item = ReadTodos(db, tx, key).SingleOrDefault();
         if (item?.Series is not { Advanced: false } series)
@@ -78,12 +90,21 @@ internal sealed partial class UsageStore
         var existing = new HashSet<string>();
         using (var reader = labels.ExecuteReader())
             while (reader.Read()) existing.Add(reader.GetString(0));
-        var draft = template with { Date = next, CategoryId = existing.Contains(template.CategoryId ?? "") ? template.CategoryId : null,
+        var draft = template with { CategoryId = existing.Contains(template.CategoryId ?? "") ? template.CategoryId : null,
             TagIds = template.TagIds.Where(existing.Contains).ToArray() };
-        var id = Guid.NewGuid();
-        WriteTodo(db, tx, id, draft, now);
-        Execute(db, "UPDATE TodoItems SET series_id=$series, occurrence_day=$day WHERE id=$id", tx,
-            ("$series", series.Id), ("$day", next.DayNumber), ("$id", id.ToString("N")));
+        // Keep missed occurrences actionable. Only the last occurrence can advance again.
+        while (true)
+        {
+            var id = Guid.NewGuid();
+            draft = draft with { Date = next };
+            var missed = catchUp is { } local && new TodoItem(id, draft, now, now, null).IsOverdue(local);
+            WriteTodo(db, tx, id, draft, now);
+            Execute(db, "UPDATE TodoItems SET series_id=$series, occurrence_day=$day, advanced=$advanced WHERE id=$id", tx,
+                ("$series", series.Id), ("$day", next.DayNumber), ("$advanced", missed), ("$id", id.ToString("N")));
+            if (!missed || series.Rule.Next(series.Anchor, next) is not { } following)
+                break;
+            next = following;
+        }
     }
 
     private static TodoDraft ReadTemplate(string json)

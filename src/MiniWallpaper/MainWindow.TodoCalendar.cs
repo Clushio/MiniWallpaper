@@ -13,6 +13,13 @@ public partial class MainWindow
 
     private void ConfigureTodoCalendar()
     {
+        TodoPage.CompletedVisibilityRequested += show =>
+        {
+            var options = settings.Todo with { ShowCompleted = show };
+            ChangeSettings(settings with { Todo = options });
+            todoShowCompleted.IsChecked = show;
+            TodoPage.ApplyCalendarOptions(options);
+        };
         TodoPage.ScheduleRequested += (id, slot) => Dispatcher.BeginInvoke(() => ApplyTodoSchedule(id, slot));
         AddSection(TodoCalendarSettings, "待办日历");
         todoDefaultDuration = TodoChoice("拖入时间轴的默认任务时长", TodoOptions.Durations.Select(minutes => $"{minutes} 分钟"), 0);
@@ -55,7 +62,8 @@ public partial class MainWindow
             if (!Presentation.PopupWindow.Confirm(this, "时间冲突", $"这段时间与「{names}」重叠。仍要安排吗？", "继续安排"))
                 return;
         }
-        await SaveTodoChangeAsync(() => todo.RescheduleAsync(id, slot.Date, slot.Start, slot.End));
+        if (await ChangeListAsync(id, "已调整安排", _ => todo.RescheduleAsync(id, slot.Date, slot.Start, slot.End)))
+            TodoPage.RevealSaved(id, false);
     }
 
     private void UpdateTodoCalendarPreferences()

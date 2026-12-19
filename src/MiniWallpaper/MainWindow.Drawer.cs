@@ -24,7 +24,11 @@ public partial class MainWindow
                 ShowDateDetail(report.Range.FirstDay.AddDays(index));
         };
         ActivityHeatmap.HourInvoked += (day, hour) => ShowDateDetail(day, hour);
-        UsageDrawer.Dismissed += () => drawerRequest++;
+        UsageDrawer.Dismissed += () =>
+        {
+            drawerRequest++;
+            CloseLinkedEditor();
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && UsageDrawer.IsOpen)
@@ -213,6 +217,7 @@ public partial class MainWindow
 
     private async Task PresentDrawerAsync(string title, Func<Task<StackPanel>> load)
     {
+        CloseLinkedEditor();
         var request = ++drawerRequest;
         UsageDrawer.Open(title, DrawerNote("正在读取记录…"));
         try

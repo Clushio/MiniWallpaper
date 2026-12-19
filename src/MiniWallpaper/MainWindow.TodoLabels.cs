@@ -21,7 +21,7 @@ public partial class MainWindow
         var selection = new TodoSelection(draft);
         var button = new Button { Style = (Style)FindResource("FlatButton"), HorizontalContentAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetName(button, "设置分类和标签");
-        AddTodoField(body, "分类和标签", button);
+        AddEditorRow(body, "分类和标签", button);
         UpdateLabel();
         button.Click += (_, _) =>
         {

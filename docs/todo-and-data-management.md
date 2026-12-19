@@ -31,7 +31,7 @@
 | 7 | `TodoSeries(id,anchor_day,unit,frequency,weekdays,until_day,template)` 和 `TodoItems` 的 `series_id,occurrence_day,advanced,skipped_ticks` | 旧任务保持单次。系列与计划日唯一索引防重。星期掩码最低位为周日。模板保存默认内容，日期和完成状态按期保存 |
 | 8 | `TodoItems.sort_position` | 未手排项按创建时间和 ID 稳定排列。排序模式存在 `settings.json` 的 `todo.sort` 中 |
 
-每个系列只提前建立当前一期。完成或跳过后，在同一个事务内标记已推进并创建下一期。单次改期不移动原规则锚点。改规则时为本次及以后保存新版本，过往的完成、跳过记录保留。重新打开旧期再完成不会额外生成下一期。跳过项进入归档，完成时间留空。
+完成、跳过或逾期后，在同一个事务内标记已推进并创建下一期。启动加载完成后和运行中的时钟检查都会推进到首个尚未逾期的实例，或到达重复规则的结束日。逾期的旧期保留未完成状态，之后可以补做。续期独立于提醒开关和免打扰。单次改期不移动原规则锚点。改规则时为本次及以后保存新版本，过往的完成、跳过记录保留。重新打开旧期再完成不会额外生成下一期。跳过项进入归档，完成时间留空。
 
 `.mwbackup` 是本地 ZIP 容器，包含 SQLite 一致副本、设置文件和记录时间、版本、SHA-256 的清单。选择可信来源的文件。恢复先在临时位置核对摘要、数据库完整性、外键和可读性，再提示确认。原窗口退出前停止记录并保存数据，恢复前创建保护副本。配置文件以同目录临时文件替换，数据库交由 SQLite 事务写入，数据库写入失败时恢复原配置。恢复后重新创建主窗口，重新读取服务、设置和数据。备份包含程序设置和壁纸引用，视频、壁纸库及 Windows 的系统级启动项不随备份迁移。
 
@@ -39,6 +39,7 @@
 
 ## 复验入口
 
-- 在仓库根目录运行 `dotnet run --project tools/UsageProbe/UsageProbe.csproj -c Release -- --self-test`。其中 `StorageChecks.cs`、`TodoChecks.cs`、`ReminderChecks.cs`、`ManagementChecks.cs`、`BackupChecks.cs` 覆盖升级、时长、提醒、排序、重复、导出和恢复。
+- 列表输入标题、添加两条子任务后按 `Ctrl+Enter`。在详情中改标题和日期，取消应保留原速记，再保存只创建一条。展开列表、勾选和撤销后检查详情与持久化进度。周视图确认 24 小时刻度、当前时间线和已完成开关。月历停留 800 毫秒进入周视图，拖回列表恢复月历。
+- 在仓库根目录运行 `dotnet run --project tools/UsageProbe/UsageProbe.csproj -c Release -- --self-test`。其中 `StorageChecks.cs`、`TodoChecks.cs`、`ReminderChecks.cs`、`OverdueChecks.cs`、`ManagementChecks.cs`、`BackupChecks.cs` 覆盖升级、时长、提醒、排序、重复、导出和恢复。
 - 使用 `--check-windows` 运行原有的 Win32 输入、前台进程和锁屏电源通知检查。
 - 在隔离目录运行 WPF 验证时，按上表分别检查默认与紧凑布局、日历拖放、编辑弹窗、设置和恢复重开。测试使用独立数据库、设置和壁纸库。
