@@ -11,9 +11,9 @@
         </Style>
     </UserControl.Resources>
     <Grid>
-    <ScrollViewer x:Name="TodoScroll" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
+    <ScrollViewer x:Name="TodoScroll" SizeChanged="ArrangeWorkspace" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="28,22,28,28" MaxWidth="1512">
+        <StackPanel x:Name="PageBody" Margin="28,22,28,28" MaxWidth="1512">
             <DockPanel Margin="0,0,0,16">
                 <Button x:Name="NewTask" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="新建待办" Click="CreateTodo" />
                 <ComboBox x:Name="TaskSort" DockPanel.Dock="Right" Width="115" Style="{DynamicResource UsageCombo}"
@@ -22,7 +22,7 @@
             </DockPanel>
             <TextBlock x:Name="TodoError" Visibility="Collapsed" Foreground="{StaticResource DangerInkBrush}" Margin="0,0,0,10"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <Grid x:Name="Workspace" SizeChanged="ArrangeWorkspace">
+            <Grid x:Name="Workspace">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="TaskColumn" Width="1.05*" />
                     <ColumnDefinition x:Name="WorkspaceGutter" Width="12" />

@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Markup;
 using MiniWallpaper.Presentation;
 using MiniWallpaper.Todo;
 
@@ -42,5 +44,18 @@ public partial class MainWindow
             priority.SelectedIndex > 0 ? (TodoPriority)(priority.SelectedIndex - 1) : null,
             date.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null,
             state.SelectedIndex == 1), state.SelectedIndex);
+    }
+
+    private DatePicker TodoDatePicker(string name, DateOnly? date)
+    {
+        var picker = new DatePicker
+        {
+            Language = XmlLanguage.GetLanguage("zh-CN"), Style = (Style)FindResource("TodoDateField"),
+            FirstDayOfWeek = settings.Todo.FirstDay, SelectedDate = date?.ToDateTime(TimeOnly.MinValue),
+            DisplayDateStart = TodoDraft.FirstSupportedDate.ToDateTime(TimeOnly.MinValue),
+            DisplayDateEnd = TodoDraft.LastSupportedDate.ToDateTime(TimeOnly.MinValue),
+        };
+        AutomationProperties.SetName(picker, name);
+        return picker;
     }
 }

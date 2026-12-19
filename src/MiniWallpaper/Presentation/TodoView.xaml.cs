@@ -260,11 +260,15 @@ public partial class TodoView : UserControl
 
     private void ArrangeWorkspace(object sender, SizeChangedEventArgs e)
     {
-        LayoutWorkspace(e.NewSize.Width);
+        if (e.WidthChanged) LayoutWorkspace();
     }
 
-    private void LayoutWorkspace(double width)
+    private void LayoutWorkspace()
     {
+        // A calendar can make the vertical scrollbar appear. Use the outer width so
+        // that hiding the calendar cannot make the layout immediately switch back.
+        var width = TodoScroll.ActualWidth - PageBody.Margin.Left - PageBody.Margin.Right
+            - SystemParameters.VerticalScrollBarWidth;
         var wide = width >= (editing ? 720 : 700);
         MonthPanel.Visibility = editing && !wide ? Visibility.Collapsed : Visibility.Visible;
         TaskColumn.Width = new(wide ? (editing ? 1.8 : 1.32) : 1, GridUnitType.Star);

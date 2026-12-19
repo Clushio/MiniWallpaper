@@ -1,6 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using MiniWallpaper.Presentation;
 using MiniWallpaper.Todo;
 
@@ -8,7 +6,6 @@ namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private FrameworkElement? editorFooter;
     private bool linkedEditor;
 
     private async Task<bool> ChangeListAsync(Guid? id, string message, Func<TodoUndo, Task> change)
@@ -67,51 +64,18 @@ public partial class MainWindow
         UsageDrawer.SizeChanged += (_, _) => { if (linkedEditor) ArrangeEditor(); };
     }
 
-    private void SetEditorLayout(FrameworkElement footer, bool linked)
-    {
-        editorFooter = footer;
-        linkedEditor = linked;
-        ArrangeEditor();
-    }
-
     private void ArrangeEditor()
     {
         var split = linkedEditor && UsageDrawer.ActualWidth >= 780;
-        TodoPage.Margin = split ? new Thickness(0, 0, 406, 0) : new();
-        UsageDrawer.SetEditorFooter(editorFooter, split);
+        TodoPage.Margin = split ? new Thickness(0, 0, 420, 0) : new();
+        UsageDrawer.SetLinked(split);
     }
 
     private void CloseLinkedEditor()
     {
-        if (editorFooter is null) return;
-        editorFooter = null;
+        if (!linkedEditor) return;
         linkedEditor = false;
         TodoPage.StopEditing();
         ArrangeEditor();
-    }
-
-    private Grid WithHint(TextBox field, string hint)
-    {
-        var host = new Grid();
-        field.Padding = new(4, 4, 4, 4);
-        field.BorderThickness = new(0);
-        field.Background = Brushes.Transparent;
-        var watermark = new TextBlock { Text = hint, Margin = new(6, 5, 0, 5), FontSize = field.FontSize,
-            VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
-            Foreground = (Brush)FindResource("SecondaryInkBrush") };
-        void Update() => watermark.Visibility = field.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Update();
-        field.TextChanged += (_, _) => Update();
-        host.Children.Add(field);
-        host.Children.Add(watermark);
-        return host;
-    }
-
-    private void AddEditorRow(Panel body, string label, FrameworkElement field)
-    {
-        var row = new DockPanel { Margin = new(0, 6, 0, 5) };
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Width = 96 });
-        row.Children.Add(field);
-        body.Children.Add(row);
     }
 }

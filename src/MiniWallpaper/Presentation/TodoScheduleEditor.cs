@@ -60,8 +60,8 @@ internal sealed class TodoScheduleEditor : StackPanel
         columns.ColumnDefinitions.Add(new());
         columns.ColumnDefinitions.Add(new() { Width = new GridLength(8) });
         columns.ColumnDefinitions.Add(new());
-        var startField = ClockField("开始时间", draft.Start, out start);
-        var endField = ClockField("结束时间", draft.End, out end);
+        var startField = ClockField(this, "开始时间", draft.Start, out start);
+        var endField = ClockField(this, "结束时间", draft.End, out end);
         Grid.SetColumn(endField, 2);
         columns.Children.Add(startField);
         columns.Children.Add(endField);
@@ -105,14 +105,6 @@ internal sealed class TodoScheduleEditor : StackPanel
         columns.Visibility = Visibility.Collapsed;
     }
 
-    internal void Apply(TodoSlot slot)
-    {
-        date.SelectedDate = slot.Date.ToDateTime(default);
-        if (slot.Start is null) return;
-        start.Text = $"{slot.Start:HH:mm}";
-        end.Text = $"{slot.End:HH:mm}";
-    }
-
     internal event Action? Changed;
     internal DateOnly? Date => date.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
 
@@ -130,19 +122,19 @@ internal sealed class TodoScheduleEditor : StackPanel
         return true;
     }
 
-    private StackPanel ClockField(string label, TimeOnly? time, out TextBox input)
+    internal static StackPanel ClockField(FrameworkElement owner, string label, TimeOnly? time, out TextBox input, bool compact = false)
     {
         var panel = new StackPanel();
-        panel.Children.Add(Label(label));
+        if (!compact) panel.Children.Add(new TextBlock { Text = label, Style = (Style)owner.FindResource("SettingsHint"), Margin = new(0, 7, 0, 4) });
         var line = new DockPanel();
         var box = new TextBox
         {
-            Style = (Style)FindResource("FlatField"), Text = time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "", MaxLength = 5,
+            Style = (Style)owner.FindResource("FlatField"), Text = time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "", MaxLength = 5,
         };
         input = box;
         AutomationProperties.SetName(box, label);
         AutomationProperties.SetHelpText(box, "选择时间，或输入 24 小时制 HH:mm。");
-        var button = new Button { Content = "▾", Style = (Style)FindResource("IconButton") };
+        var button = new Button { Content = "▾", Style = (Style)owner.FindResource("IconButton") };
         AutomationProperties.SetName(button, $"选择{label}");
         DockPanel.SetDock(button, Dock.Right);
         line.Children.Add(button);
@@ -152,8 +144,8 @@ internal sealed class TodoScheduleEditor : StackPanel
         var list = new ListBox
         {
             ItemsSource = Enumerable.Range(0, 96).Select(index => $"{index / 4:00}:{index % 4 * 15:00}"),
-            MaxHeight = 220, MinWidth = 120, Background = (Brush)FindResource("SurfaceBrush"),
-            Foreground = (Brush)FindResource("InkBrush"), BorderBrush = (Brush)FindResource("DividerBrush"),
+            MaxHeight = 220, MinWidth = 120, Background = (Brush)owner.FindResource("SurfaceBrush"),
+            Foreground = (Brush)owner.FindResource("InkBrush"), BorderBrush = (Brush)owner.FindResource("DividerBrush"),
         };
         AutomationProperties.SetName(list, $"{label}可选项");
         var popup = new Popup { Placement = PlacementMode.Bottom, PlacementTarget = line, StaysOpen = false, Child = list };

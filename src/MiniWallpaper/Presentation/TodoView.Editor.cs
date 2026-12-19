@@ -49,7 +49,7 @@ public partial class TodoView
         QuickCard.Visibility = Visibility.Collapsed;
         LiveCard.Visibility = Visibility.Visible;
         NewTask.IsEnabled = TaskSort.IsEnabled = TaskPanel.IsEnabled = false;
-        LayoutWorkspace(Workspace.ActualWidth);
+        LayoutWorkspace();
     }
 
     internal void ShowDraft(TodoItem? original, Guid id, TodoDraft draft, string? repeat)
@@ -83,7 +83,7 @@ public partial class TodoView
         LiveCard.Visibility = Visibility.Collapsed;
         NewTask.IsEnabled = TaskSort.IsEnabled = TaskPanel.IsEnabled = true;
         if (previousDay.HasValue) selectedDate = previousDay.Value;
-        LayoutWorkspace(Workspace.ActualWidth);
+        LayoutWorkspace();
         RenderTasks();
         RenderCalendar();
     }

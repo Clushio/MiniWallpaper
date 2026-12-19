@@ -1,0 +1,183 @@
+<UserControl x:Class="MiniWallpaper.Presentation.TodoEditor" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Foreground="{StaticResource InkBrush}"
+             PreviewKeyDown="HandleKeys" UseLayoutRounding="True">
+    <UserControl.Resources>
+        <Style x:Key="Quiet" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource SecondaryInkBrush}"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" CornerRadius="7" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Opacity" Value=".8"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="Background" Value="Transparent"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Surface" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                                <Setter TargetName="Surface" Property="Opacity" Value="1"/>
+                            </MultiTrigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value=".46"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Confirm" TargetType="Button" BasedOn="{StaticResource Quiet}">
+            <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}"/>
+            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinHeight" Value="35"/>
+            <Setter Property="Padding" Value="18,7"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{StaticResource SelectedBrush}"/>
+                    <Setter Property="Opacity" Value=".85"/>
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Writing" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Line" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="0,0,0,1">
+                            <Grid>
+                                <TextBlock x:Name="Placeholder" Text="{TemplateBinding Tag}" Margin="2,0" VerticalAlignment="Center"
+                                           Foreground="{StaticResource SecondaryInkBrush}" IsHitTestVisible="False" Visibility="Collapsed"/>
+                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value=""><Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Line" Property="BorderBrush" Value="{StaticResource SelectedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Segment" TargetType="RadioButton">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{StaticResource SecondaryInkBrush}"/>
+            <Setter Property="MinHeight" Value="27"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Face" CornerRadius="6" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource DividerBrush}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{StaticResource SelectedBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsChecked" Value="True"/><Condition Property="Tag" Value="High"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Face" Property="Background" Value="{StaticResource DangerBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource DangerInkBrush}"/>
+                            </MultiTrigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsChecked" Value="True"/><Condition Property="Tag" Value="Low"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Face" Property="Background" Value="{StaticResource ActiveBadgeBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource ActiveBadgeInkBrush}"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Rule" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource DividerBrush}"/>
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="0,8"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="55"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Margin="23,14,18,10">
+            <Button x:Name="CloseAction" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Width="30" Padding="0"
+                    ToolTip="关闭 (Esc)" AutomationProperties.Name="关闭详情" Click="CloseClicked"/>
+            <Button x:Name="More" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Width="30" Padding="0"
+                    ToolTip="更多操作" AutomationProperties.Name="更多操作" Click="MoreClicked"/>
+            <Button x:Name="BackAction" Style="{StaticResource Quiet}" Width="30" Padding="0" Margin="-6,0,5,0"
+                    AutomationProperties.Name="上一步" Click="CloseClicked"/>
+            <TextBlock x:Name="Heading" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
+        </DockPanel>
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      HorizontalContentAlignment="Stretch">
+            <Grid Margin="23,0,23,12">
+                <StackPanel x:Name="Writer">
+                    <TextBox x:Name="Headline" Style="{StaticResource Writing}" AutomationProperties.Name="标题" MaxLength="160"
+                             Margin="-2,9,0,0" MinHeight="37" FontSize="22" FontWeight="SemiBold" Tag="准备做什么？"/>
+                    <TextBox x:Name="Note" Style="{StaticResource Writing}" AutomationProperties.Name="描述（可选）" MaxLength="4000"
+                             Margin="-2,2,0,11" MinHeight="26" Foreground="{StaticResource SecondaryInkBrush}"
+                             AcceptsReturn="True" Tag="添加描述…"/>
+                    <StackPanel x:Name="Steps"/>
+                    <DockPanel Margin="0,0,0,4">
+                        <StackPanel x:Name="Progress" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="42" Height="4" CornerRadius="2" Background="{StaticResource RaisedBrush}">
+                                <Border x:Name="ProgressFill" HorizontalAlignment="Left" CornerRadius="2" Background="{StaticResource AccentBrush}"/>
+                            </Border>
+                            <TextBlock x:Name="ProgressText" Foreground="{StaticResource SecondaryInkBrush}" FontSize="12" Margin="6,0,0,0"/>
+                        </StackPanel>
+                        <Button x:Name="AddStep" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Margin="-6,0,0,0"
+                                MinHeight="32" Foreground="{StaticResource AccentBrush}" FontSize="14"
+                                AutomationProperties.Name="添加子任务" Click="AppendStep"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource Rule}"/>
+                    <StackPanel x:Name="Schedule"/>
+                    <Border Style="{StaticResource Rule}"/>
+                    <StackPanel x:Name="Details"/>
+                </StackPanel>
+                <StackPanel x:Name="Options" Visibility="Collapsed" Margin="0,8,0,0"/>
+            </Grid>
+        </ScrollViewer>
+        <Border Grid.Row="2" Padding="22,14" BorderThickness="0,1,0,0" BorderBrush="{StaticResource DividerBrush}">
+            <StackPanel>
+                <TextBlock x:Name="Feedback" Foreground="{StaticResource DangerInkBrush}" TextWrapping="Wrap" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Polite" Margin="0,0,0,10" FontSize="13"/>
+                <DockPanel MinHeight="35">
+                    <Button x:Name="Primary" Style="{StaticResource Confirm}" DockPanel.Dock="Right" Click="Accept"/>
+                    <Button x:Name="Cancel" Style="{StaticResource Quiet}" DockPanel.Dock="Right" Padding="13,7" Margin="0,0,8,0"
+                            FontSize="13.5" Click="CloseClicked"/>
+                    <Grid>
+                        <TextBlock x:Name="Shortcut" FontSize="12" Text="Ctrl + Enter" Foreground="{StaticResource SecondaryInkBrush}" VerticalAlignment="Center"/>
+                        <Button x:Name="Extra" HorizontalAlignment="Left" Style="{StaticResource Quiet}" Foreground="{StaticResource AccentBrush}"
+                                Padding="0,3" Visibility="Collapsed" Click="ExtraClicked"/>
+                    </Grid>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

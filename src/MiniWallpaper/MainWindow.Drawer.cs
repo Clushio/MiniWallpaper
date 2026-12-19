@@ -33,7 +33,7 @@ public partial class MainWindow
         {
             if (e.Key == Key.Escape && UsageDrawer.IsOpen)
             {
-                UsageDrawer.Dismiss();
+                UsageDrawer.Escape();
                 e.Handled = true;
             }
         };

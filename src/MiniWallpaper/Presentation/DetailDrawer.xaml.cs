@@ -14,7 +14,22 @@ public partial class DetailDrawer : UserControl
     internal event Action? Dismissed;
     internal bool IsOpen => Visibility == Visibility.Visible && !closing;
 
-    public DetailDrawer() => InitializeComponent();
+    public DetailDrawer()
+    {
+        InitializeComponent();
+        SizeChanged += (_, _) => UpdateEditorHeight();
+    }
+
+    private void UpdateEditorHeight() =>
+        DrawerPanel.MinHeight = TaskEditorHost.Content is null ? 0 : Math.Clamp(RenderSize.Height - 20, 0, 575);
+
+    internal void SetLinked(bool linked) => Shade.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
+
+    internal void Escape()
+    {
+        if (TaskEditorHost.Content is TodoEditor editor) editor.Escape();
+        else Dismiss();
+    }
 
     internal void Open(string title, FrameworkElement content)
     {
@@ -30,8 +45,9 @@ public partial class DetailDrawer : UserControl
         DrawerPanel.IsHitTestVisible = true;
         SetContent(title, content, animate: false);
         Visibility = Visibility.Visible;
+        UpdateEditorHeight();
         returnFocus = Keyboard.FocusedElement;
-        CloseButton.Focus();
+        if (content is not TodoEditor) CloseButton.Focus();
         if (InterfaceMotion.Enabled)
         {
             Slide.BeginAnimation(TranslateTransform.XProperty, InterfaceMotion.Ease(offset, 0, 285));
@@ -42,6 +58,19 @@ public partial class DetailDrawer : UserControl
 
     internal void SetContent(string title, FrameworkElement content, bool animate = true)
     {
+        var editor = content as TodoEditor;
+        TaskEditorHost.Content = editor;
+        TaskEditorHost.Visibility = editor is null ? Visibility.Collapsed : Visibility.Visible;
+        StandardDrawer.Visibility = editor is null ? Visibility.Visible : Visibility.Collapsed;
+        DrawerPanel.Width = editor is null ? 410 : 424;
+        DrawerPanel.VerticalAlignment = editor is null ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        DrawerPanel.CornerRadius = editor is null ? (CornerRadius)FindResource("PanelRadius") : new(15);
+        UpdateEditorHeight();
+        if (editor is not null)
+        {
+            Body.Content = null;
+            return;
+        }
         if (Body.IsKeyboardFocusWithin)
             CloseButton.Focus();
         Heading.Text = title;
@@ -49,12 +78,6 @@ public partial class DetailDrawer : UserControl
         Scroll.ScrollToTop();
         if (animate && InterfaceMotion.Enabled)
             Body.BeginAnimation(OpacityProperty, InterfaceMotion.Ease(.66, 1, 170));
-    }
-
-    internal void SetEditorFooter(FrameworkElement? actions, bool linked)
-    {
-        Footer.Content = actions;
-        Shade.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal void Dismiss(bool animate = true)
@@ -95,6 +118,7 @@ public partial class DetailDrawer : UserControl
             transition++;
             closing = false;
             Visibility = Visibility.Collapsed;
+            TaskEditorHost.Content = null;
             Body.Content = null;
         }
         StopAnimations();
@@ -113,6 +137,7 @@ public partial class DetailDrawer : UserControl
     private void OutsideClicked(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        Dismiss();
+        if (TaskEditorHost.Content is TodoEditor editor) editor.RequestClose();
+        else Dismiss();
     }
 }
