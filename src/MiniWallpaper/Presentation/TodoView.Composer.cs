@@ -112,7 +112,7 @@ public partial class TodoView
         QuickSteps.Children.Clear();
         SetQuickDate(null);
         explicitDate = false;
-        QuickDate.Content = "日期 ▾";
+        QuickDateLabel.Text = "日期";
     }
 
     private void OpenQuick(object sender, RoutedEventArgs e) => DetailsRequested?.Invoke(QuickDraft());
@@ -121,7 +121,7 @@ public partial class TodoView
     {
         explicitDate = true;
         quickDay = day;
-        QuickDate.Content = day is null ? "未安排 ▾" : day == today ? "今天" : day == today.AddDays(1) ? "明天" : $"{day:M/d}";
+        QuickDateLabel.Text = day is null ? "未安排 ▾" : day == today ? "今天" : day == today.AddDays(1) ? "明天" : $"{day:M/d}";
         ClearQuickDate.Visibility = day is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -163,10 +163,17 @@ public partial class TodoView
 
     private TextBox StepField(string value)
     {
-        var text = new TextBox { Text = value, Style = (Style)FindResource("FlatField"), MaxLength = 240,
-            MinHeight = 29, Padding = new(5, 2, 5, 2), Background = Brushes.Transparent };
+        var text = new TextBox { Text = value, Style = (Style)FindResource("ListField"), MaxLength = 240,
+            MinHeight = 29, Tag = "添加子任务…" };
         AutomationProperties.SetName(text, "子任务标题");
         return text;
+    }
+
+    private void QuickStepsChanged(object sender, SizeChangedEventArgs e)
+    {
+        var active = QuickSteps.Children.Count > 0;
+        QuickChild.Background = active ? (Brush)FindResource("SelectedBrush") : Brushes.Transparent;
+        QuickChild.Foreground = (Brush)FindResource(active ? "AccentBrush" : "SecondaryInkBrush");
     }
 
     private void AddQuickStep(object sender, RoutedEventArgs e)
@@ -176,8 +183,24 @@ public partial class TodoView
         var done = new CheckBox { Style = (Style)FindResource("DarkCheck"), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(done, "完成子任务");
         row.Tag = new Func<TodoStep>(() => new(text.Text.Trim(), done.IsChecked == true));
+        var plus = new TextBlock { Text = "＋", FontSize = 16, Foreground = (Brush)FindResource("SecondaryInkBrush"),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new(11, 0, 3, 0) };
+        row.Children.Add(plus);
         row.Children.Add(done);
         var remove = Small("×", () => QuickSteps.Children.Remove(row));
+        var next = Small("→", () => { QuickSteps.Children.Remove(row); QuickTitle.Focus(); });
+        next.FontSize = 16;
+        next.ToolTip = "返回待办标题";
+        DockPanel.SetDock(next, Dock.Right);
+        row.Children.Add(next);
+        void Update()
+        {
+            var empty = string.IsNullOrWhiteSpace(text.Text);
+            plus.Visibility = next.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            done.Visibility = remove.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        }
+        text.TextChanged += (_, _) => Update();
+        Update();
         AutomationProperties.SetName(remove, "删除子任务");
         DockPanel.SetDock(remove, Dock.Right);
         row.Children.Add(remove);
@@ -193,6 +216,20 @@ public partial class TodoView
         QuickSteps.Children.Add(row);
         text.Focus();
         text.BringIntoView();
+    }
+
+    private void AddInline(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: TaskRow row } button) return;
+        if (!row.Expanded) { ToggleSteps(sender, e); return; }
+        var parent = (StackPanel)((DockPanel)button.Parent).Parent;
+        var lines = (StackPanel)parent.Children[1];
+        if (lines.Children.Count > 0 && lines.Children[lines.Children.Count - 1] is DockPanel add
+            && add.Children[add.Children.Count - 1] is TextBox input)
+        {
+            input.Focus();
+            input.BringIntoView();
+        }
     }
 
     private void ToggleSteps(object sender, RoutedEventArgs e)
@@ -256,7 +293,12 @@ public partial class TodoView
         }
         var add = new DockPanel { Margin = new(0, 4, 0, 3) };
         var field = StepField("");
-        var button = Small("＋ 添加", Append);
+        add.Children.Add(new TextBlock { Text = "＋", Foreground = (Brush)FindResource("SecondaryInkBrush"),
+            VerticalAlignment = VerticalAlignment.Center, FontSize = 16 });
+        var button = Small("→", Append);
+        button.ToolTip = "添加子任务";
+        button.FontSize = 16;
+        AutomationProperties.SetName(button, "＋ 添加");
         DockPanel.SetDock(button, Dock.Right);
         add.Children.Add(button);
         add.Children.Add(field);
@@ -288,11 +330,14 @@ public partial class TodoView
     private void RowMenu(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: TaskRow row } button) return;
-        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        var menu = new ContextMenu { Style = (Style)FindResource("TaskMenu"), PlacementTarget = button,
+            Placement = PlacementMode.Bottom, HorizontalOffset = button.ActualWidth - 164, VerticalOffset = 3 };
+        button.ContextMenu = menu;
+        menu.Closed += (_, _) => button.ContextMenu = null;
         var task = row.Item;
         void Add(string label)
         {
-            var action = new MenuItem { Header = label };
+            var action = new MenuItem { Header = label, Style = (Style)FindResource("TaskCommand") };
             action.Click += (_, _) => ActionRequested?.Invoke(task, label);
             menu.Items.Add(action);
         }

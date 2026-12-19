@@ -17,7 +17,7 @@ internal sealed partial class TodoTimeline : ScrollViewer
     private readonly ScrollViewer vertical = new()
     {
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        MaxHeight = 470, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
     };
     private readonly Grid headers = new();
     private readonly Grid tracks = new() { Height = TrackHeight };
@@ -34,6 +34,7 @@ internal sealed partial class TodoTimeline : ScrollViewer
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        VerticalContentAlignment = VerticalAlignment.Stretch;
         scrollTimer.Tick += ScrollStep;
         var root = new DockPanel();
         DockPanel.SetDock(headers, Dock.Top);

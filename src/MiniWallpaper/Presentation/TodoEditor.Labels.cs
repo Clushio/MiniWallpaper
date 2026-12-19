@@ -100,7 +100,19 @@ internal partial class TodoEditor
                     text.Inlines.Add(new Run("●  ") { Foreground = UsageChart.CategoryInk(index) });
                 text.Inlines.Add(buttonName + (on ? "  ✓" : ""));
                 chip.Content = text;
-                chips.Children.Add(chip);
+                if (!tag) chips.Children.Add(chip);
+                else
+                {
+                    var pair = Horizontal();
+                    var delete = Tool("trash", "删除标签「" + label.Name + "」", () => Remove(label));
+                    delete.Width = 26;
+                    delete.Background = chip.Background;
+                    chip.Margin = new(0);
+                    pair.Children.Add(chip);
+                    pair.Children.Add(delete);
+                    chips.Children.Add(new Border { Background = chip.Background, CornerRadius = new(7),
+                        Margin = new(4, 3, 3, 3), Child = pair });
+                }
             }
             Options.Children.Add(chips);
         }
@@ -177,7 +189,7 @@ internal partial class TodoEditor
                 tags.Remove(label.Id);
                 Render();
             }, Render, confirmDelete: true);
-            Options.Children.Add(Message($"立即移除「{label.Name}」及其关联？所有待办都会保留。"));
+            Options.Children.Add(Message($"从所有待办中删除{(label.IsTag ? "标签" : "分类")}「{label.Name}」？待办内容会保留。"));
         }
     }
 }

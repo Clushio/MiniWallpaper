@@ -29,7 +29,15 @@ public partial class TodoView : UserControl
         public string Help => $"{Title}，{Subtitle}" + (Item.Series is { } series ? $"　{series.Rule.Label}" : "");
         public string StateAction => $"{(Item.Completed ? "恢复" : "完成")} {Title}";
         public string StateGlyph => Item.Completed ? "↶" : "○";
-        public string Progress => Item.Draft.Steps.Length == 0 && !Expanded ? "＋" : Item.Draft.Progress + (Expanded ? " ▾" : " ›");
+        public string Progress => Item.Draft.Progress + (Expanded ? "  ⌄" : "  ›");
+        public Visibility ShowProgress => Expanded || Item.Draft.Steps.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        public DoubleCollection Arc => new() { 6 * Math.PI * Item.Draft.Steps.Count(s => s.Done) / Math.Max(1, Item.Draft.Steps.Length), 24 };
+        public Visibility Flag => Item.Draft.Priority == TodoPriority.High ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility Dot => Item.Draft.CategoryId is null ? Visibility.Collapsed : Visibility.Visible;
+        public string Repeat => Item.Series is null ? "" : "↻  ";
+        public string When { get; init; } = "";
+        public Brush? WhenInk { get; init; }
+        public string Labels { get; init; } = "";
         public double Opacity => Item.Completed ? .65 : 1;
         public TextDecorationCollection? Decoration => Item.Completed ? TextDecorations.Strikethrough : null;
     }
@@ -146,7 +154,7 @@ public partial class TodoView : UserControl
         AllTasks.Content = $"全部 {items.Count(item => !item.Completed)}";
         var late = items.Where(item => item.IsOverdue(now.DateTime)).ToArray();
         OverdueFilter.Content = late.Length > 0 ? $"逾期 {late.Length}" : "逾期";
-        FilterButton.Content = query == new TodoQuery() ? "筛选" : "筛选 ·";
+        FilterButton.Foreground = (Brush)FindResource(query == new TodoQuery() ? "SecondaryInkBrush" : "AccentBrush");
         var shown = filter switch
         {
             Filter.Unscheduled => items.Where(item => !item.Completed && item.Draft.Date is null),
@@ -161,23 +169,22 @@ public partial class TodoView : UserControl
         var rows = shown.Where(item => item.Id != preview?.Id).Select(item =>
         {
             var overdue = item.IsOverdue(now.DateTime);
-            var subtitle = item.SkippedAt is { } skipped ? $"已跳过 {skipped.ToLocalTime():M/d HH:mm}" : item.CompletedAt is { } completed
+            var draft = item.Draft;
+            var day = draft.Date;
+            var date = day is null ? "未安排" : day == today ? "今天" : day == today.AddDays(1) ? "明天"
+                : day == today.AddDays(-1) ? "昨天" : day.Value.ToString(day.Value.Year == today.Year ? "M月d日" : "yyyy年M月d日");
+            var when = item.SkippedAt is { } skipped ? $"已跳过 {skipped.ToLocalTime():M/d HH:mm}" : item.CompletedAt is { } completed
                 ? $"完成于 {completed.ToLocalTime():M/d HH:mm}"
-                : item.Draft.Date is { } date ? $"{(overdue ? "逾期　" : "")}{date:M/d}　{TimeLabel(item.Draft)}" : "未安排";
-            if (item.Draft.Start is null && !item.Completed && item.Draft.Date is { } allDay &&
-                (item.Draft.CategoryId is not null || item.Draft.TagIds.Length > 0))
-                subtitle = $"{(overdue ? "逾期　" : "")}{allDay:M/d}";
-            if (item.Series is not null)
-                subtitle = "↻  " + subtitle;
-
-            var category = labels.GetValueOrDefault(item.Draft.CategoryId ?? "");
-            if (category is not null)
-                subtitle += "   " + category.Name;
-            foreach (var tag in item.Draft.TagIds)
-                if (labels.TryGetValue(tag, out var label))
-                    subtitle += "   #" + label.Name;
-            var accent = category?.Color is int color ? UsageChart.ColorAt(color) : PriorityBrush(item.Draft.Priority);
-            return new TaskRow(item, subtitle, overdue ? (Brush)FindResource("WarningInkBrush") : accent, expanded.Contains(item.Id));
+                : (overdue ? "逾期 · " : "") + date + (draft.Start is null ? "" : " " + TimeLabel(draft));
+            var category = labels.GetValueOrDefault(draft.CategoryId ?? "");
+            var names = string.Join("  ", draft.TagIds.Where(labels.ContainsKey).Select(id => "#" + labels[id].Name));
+            if (category is not null) names = (category.Name + "  " + names).TrimEnd();
+            var accent = category?.Color is int color ? UsageChart.ColorAt(color) : PriorityBrush(draft.Priority);
+            return new TaskRow(item, (when + " " + names).TrimEnd(), accent, expanded.Contains(item.Id))
+            {
+                When = when, Labels = names,
+                WhenInk = (Brush)FindResource(overdue ? "TaskLate" : day == today ? "AccentBrush" : "SecondaryInkBrush")
+            };
         }).ToArray();
         if (!TaskRows.Items.Cast<TaskRow>().SequenceEqual(rows))
             TaskRows.ItemsSource = rows;
@@ -260,7 +267,7 @@ public partial class TodoView : UserControl
 
     private void ArrangeWorkspace(object sender, SizeChangedEventArgs e)
     {
-        if (e.WidthChanged) LayoutWorkspace();
+        LayoutWorkspace();
     }
 
     private void LayoutWorkspace()
@@ -269,7 +276,13 @@ public partial class TodoView : UserControl
         // that hiding the calendar cannot make the layout immediately switch back.
         var width = TodoScroll.ActualWidth - PageBody.Margin.Left - PageBody.Margin.Right
             - SystemParameters.VerticalScrollBarWidth;
-        var wide = width >= (editing ? 720 : 700);
+        var wide = width >= (editing ? 720 : 810);
+        var height = TodoScroll.ActualHeight;
+        TaskList.MaxHeight = wide ? Math.Max(300, height - 286) : double.PositiveInfinity;
+        TaskPanel.MinHeight = wide ? Math.Max(0, height - 107) : 0;
+        TodoDates.MinHeight = Math.Max(0, height - 256);
+        timeline.Height = Math.Max(380, height - 233);
+        TaskColumn.MaxWidth = wide ? 640 : double.PositiveInfinity;
         MonthPanel.Visibility = editing && !wide ? Visibility.Collapsed : Visibility.Visible;
         TaskColumn.Width = new(wide ? (editing ? 1.8 : 1.32) : 1, GridUnitType.Star);
         WorkspaceGutter.Width = new(wide ? 12 : 0);
