@@ -51,7 +51,7 @@ MiniWallpaper 是面向 Windows 10 22H2 和 Windows 11 的本地使用时间与�
 - **免安装版 ZIP**：完整解压到本地目录，双击 `MiniWallpaper.exe`。
 - **安装版 EXE**：安装到当前用户目录并创建开始菜单快捷方式。升级或卸载前，从托盘菜单退出程序。卸载会保留视频和已有设置。
 
-本分支首次读取 v2.3 数据库时，先在 `%LOCALAPPDATA%\MiniWallpaper\Usage\Backups` 创建升级前快照，再升级数据库格式。安装版和免安装版共用本机数据。v2.3 无法直接读取升级后的数据库，回退需要使用升级前的快照。详见[待办与数据管理迭代记录](docs/todo-and-data-management.md)。
+**从 v2.3 升级到 v2.4** 时，请先从托盘退出旧版。v2.4 首次读取旧数据库时，会先在 `%LOCALAPPDATA%\MiniWallpaper\Usage\Backups` 创建快照，再升级数据库格式。安装版和免安装版共用本机数据。v2.3 无法直接读取升级后的数据库，回退时需要使用升级前的快照。详见[待办与数据管理迭代记录](docs/todo-and-data-management.md)。
 
 ## 壁纸库
 
