@@ -22,7 +22,7 @@ public partial class MainWindow
 
     private void ConfigureReminders()
     {
-        reminders = new(todo);
+        reminders = new(todo, DateTimeOffset.UtcNow);
         reminderTimer.Tick += (_, _) => CheckReminders();
         if (Application.Current is App)
             windowsTodoToast = new(action => Dispatcher.BeginInvoke(() => HandleReminderAction(action)));
@@ -51,7 +51,7 @@ public partial class MainWindow
 
     private async void CheckReminders()
     {
-        if (closed || exitRequested)
+        if (closed || exitRequested || !todoLoad.IsCompleted)
             return;
         var now = DateTimeOffset.Now;
         if (reminderPopup is not null && now >= reminderPopupExpires)
@@ -98,8 +98,8 @@ public partial class MainWindow
     private void DeliverFallback(IReadOnlyList<TodoReminder> due)
     {
         var message = due.Count == 1
-            ? $"{due[0].Item.Draft.Title}　{TodoView.TimeLabel(due[0].Item.Draft)}"
-            : $"{due.Count} 项待办需要提醒";
+            ? (due[0].Overdue ? "已逾期　" : "") + due[0].Item.Draft.Title + "　" + TodoView.TimeLabel(due[0].Item.Draft)
+            : TodoReminder.Summary(due);
         if (!IsActive && TryTodoTrayNotice(message))
             trayReminders = due;
         else
@@ -151,9 +151,9 @@ public partial class MainWindow
         reminderPopup = popup;
         reminderPopupExpires = DateTimeOffset.Now.AddSeconds(25);
         popup.Closed += (_, _) => reminderPopup = null;
-        var panel = PopupWindow.Describe(summary ? $"{due.Count} 项待办可以开始" : task.Item.Draft.Title,
+        var panel = PopupWindow.Describe(summary ? TodoReminder.Summary(due) : task.Item.Draft.Title,
             summary ? string.Join("、", due.Take(3).Select(item => item.Item.Draft.Title))
-                : $"{(task.Snoozed ? "稍后提醒" : "任务提醒")}　{TodoView.TimeLabel(task.Item.Draft)}");
+                : $"{(task.Overdue ? "已逾期" : task.Snoozed ? "稍后提醒" : "任务提醒")}　{TodoView.TimeLabel(task.Item.Draft)}");
         var actions = new WrapPanel();
         panel.Children.Add(actions);
         AddAction("打开待办", summary ? "today" : "open");

@@ -13,8 +13,8 @@ public sealed class UsageHeatmap : FrameworkElement
     private const double Top = 21;
     private const double Gap = 4;
     private static readonly CultureInfo Chinese = CultureInfo.GetCultureInfo("zh-CN");
-    private static readonly Brush Empty = UsageChart.ChartBrush("#22262D");
-    private static readonly Pen Outline = new(UsageChart.ChartBrush("#9DBAFF"), 1);
+    private static readonly Brush Empty = UsageChart.ChartBrush("CalendarEmptyBrush");
+    private static readonly Pen Outline = new(UsageChart.ChartBrush("AccentBrush"), 1);
     private IReadOnlyList<UsageHourRow> rows = [];
     private int selected = -1;
     internal event Action<DateOnly, int>? HourInvoked;

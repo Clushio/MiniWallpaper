@@ -59,6 +59,18 @@ internal static class StorageChecks
             && report.Hours[^1].Hours[0].Single().Duration == TimeSpan.FromMinutes(4)
             && report.Hours.SelectMany(day => day.Hours).SelectMany(hour => hour).Sum(group => group.Duration.Ticks) == report.Total.Ticks,
             "the heatmap uses the original day and hour slices with no change to reported totals");
+        var exportDay = new DateOnly(2026, 1, 22);
+        Program.Check(new[] { 1, 7, 30 }.Select((days, index) =>
+            ExportRange.Resolve(index, exportDay, null, null)!.Usage(zone).Days == days).All(b => b)
+            && ExportRange.Resolve(3, exportDay, null, null) is null
+            && ExportRange.Resolve(4, exportDay, new(2025, 12, 31), new(2026, 1, 1))!.Usage(zone).Days == 2,
+            "the three export presets, all history and inclusive custom dates use local days");
+        var csv = Path.ChangeExtension(file, "csv");
+        var dailyRows = DataExport.AllUsage(stored, [span], reloaded.Apps.ToDictionary(item => item.Key), reloaded.Categories,
+            new Dictionary<string,string>(), zone);
+        DataExport.UsageCsv(csv, dailyRows.Select(row => row with { App = app with { Name = "=测,试\"软件" } }));
+        Program.Check(dailyRows.SequenceEqual(report.Days) && File.ReadAllBytes(csv).Take(3).SequenceEqual(new byte[] { 239,187,191 })
+            && File.ReadAllText(csv).Contains("\"'=测,试\"\"软件\""), "all-history CSV preserves midnight splits, BOM, quotes and literal spreadsheet values");
         var month = UsageRange.Current(UsageRange.MonthDays, afterMidnight, zone);
         var monthly = UsageReport.Build(month, await store.ReadSpansAsync(month), [span],
             reloaded.Apps.ToDictionary(item => item.Key), reloaded.Categories);
@@ -108,7 +120,10 @@ internal static class StorageChecks
         await VerifyUpgradeAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-v1.db"));
         await VerifyAppFamiliesAsync(Path.Combine(Path.GetDirectoryName(file)!, "usage-families.db"));
         await TodoChecks.RunAsync(Path.Combine(Path.GetDirectoryName(file)!, "todo.db"));
+        await OverdueChecks.RunAsync(Path.Combine(Path.GetDirectoryName(file)!, "overdue.db"));
         await ReminderChecks.RunAsync(Path.Combine(Path.GetDirectoryName(file)!, "reminders.db"));
+        await ManagementChecks.RunAsync(Path.GetDirectoryName(file)!);
+        await BackupChecks.RunAsync(Path.GetDirectoryName(file)!);
         await PlanningChecks.RunAsync(Path.Combine(Path.GetDirectoryName(file)!, "planning.db"));
     }
 

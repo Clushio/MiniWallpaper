@@ -1,3 +1,4 @@
+using System.IO;
 using System.Xml.Linq;
 using Microsoft.Data.Sqlite;
 using MiniWallpaper.Todo;
@@ -23,6 +24,23 @@ internal static class ReminderChecks
         {
             connection.Open();
             using var command = connection.CreateCommand();
+            command.CommandText = """
+                ALTER TABLE TodoItems DROP COLUMN sort_position;
+                DROP INDEX TodoOccurrence;
+                ALTER TABLE TodoItems DROP COLUMN series_id;
+                ALTER TABLE TodoItems DROP COLUMN occurrence_day;
+                ALTER TABLE TodoItems DROP COLUMN advanced;
+                ALTER TABLE TodoItems DROP COLUMN skipped_ticks;
+                DROP TABLE TodoSeries;
+                DROP TABLE TodoSteps;
+                DROP TABLE TodoItemTags;
+                ALTER TABLE TodoItems DROP COLUMN category_id;
+                DROP TABLE TodoCategories;
+                DROP TABLE TodoTags;
+                PRAGMA user_version=4;
+                """;
+            command.ExecuteNonQuery();
+            await VerifyReleaseUpgradeAsync(connection, Path.GetDirectoryName(file)!, item);
             command.CommandText = """
                 ALTER TABLE TodoItems DROP COLUMN archived_ticks;
                 ALTER TABLE TodoItems DROP COLUMN last_reminder_ticks;
@@ -89,5 +107,28 @@ internal static class ReminderChecks
             "reopening clears archive status and overdue remains a calculated property");
         await reloaded.DeleteAsync(id);
         Program.Check(reloaded.Items.All(x => x.Id != id), "deleting a task removes it from all task data");
+    }
+
+    private static async Task VerifyReleaseUpgradeAsync(SqliteConnection previous, string folder, TodoItem item)
+    {
+        var path = Path.Combine(folder, "v2.3", "usage.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            db.Open();
+            previous.BackupDatabase(db);
+            using var command = db.CreateCommand();
+            command.CommandText = "UPDATE TodoItems SET reminder_offset=15, last_reminder_ticks=100000, snooze_ticks=200000";
+            command.ExecuteNonQuery();
+        }
+        var store = new UsageStore(path);
+        var upgraded = (await store.ReadTodosAsync()).Single();
+        Program.Check(upgraded.Id == item.Id && upgraded.Draft == (item.Draft with { ReminderOffset = 15 })
+            && upgraded.LastReminderAt?.UtcTicks == 100000 && upgraded.SnoozeUntil?.UtcTicks == 200000,
+            "upgrading the v2.3 schema preserves the reminder token, snooze time and task fields");
+        var backup = UsageStore.ListBackups(store.Backups).Single();
+        using var stage = await store.PrepareRestoreAsync(backup.FileName);
+        Program.Check(backup.Kind == BackupKind.Upgrade && (await new UsageStore(stage.Database).ReadTodosAsync()).Single() == upgraded,
+            "the pre-migration snapshot of v2.3 can be reopened and upgraded in isolation");
     }
 }

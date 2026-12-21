@@ -17,7 +17,12 @@ public partial class MainWindow
     private void ConfigureTodoPage()
     {
         todo.Changed += PresentTodos;
-        TodoPage.CreateRequested += () => ShowTodoEditor(null);
+        TodoPage.ConfigureSort(settings.Todo.Sort);
+        TodoPage.SortRequested += sort => ChangeSettings(settings with { Todo = settings.Todo with { Sort = sort } });
+        TodoPage.ReorderRequested += (id, target, after) =>
+            Dispatcher.BeginInvoke(new Action(async () => await ChangeListAsync(null, "已调整顺序", _ => todo.MoveAsync(id, target, after))));
+        TodoPage.FilterRequested += ChooseTodoFilter;
+        ConfigureLinkedEditor();
         TodoPage.EditRequested += item => ShowTodoEditor(item);
         TodoPage.DateRequested += ShowTodoDate;
         HomePage.TodayTasks.CreateRequested += () => ShowTodoEditor(null, Today);
@@ -27,7 +32,7 @@ public partial class MainWindow
         {
             if (todo.Items.FirstOrDefault(task => task.Id == item.Id) is { } current
                 && current.Completed == item.Completed)
-                await SaveTodoChangeAsync(() => todo.SetCompletedAsync(item.Id, !item.Completed));
+                await ChangeListAsync(item.Id, item.Completed ? "已恢复待办" : "已完成待办", _ => todo.SetCompletedAsync(item.Id, !item.Completed));
         };
     }
 
@@ -48,11 +53,12 @@ public partial class MainWindow
     {
         if (closed)
             return;
+        TodoPage.ClearNotice();
         var today = Today;
         lastTodoDay = today;
         overdueCount = todo.Items.Count(item => item.IsOverdue(DateTime.Now));
         PruneReminders();
-        TodoPage.Present(todo.Items, today, todoError);
+        TodoPage.Present(todo.Items, today, todoError, todo.Labels);
         HomePage.TodayTasks.Present(todo.On(today).ToArray(),
             todo.Items.Count(item => !item.Completed && item.Draft.Date is null), overdueCount, todoError);
         if (currentUsageReport is { } report && report.Range == UsagePeriod)
@@ -141,7 +147,7 @@ public partial class MainWindow
             text.Children.Add(new TextBlock { Text = item.Draft.Title, TextTrimming = TextTrimming.CharacterEllipsis,
                 FontWeight = FontWeights.SemiBold });
             var time = TodoView.TimeLabel(item.Draft);
-            var details = $"{time}　{PriorityLabel(item.Draft.Priority)}";
+            var details = $"{time}　{PriorityLabel(item.Draft.Priority)}　{item.Draft.Progress}";
             if (item.CompletedAt is { } completed)
                 details += $"　完成于 {completed.ToLocalTime():M/d HH:mm}";
             else if (item.IsOverdue(DateTime.Now))
@@ -161,130 +167,54 @@ public partial class MainWindow
         }
     }
 
-    private async void ShowTodoEditor(TodoItem? item, DateOnly? date = null, Action? back = null)
+    private void ShowTodoEditor(TodoItem? item, DateOnly? date = null, Action? back = null, TodoDraft? quick = null)
     {
+        CloseLinkedEditor();
+        var request = ++drawerRequest;
         var id = item?.Id ?? Guid.NewGuid();
         if (date < TodoDraft.FirstSupportedDate)
             date = null;
-        var draft = item?.Draft ?? new("", "", date, null, null, TodoPriority.Medium);
-        TextBox? focus = null;
-        await PresentDrawerAsync(item is null ? "新建待办" : "待办详情", () =>
+        var draft = item?.Draft ?? quick ?? new("", "", date, null, null, TodoPriority.Medium);
+        var editor = new TodoEditor(todo, settings.Todo, id, item, draft);
+        linkedEditor = TodoPage.IsVisible;
+        if (linkedEditor)
         {
-            var body = new StackPanel();
-            var request = drawerRequest;
-            var title = TodoTextField("标题", draft.Title, 160);
-            focus = title;
-            AddTodoField(body, "标题", title);
-            var description = TodoTextField("描述（可选）", draft.Description, 4000);
-            description.AcceptsReturn = true;
-            description.TextWrapping = TextWrapping.Wrap;
-            description.MinHeight = 70;
-            description.MaxHeight = 155;
-            description.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            AddTodoField(body, "描述（可选）", description);
-
-            var schedule = new TodoScheduleEditor(draft, settings.Todo);
-            body.Children.Add(schedule);
-
-            var priority = new ComboBox
+            TodoPage.ClearNotice();
+            TodoPage.StartEditing(editor.Apply);
+            editor.Changed += (updated, rule) =>
             {
-                ItemsSource = Enum.GetValues<TodoPriority>().Select(PriorityLabel),
-                SelectedIndex = (int)draft.Priority, Style = (Style)FindResource("UsageCombo"),
+                if (request == drawerRequest)
+                    TodoPage.ShowDraft(item, id, updated, rule?.Label);
             };
-            AutomationProperties.SetName(priority, "优先级");
-            AddTodoField(body, "优先级", priority);
-            var offset = TodoChoice("开始前提醒", new[] { "使用默认设置" }.Concat(TodoOptions.ReminderOffsets.Select(ReminderOffsetLabel)),
-                draft.ReminderOffset is int minutes ? Array.IndexOf(TodoOptions.ReminderOffsets, minutes) + 1 : 0);
-            AddTodoField(body, "开始前提醒", offset);
-            if (item?.CompletedAt is { } completed)
-                body.Children.Add(DrawerNote($"完成于 {completed.ToLocalTime():yyyy/M/d HH:mm}"));
-            else if (item?.IsOverdue(DateTime.Now) == true)
+            editor.PublishDraft();
+        }
+        editor.Cancelled += Finish;
+        editor.Saved += () =>
+        {
+            if (closed || request != drawerRequest) return;
+            if (todoError is not null)
             {
-                var overdue = DrawerNote("已逾期");
-                overdue.Foreground = (Brush)FindResource("WarningInkBrush");
-                body.Children.Add(overdue);
+                todoError = null;
+                PresentTodos();
             }
-            var feedback = TodoFeedback();
-            title.TextChanged += (_, _) => feedback.Text = "";
-            schedule.Changed += () => feedback.Text = "";
-            body.Children.Add(feedback);
-            var actions = new WrapPanel { Margin = new(0, 10, 0, 0) };
-            var save = new Button { Content = "保存", Style = (Style)FindResource("AccentButton"), Margin = new(0, 0, 8, 0) };
-            actions.Children.Add(save);
-            if (item is not null)
+            if (linkedEditor)
             {
-                var state = new Button
-                {
-                    Content = item.Completed ? "恢复为待完成" : "标为已完成",
-                    Style = (Style)FindResource("FlatButton"), Margin = new(0, 0, 8, 0),
-                };
-                actions.Children.Add(state);
-                state.Click += async (_, _) => await CommitAsync(() => todo.SetCompletedAsync(id, !item.Completed));
-                if (item.Completed && !item.InArchive(DateTimeOffset.Now))
-                    AddAction("归档", () => todo.ArchiveAsync(id));
-                if (!item.Completed && item.Draft.Date is not null)
-                    AddAction("推迟到明天", () => PostponeTodoAsync(item));
-                AddAction("删除…", () => todo.DeleteAsync(id), confirmDelete: true);
+                if (quick is not null) TodoPage.ClearQuick();
+                TodoPage.RevealSaved(id, item is null);
+                if (todo.Items.Any(t => t.Id == id)) TodoPage.Notify(item is null ? "已创建待办" : "更改已保存");
             }
-            if (back is not null)
-            {
-                var cancel = new Button { Content = "返回当天", Style = (Style)FindResource("FlatButton") };
-                actions.Children.Add(cancel);
-                cancel.Click += (_, _) => back();
-            }
-            body.Children.Add(actions);
-            save.Click += async (_, _) =>
-            {
-                if (!schedule.ReadTimes(out var first, out var last))
-                {
-                    feedback.Text = "请输入有效时间，例如 09:30。";
-                    return;
-                }
-                var updated = new TodoDraft(title.Text, description.Text,
-                    schedule.Date, first, last, (TodoPriority)priority.SelectedIndex)
-                {
-                    ReminderOffset = offset.SelectedIndex > 0 ? TodoOptions.ReminderOffsets[offset.SelectedIndex - 1] : null,
-                };
-                if (updated.ValidationError() is { } validation)
-                {
-                    feedback.Text = validation;
-                    return;
-                }
-                await CommitAsync(() => todo.SaveAsync(id, updated));
-            };
-            return Task.FromResult(body);
+            Finish();
+        };
+        if (UsageDrawer.IsOpen) UsageDrawer.SetContent("", editor);
+        else UsageDrawer.Open("", editor);
+        ArrangeEditor();
 
-            void AddAction(string label, Func<Task> action, bool confirmDelete = false)
-            {
-                var button = new Button
-                {
-                    Content = label, Style = (Style)FindResource(confirmDelete ? "DangerButton" : "FlatButton"), Margin = new(0, 4, 8, 0),
-                };
-                button.Click += async (_, _) =>
-                {
-                    if (!confirmDelete || PopupWindow.Confirm(this, "删除待办", $"确定删除「{item!.Draft.Title}」？", "删除", destructive: true))
-                        await CommitAsync(action);
-                };
-                actions.Children.Add(button);
-            }
-
-            async Task CommitAsync(Func<Task> write)
-            {
-                body.IsEnabled = false;
-                feedback.Text = "";
-                var success = await SaveTodoChangeAsync(write, feedback);
-                if (!closed && request == drawerRequest && success)
-                {
-                    if (back is not null)
-                        back();
-                    else
-                        UsageDrawer.Dismiss();
-                }
-                body.IsEnabled = true;
-            }
-        });
-        if (!closed && focus?.IsVisible == true)
-            focus.Focus();
+        void Finish()
+        {
+            if (closed || request != drawerRequest) return;
+            if (back is not null) back();
+            else UsageDrawer.Dismiss();
+        }
     }
 
     private static string PriorityLabel(TodoPriority priority) => priority switch

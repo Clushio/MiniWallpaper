@@ -12,8 +12,6 @@ namespace MiniWallpaper;
 
 public partial class MainWindow : Window
 {
-    private static readonly Brush StatusColor = new SolidColorBrush(Color.FromRgb(167, 175, 189));
-    private static readonly Brush ErrorColor = new SolidColorBrush(Color.FromRgb(255, 168, 180));
     private readonly SettingsStore settingsStore;
     private WallpaperLibrary library;
     private readonly CancellationTokenSource windowLifetime = new();
@@ -28,12 +26,15 @@ public partial class MainWindow : Window
     internal MainWindow(SettingsStore store, WallpaperLibrary? overrideLibrary, UsageStore? usageStore = null)
     {
         settingsStore = store;
-        var data = usageStore ?? new UsageStore(UsageStore.DefaultPath);
+        libraryOverride = overrideLibrary;
+        data = usageStore ?? new UsageStore(UsageStore.DefaultPath);
+        data.SettingsFile = store.PathOnDisk;
         usage = new UsageService(data);
         todo = new TodoService(data);
         appIcons = new ApplicationIcons(Path.Combine(Path.GetDirectoryName(data.PathOnDisk)!, "Icons"));
         usage.AppUsed += appIcons.Observe;
         settings = store.Load(out var settingsNotice);
+        Appearance.Current.Apply(settings.Appearance);
         InterfaceMotion.Mode = settings.ReduceAnimations ? InterfaceMotionMode.Off
             : settings.ForceAnimations ? InterfaceMotionMode.On : InterfaceMotionMode.FollowWindows;
         try
@@ -57,6 +58,7 @@ public partial class MainWindow : Window
             settings = settings with { ManagedWallpaperId = wallpaperId, VideoPath = library.VideoPath(wallpaperId) };
         InitializeComponent();
         ConfigureUsageUi();
+        ConfigureBackups();
         ConfigureTodoPage();
         ConfigureReminders();
         ConfigureQuickTodo();
@@ -75,9 +77,7 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         var handle = new WindowInteropHelper(this).Handle;
-        const uint useImmersiveDarkMode = 20;
-        int enabled = 1;
-        _ = NativeMethods.DwmSetWindowAttribute(handle, useImmersiveDarkMode, in enabled, sizeof(int));
+        ApplyTitleBarTheme(handle);
         mainWindowSource = HwndSource.FromHwnd(handle);
         taskbarCreatedMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
         mainWindowSource?.AddHook(HandleWindowMessage);
@@ -124,7 +124,7 @@ public partial class MainWindow : Window
     private void ShowStatus(string message, bool isError = false)
     {
         Status.Text = message;
-        Status.Foreground = isError ? ErrorColor : StatusColor;
+        Status.Foreground = (Brush)FindResource(isError ? "DangerInkBrush" : "SecondaryInkBrush");
     }
 
     private static bool IsPlaybackError(Exception ex) =>
@@ -143,6 +143,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
+        backupTimer.Stop();
         usageRefresh.Stop();
         overviewClock.Stop();
         StopReminders();

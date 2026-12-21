@@ -1,8 +1,11 @@
 using System.IO;
 using System.Text.Json;
 using MiniWallpaper.Todo;
+using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
+
+internal enum AppearanceMode { Dark, Light, System }
 
 internal sealed record WallpaperSettings
 {
@@ -15,13 +18,16 @@ internal sealed record WallpaperSettings
     public bool WallpaperEnabled { get; init; }
     public bool ReducedDesktopRendering { get; init; } = true;
     public bool PauseInFullscreen { get; init; } = true;
+    public AppearanceMode Appearance { get; init; }
     public bool ReduceAnimations { get; init; }
     public bool ForceAnimations { get; init; }
+    public BackupOptions Backup { get; init; } = new();
     public TodoOptions Todo { get; init; } = new();
 }
 
 internal sealed class SettingsStore(string path)
 {
+    internal string PathOnDisk => path;
     internal static string LocalPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "MiniWallpaper", "settings.json");
@@ -37,7 +43,9 @@ internal sealed class SettingsStore(string path)
 
             return saved with
             {
+                Appearance = Enum.IsDefined(saved.Appearance) ? saved.Appearance : AppearanceMode.Dark,
                 Volume = Math.Clamp(saved.Volume, 0, 100),
+                Backup = (saved.Backup ?? new()).Validated(),
                 Todo = (saved.Todo ?? new()).Validated(),
                 WallpaperEnabled = saved.WallpaperEnabled && (saved.ManagedWallpaperId is not null || !string.IsNullOrWhiteSpace(saved.VideoPath)),
             };

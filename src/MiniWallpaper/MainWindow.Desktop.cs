@@ -38,6 +38,8 @@ public partial class MainWindow
 
     private nint HandleWindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
+        if (message is 0x001A or 0x031A && settings.Appearance == AppearanceMode.System) // WM_SETTINGCHANGE / WM_THEMECHANGED
+            Dispatcher.InvokeAsync(RefreshAppearance);
         if (message == DestroyMessage)
         {
             ReleaseQuickShortcut(hwnd);

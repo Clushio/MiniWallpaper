@@ -24,12 +24,16 @@ public partial class MainWindow
                 ShowDateDetail(report.Range.FirstDay.AddDays(index));
         };
         ActivityHeatmap.HourInvoked += (day, hour) => ShowDateDetail(day, hour);
-        UsageDrawer.Dismissed += () => drawerRequest++;
+        UsageDrawer.Dismissed += () =>
+        {
+            drawerRequest++;
+            CloseLinkedEditor();
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && UsageDrawer.IsOpen)
             {
-                UsageDrawer.Dismiss();
+                UsageDrawer.Escape();
                 e.Handled = true;
             }
         };
@@ -134,7 +138,7 @@ public partial class MainWindow
             title.Children.Add(new TextBlock
             {
                 Text = $"  {category?.Name ?? "未分类"}　{Percent(RankTime(reports[3], app.Key), reports[3].Total)}",
-                Foreground = UsageChart.ColorFor(category), VerticalAlignment = VerticalAlignment.Center,
+                Foreground = UsageChart.CategoryInk(category?.ColorIndex), VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = $"占 {RangeLabel(period)} 总时长的比例",
             });
             panel.Children.Add(title);
@@ -213,6 +217,7 @@ public partial class MainWindow
 
     private async Task PresentDrawerAsync(string title, Func<Task<StackPanel>> load)
     {
+        CloseLinkedEditor();
         var request = ++drawerRequest;
         UsageDrawer.Open(title, DrawerNote("正在读取记录…"));
         try

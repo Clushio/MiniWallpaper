@@ -1,12 +1,11 @@
 using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using MiniWallpaper.Usage;
 using MiniWallpaper.Presentation;
 
@@ -28,9 +27,11 @@ public partial class MainWindow
     private bool usageClosing;
     private bool usageClosed;
     private UsageReport? currentUsageReport;
+    private const string AllApps = "*", ClassifiedApps = ":classified", ExcludedApps = ":excluded";
     private CategoryChoice[] categoryChoices = [];
     private IReadOnlyList<UsageRow> catalogRows = [];
-    private sealed record CategoryChoice(string Id, string Name)
+    private ComboBox? openCategoryPicker;
+    private sealed record CategoryChoice(string Id, string Name, Brush? Color = null)
     {
         public override string ToString() => Name;
     }
@@ -40,7 +41,9 @@ public partial class MainWindow
     {
         public string Name => App.Name;
         public string Time => UsageChart.FormatDuration(Duration);
-        public string CategoryLabel => Suggestion is { } suggestion ? $"建议 {suggestion.Name}" : CategoryName;
+        public CategoryChoice[] Choices { get; init; } = [];
+        public string CategoryId => App.CategoryId ?? "";
+        public string? CatalogNote => App.Excluded ? "已排除" : Suggestion is { } suggestion ? $"建议 {suggestion.Name}" : null;
     }
 
     private void ConfigureUsageUi()
@@ -67,6 +70,7 @@ public partial class MainWindow
         {
             RequestUsageRefresh();
             CheckReminders();
+            await SaveBackupAsync(true);
         }
     }
 
@@ -188,16 +192,22 @@ public partial class MainWindow
 
     private void UpdateChoices()
     {
-        var choices = new[] { new CategoryChoice("", "未分类") }.Concat(usage.Categories.Select(c => new CategoryChoice(c.Id, c.Name))).ToArray();
+        var choices = new[] { new CategoryChoice("", "未分类", UsageChart.ColorFor(null)) }
+            .Concat(usage.Categories.Select(c => new CategoryChoice(c.Id, c.Name, UsageChart.ColorFor(c)))).ToArray();
         if (categoryChoices.SequenceEqual(choices))
             return;
         updatingUsageControls = true;
-        var filter = CategoryFilter.SelectedValue as string ?? "*";
+        var filter = CategoryFilter.SelectedValue as string ?? AllApps;
         var assigned = CategoryAssignment.SelectedValue as string ?? "";
         var managed = ManageCategoryChoice.SelectedValue as string;
         categoryChoices = choices;
-        CategoryFilter.ItemsSource = new[] { new CategoryChoice("*", "全部分类") }.Concat(choices);
-        CategoryFilter.SelectedValue = choices.Any(c => c.Id == filter) ? filter : "*";
+        CategoryChoice[] filters =
+        [
+            new(AllApps, "全部"), new("", "未分类"), new(ClassifiedApps, "已分类"), new(ExcludedApps, "已排除"),
+            .. choices.Skip(1),
+        ];
+        CategoryFilter.ItemsSource = filters;
+        CategoryFilter.SelectedValue = filters.Any(c => c.Id == filter) ? filter : AllApps;
         CategoryAssignment.ItemsSource = choices;
         CategoryAssignment.SelectedValue = choices.Any(c => c.Id == assigned) ? assigned : "";
         ManageCategoryChoice.ItemsSource = choices.Skip(1);
@@ -276,13 +286,19 @@ public partial class MainWindow
 
     private void PresentCatalog(UsageReport report)
     {
+        // A periodic refresh must not replace the row underneath an open menu.
+        if (openCategoryPicker is { IsDropDownOpen: true })
+            return;
         var durations = report.Rankings.ToDictionary(row => row.App.Key, row => row.Duration);
         var categories = usage.Categories.ToDictionary(category => category.Id);
         catalogRows = usage.Apps.Select(app => MakeRow(app, app.CategoryId is null ? null : categories.GetValueOrDefault(app.CategoryId),
-                durations.GetValueOrDefault(app.Key)) with { Suggestion = UsageCategorySuggestions.Find(app, categories) })
+                durations.GetValueOrDefault(app.Key)) with
+            {
+                Choices = categoryChoices,
+                Suggestion = UsageCategorySuggestions.Find(app, categories),
+            })
             .OrderByDescending(row => row.Duration).ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
-        if (usage.Error is null)
-            UsageCatalogStatus.Text = "";
+        UsageCatalogStatus.Text = usage.Error ?? "";
         FilterUsageCatalog();
     }
 
@@ -291,10 +307,17 @@ public partial class MainWindow
         if (!usageUiReady || updatingUsageControls)
             return;
         var search = UsageSearch.Text.Trim();
-        var filter = CategoryFilter.SelectedValue as string ?? "*";
+        var filter = CategoryFilter.SelectedValue as string ?? AllApps;
         var selected = UsageCatalog.SelectedItems.Cast<UsageRow>().Select(row => row.App.Key).ToHashSet();
         var result = catalogRows.Where(row => row.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-            && (filter == "*" || filter == (row.App.CategoryId ?? ""))).ToArray();
+            && (filter switch
+            {
+                AllApps => true,
+                ExcludedApps => row.App.Excluded,
+                ClassifiedApps => !row.App.Excluded && row.App.CategoryId is not null,
+                "" => !row.App.Excluded && row.App.CategoryId is null,
+                _ => row.App.CategoryId == filter,
+            })).ToArray();
         if (!UsageCatalog.Items.Cast<UsageRow>().SequenceEqual(result))
         {
             UsageCatalog.ItemsSource = result;
@@ -312,14 +335,23 @@ public partial class MainWindow
         var count = UsageCatalog.SelectedItems.Count;
         AssignCategoryButton.IsEnabled = !usage.Busy && count > 0;
         UsageDetailsButton.IsEnabled = !usage.Busy && count == 1;
-        UsageSelection.Text = count == 0 ? "选择应用后归类" : $"已选 {count} 个应用";
+        UsageSelection.Text = count == 0 ? "按住 Ctrl 或 Shift 多选" : $"已选 {count} 个应用";
         var suggestions = catalogRows.Count(row => row.Suggestion is not null);
         ApplyUsageSuggestions.Visibility = suggestions > 0 ? Visibility.Visible : Visibility.Collapsed;
         ApplyUsageSuggestions.Content = $"采纳 {suggestions} 条建议";
         ApplyUsageSuggestions.IsEnabled = !usage.Busy && !applyingSuggestions;
     }
 
-    private void UsageFilterChanged(object sender, RoutedEventArgs e) => FilterUsageCatalog();
+    private void UsageFilterChanged(object sender, RoutedEventArgs e)
+    {
+        if (!usageUiReady || updatingUsageControls)
+            return;
+        if (CategoryFilter.SelectedIndex < 0 && CategoryFilter.HasItems)
+            CategoryFilter.SelectedIndex = 0;
+        else
+            FilterUsageCatalog();
+    }
+
     private void UsageSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (usageUiReady)
@@ -343,6 +375,40 @@ public partial class MainWindow
     {
         if (usageUiReady && !updatingUsageControls && UsageIdleChoice.SelectedIndex >= 0)
             await usage.SetIdleAsync(new[] { 1, 3, 5 }[UsageIdleChoice.SelectedIndex]);
+    }
+
+    private void RowCategoryOpened(object sender, EventArgs e) => openCategoryPicker = (ComboBox)sender;
+
+    private void RowCategoryClosed(object sender, EventArgs e)
+    {
+        if (ReferenceEquals(openCategoryPicker, sender))
+            openCategoryPicker = null;
+    }
+
+    private void RowCategoryMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        // Scroll the catalog without changing the focused row's category.
+        if (sender is ComboBox { IsDropDownOpen: false, IsKeyboardFocusWithin: true } picker
+            && VisualTreeHelper.GetParent(picker) is UIElement parent)
+        {
+            e.Handled = true;
+            parent.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = Mouse.MouseWheelEvent });
+        }
+    }
+
+    private async void RowCategoryChanged(object sender, SelectionChangedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not ComboBox { IsLoaded: true, DataContext: UsageRow row, SelectedValue: string id } picker
+            || row.CategoryId == id || (!picker.IsDropDownOpen && !picker.IsKeyboardFocusWithin))
+            return;
+
+        if (!usage.Busy && !applyingSuggestions)
+            await usage.AssignCategoryAsync([row.App], id.Length == 0 ? null : id);
+
+        if (ReferenceEquals(picker.DataContext, row) && usage.Apps.FirstOrDefault(a => a.Key == row.App.Key) is { } app
+            && app.CategoryId == row.App.CategoryId)
+            picker.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateTarget();
     }
 
     private async void AssignUsageCategory(object sender, RoutedEventArgs e)
@@ -399,16 +465,22 @@ public partial class MainWindow
         ManageCategoryChoice.SelectedValue = updated.Id;
     }
 
-    private (string Name, int Color)? PromptCategorySettings(UsageCategory? category)
+    private (string Name, int Color)? PromptCategorySettings(UsageCategory? category) =>
+        PromptLabel(this, category?.Name, category?.ColorIndex, false, usage.Categories
+            .Where(item => item.Id != category?.Id).Select(item => (item.Name, item.ColorIndex)));
+
+    private (string Name, int Color)? PromptLabel(Window owner, string? original, int? color, bool tag,
+        IEnumerable<(string Name, int ColorIndex)> existing)
     {
-        var dialog = new PopupWindow(category is null ? "新建分类" : "编辑分类", this, 380);
+        var kind = tag ? "标签" : "分类";
+        var dialog = new PopupWindow((original is null ? "新建" : "编辑") + kind, owner, 380);
         var body = new StackPanel();
-        var name = new TextBox { Style = (Style)FindResource("FlatField"), Text = category?.Name ?? "", MaxLength = 45 };
-        body.Children.Add(CategoryLabel("分类名称"));
+        var name = new TextBox { Style = (Style)FindResource("FlatField"), Text = original ?? "", MaxLength = 45 };
+        body.Children.Add(CategoryLabel(kind + "名称"));
         body.Children.Add(name);
-        body.Children.Add(CategoryLabel("分类颜色"));
+        if (!tag) body.Children.Add(CategoryLabel("分类颜色"));
         var palette = new ComboBox { Style = (Style)FindResource("UsageCombo") };
-        var colors = new[] { "蓝色", "薄荷绿", "珊瑚红", "橙色", "紫色", "青色", "粉色", "黄绿色" };
+        var colors = new[] { "蓝色", "绿色", "红色", "橙色", "紫色", "青色", "粉色", "黄绿色" };
         for (var index = 0; index < UsageChart.PaletteSize; index++)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -416,11 +488,11 @@ public partial class MainWindow
             row.Children.Add(new TextBlock { Text = colors[index] });
             palette.Items.Add(new ComboBoxItem { Content = row, Tag = index, ToolTip = colors[index] });
         }
-        var occupied = usage.Categories.ToLookup(item => (int)((uint)item.ColorIndex % (uint)UsageChart.PaletteSize));
-        palette.SelectedIndex = category is null
+        var occupied = existing.ToLookup(item => (int)((uint)item.ColorIndex % (uint)UsageChart.PaletteSize));
+        palette.SelectedIndex = color is null
             ? Enumerable.Range(0, UsageChart.PaletteSize).MinBy(index => occupied[index].Count())
-            : (int)((uint)category.ColorIndex % (uint)UsageChart.PaletteSize);
-        body.Children.Add(palette);
+            : (int)((uint)color.Value % (uint)UsageChart.PaletteSize);
+        if (!tag) body.Children.Add(palette);
         var validation = CategoryLabel("");
         validation.Foreground = (Brush)FindResource("DangerInkBrush");
         body.Children.Add(validation);
@@ -440,9 +512,9 @@ public partial class MainWindow
         void Validate()
         {
             var text = name.Text.Trim();
-            var duplicate = text == "未分类" || usage.Categories.Any(item => item.Id != category?.Id
-                && string.Equals(text, item.Name, StringComparison.OrdinalIgnoreCase));
-            validation.Text = duplicate ? "此名称已用于其他分类。" : "";
+            var duplicate = (!tag && text == "未分类") || existing.Any(item =>
+                string.Equals(text, item.Name, StringComparison.OrdinalIgnoreCase));
+            validation.Text = duplicate ? $"此名称已用于其他{kind}。" : "";
             dialog.AcceptButton.IsEnabled = text.Length > 0 && !duplicate;
         }
     }
@@ -464,35 +536,6 @@ public partial class MainWindow
         };
         if (row is not null && !usage.Busy)
             ShowApplicationDetail(row.App, appPage == AppPage.Usage ? UsagePeriod : null);
-    }
-
-    private async void ExportUsage(object sender, RoutedEventArgs e)
-    {
-        var picker = new SaveFileDialog
-        {
-            Title = "导出近 7 天使用时间", Filter = "CSV 文件|*.csv", AddExtension = true,
-            FileName = $"MiniWallpaper-使用时间-{DateTime.Today:yyyy-MM-dd}.csv",
-        };
-        if (picker.ShowDialog(Window.GetWindow((DependencyObject)sender) ?? this) != true)
-            return;
-        try
-        {
-            var report = await usage.ReadReportAsync(7, DateTimeOffset.UtcNow, TimeZoneInfo.Local);
-            var text = new StringBuilder("日期,应用,分类,秒数\r\n");
-            foreach (var row in report.Days)
-                text.Append(CultureInfo.InvariantCulture, $"{row.Date:yyyy-MM-dd},{Csv(row.App.Name)},{Csv(row.Category?.Name ?? "未分类")},{row.Duration.TotalSeconds:F3}\r\n");
-            await File.WriteAllTextAsync(picker.FileName, text.ToString(), new UTF8Encoding(true));
-            UsageDataStatus.Text = "已导出近 7 天使用时间。";
-        }
-        catch (Exception error) when (UsageService.IsStorageError(error)) { UsageDataStatus.Text = "无法导出使用时间。"; }
-    }
-
-    private static string Csv(string value)
-    {
-        var first = value.TrimStart();
-        if (first.Length > 0 && first[0] is '=' or '+' or '-' or '@')
-            value = "'" + value;
-        return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 
     private async void ClearUsageHistory(object sender, RoutedEventArgs e)

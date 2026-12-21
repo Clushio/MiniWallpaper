@@ -241,6 +241,19 @@ internal sealed class UsageService
             .ConfigureAwait(false);
     }
 
+    internal async Task<IReadOnlyList<UsageDayRow>> ReadExportAsync(ExportRange? selected, TimeZoneInfo zone)
+    {
+        if (selected is not null)
+            return (await ReadReportAsync(selected.Usage(zone))).Days;
+        var live = pending.Concat(timeline.Spans).ToArray();
+        var known = new Dictionary<string, UsageApp>(apps, StringComparer.Ordinal);
+        var aliases = new Dictionary<string, string>(reportKeys, StringComparer.Ordinal);
+        var groups = categories.ToArray();
+        var everything = new UsageRange(DateOnly.MinValue, 1, zone, DateTimeOffset.MaxValue, DateTimeOffset.MinValue);
+        var stored = await store.ReadSpansAsync(everything).ConfigureAwait(false);
+        return await Task.Run(() => DataExport.AllUsage(stored, live, known, groups, aliases, zone)).ConfigureAwait(false);
+    }
+
     internal async Task<DateTimeOffset?> ReadLastActiveAsync(UsageApp app)
     {
         if (app.Excluded)
@@ -331,6 +344,8 @@ internal sealed class UsageService
     }
 
     private void Interrupt() => timeline.Interrupt(Now());
+
+    internal Task FlushForBackupAsync() => FlushAsync();
 
     private async Task FlushAsync()
     {

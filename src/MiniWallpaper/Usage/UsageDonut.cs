@@ -8,7 +8,7 @@ namespace MiniWallpaper.Usage;
 public sealed class UsageDonut : FrameworkElement
 {
     private const double Thickness = 13;
-    private static readonly Brush Track = UsageChart.ChartBrush("#303744");
+    private static readonly Brush Track = UsageChart.ChartBrush("ChartTrackBrush");
     private static readonly DependencyProperty RevealProperty = DependencyProperty.Register(
         "Reveal", typeof(double), typeof(UsageDonut), new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsRender));
     private IReadOnlyList<UsageGroup> groups = [];

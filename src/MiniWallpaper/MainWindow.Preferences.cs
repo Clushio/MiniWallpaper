@@ -38,6 +38,8 @@ public partial class MainWindow
             SizeToContent = SizeToContent.Manual,
             InitialFocus = SettingsRecordNav,
         };
+        var bar = typeof(System.Windows.Controls.Primitives.ScrollBar);
+        popup.Resources[bar] = FindResource(bar);
         popup.Body.Margin = new Thickness(0, 3, 0, 0);
         popup.Body.Content = PreferencesPanel;
         popup.Closed += (_, _) =>
@@ -70,6 +72,8 @@ public partial class MainWindow
         SettingsWallpaper.Visibility = section == "Wallpaper" ? Visibility.Visible : Visibility.Collapsed;
         SettingsTodo.Visibility = section == "Todo" ? Visibility.Visible : Visibility.Collapsed;
         SettingsScroll.ScrollToTop();
+        if (section == "Data")
+            RefreshBackups();
         if (section == "Wallpaper")
         {
             ResetRenderingSample();
@@ -83,18 +87,48 @@ public partial class MainWindow
         ConfirmRemovalCheckBox.IsChecked = !settings.SkipRemovalConfirmation;
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
-        AnimationModeChoice.SelectedIndex = (int)InterfaceMotion.Mode;
+        AppearanceChoice.SelectedValue = settings.Appearance;
+        AnimationModeChoice.SelectedValue = InterfaceMotion.Mode;
         UpdateAnimationModeStatus();
         OpenLibraryFolderButton.IsEnabled = ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
         DefaultLibraryButton.IsEnabled = libraryReady && !libraryBusy
             && !WallpaperLibrary.IsSamePath(library.Root, WallpaperLibrary.DefaultPath);
     }
 
+    private void AppearanceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AppearanceChoice.SelectedValue is not AppearanceMode mode)
+        {
+            AppearanceChoice.SelectedValue = settings.Appearance;
+            return;
+        }
+        if (mode == settings.Appearance)
+            return;
+        ChangeSettings(settings with { Appearance = mode });
+        RefreshAppearance();
+    }
+
+    private void RefreshAppearance()
+    {
+        Appearance.Current.Apply(settings.Appearance);
+        if (mainWindowSource is { IsDisposed: false } source)
+            ApplyTitleBarTheme(source.Handle);
+    }
+
+    private static void ApplyTitleBarTheme(nint handle)
+    {
+        const uint useImmersiveDarkMode = 20;
+        int enabled = Appearance.Current.IsLight ? 0 : 1;
+        _ = NativeMethods.DwmSetWindowAttribute(handle, useImmersiveDarkMode, in enabled, sizeof(int));
+    }
+
     private void AnimationPreferenceChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ComboBox { SelectedIndex: >= 0 } choice || AnimationModeStatus is null)
+        if (AnimationModeChoice.SelectedValue is not InterfaceMotionMode mode)
+        {
+            AnimationModeChoice.SelectedValue = InterfaceMotion.Mode;
             return;
-        var mode = (InterfaceMotionMode)choice.SelectedIndex;
+        }
         if (mode == InterfaceMotion.Mode)
             return;
         InterfaceMotion.Mode = mode;

@@ -18,6 +18,7 @@ internal sealed record TodoOptions
     public int DefaultDuration { get; init; } = 30;
     public int GridInterval { get; init; } = 15;
     public DayOfWeek FirstDay { get; init; } = DayOfWeek.Monday;
+    public TodoSort Sort { get; init; }
     public bool ShowCompleted { get; init; }
 
     internal bool IsQuiet(DateTime local)
@@ -39,6 +40,7 @@ internal sealed record TodoOptions
             QuietEnd = quietValid ? QuietEnd : 8 * 60,
             QuickAddModifiers = keyValid ? QuickAddModifiers : 3,
             QuickAddKey = keyValid ? QuickAddKey : 0x4E,
+            Sort = Enum.IsDefined(Sort) ? Sort : TodoSort.Default,
             DefaultDuration = Durations.Contains(DefaultDuration) ? DefaultDuration : 30,
             GridInterval = Intervals.Contains(GridInterval) ? GridInterval : 15,
             FirstDay = Enum.IsDefined(FirstDay) ? FirstDay : DayOfWeek.Monday,
