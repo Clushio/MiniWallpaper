@@ -39,6 +39,16 @@ public abstract class HomePlot : FrameworkElement
     protected abstract string? Hover(Point? position);
     protected abstract void Invoke(Point p);
     protected Brush Resource(string key) => (Brush)FindResource(key);
+
+    // A single shape can carry its own opacity. Avoid compositing an intermediate
+    // surface per dot/cell on every scroll. Clone preserves the theme binding.
+    protected static Brush Translucent(Brush source, double opacity)
+    {
+        var brush = source.Clone();
+        brush.Opacity *= opacity;
+        if (brush.CanFreeze) brush.Freeze();
+        return brush;
+    }
     protected void Label(DrawingContext dc,string s, double x,double y,Brush color,double align=0)
     {
         var text=new FormattedText(s,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
@@ -53,6 +63,15 @@ public sealed class HomeYear : HomePlot
     private static readonly Brush[] Blue = new[]{"#435376","#5a74a9","#799fee","#97c0ff","#c2e2ff"}
         .Select(s => {var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString(s));b.Freeze();return (Brush)b;}).ToArray();
     private static readonly Brush Gold=new SolidColorBrush(Color.FromRgb(255,213,151));
+    private static readonly Brush Future = Translucent(Brushes.White, .16);
+    private readonly Dictionary<Brush, Brush> outsideRange = new();
+
+    private Brush Dim(Brush source)
+    {
+        if (!outsideRange.TryGetValue(source, out var dimmed))
+            outsideRange[source] = dimmed = Translucent(source, .41);
+        return dimmed;
+    }
     private static readonly DependencyProperty ProgressProperty = DependencyProperty.Register("Progress",typeof(double),typeof(HomeYear),
         new FrameworkPropertyMetadata(1d,FrameworkPropertyMetadataOptions.AffectsRender));
     private DateOnly today,first,selected;
@@ -140,13 +159,17 @@ public sealed class HomeYear : HomePlot
                 2=>UsageChart.ColorFor(data.Leading),_=>Blue[4] };
             double phase=all?(double)i/values.Length:(double)(i-end+days-1)/days;
             double scale=(!all&&!active)||future?1:Math.Clamp((f-.8*phase)*5,0,1);
-            double opacity=future?.16:days>1||selected!=today?active?1:.41:1;
-            dc.PushOpacity((.12+scale*.88)*opacity);
+            bool dim = !future && !active && (days > 1 || selected != today);
+            bool outlined = current || active || hover == i;
+            bool fading = scale < 1 || (outlined && (dim || future));
+            if (fading) dc.PushOpacity((.12 + scale * .88) * (future ? .16 : dim ? .41 : 1));
             bool empty=!future&&!current&&mode!=0&&fraction==0;
             double radius=r*(hover==i?1.45:.6+.4*scale);
-            dc.DrawEllipse(empty?null:current?Gold:future?Brushes.White:fill,empty?new Pen(Blue[3],1):null,center,radius,radius);
-            if(current||active||hover==i)dc.DrawEllipse(null,new Pen(current?Gold:Blue[4],1),center,r+1.75,r+1.75);
-            dc.Pop();
+            Brush color = empty ? Blue[3] : current ? Gold : future ? Brushes.White : fill;
+            if (!fading) color = future ? Future : dim ? Dim(color) : color;
+            dc.DrawEllipse(empty ? null : color, empty ? new Pen(color, 1) : null, center, radius, radius);
+            if(outlined)dc.DrawEllipse(null,new Pen(current?Gold:Blue[4],1),center,r+1.75,r+1.75);
+            if (fading) dc.Pop();
         }
         for(int m=1;m<=12;m++)Label(dc,m+"月",(m-.5)*ActualWidth/12,ActualHeight-15,Blue[4],.5);
     }
@@ -156,11 +179,40 @@ public sealed class HomeTracks : HomePlot
 {
     // Pointer movement should only redraw the selection outline, never the
     // underlying 30 x 96 cells, labels and totals.
+    private readonly DrawingVisual cells = new();
     private readonly DrawingVisual highlight = new();
-    public HomeTracks() => AddVisualChild(highlight);
-    protected override int VisualChildrenCount => 1;
-    protected override Visual GetVisualChild(int index) =>
-        index == 0 ? highlight : throw new ArgumentOutOfRangeException(nameof(index));
+    private bool active;
+
+    public HomeTracks()
+    {
+        AddVisualChild(cells);
+        AddVisualChild(highlight);
+    }
+    protected override int VisualChildrenCount => 2;
+    protected override Visual GetVisualChild(int index) => index switch
+    {
+        0 => cells,
+        1 => highlight,
+        _ => throw new ArgumentOutOfRangeException(nameof(index))
+    };
+
+    internal void SetActive(bool value)
+    {
+        active = value;
+        UpdateCache();
+    }
+
+    private void UpdateCache()
+    {
+        // Keep labels as native text and the hover outline independent. Only the
+        // multi-row grid is expensive enough to warrant a temporary GPU surface.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        if (active && rows > 1 && RenderCapability.Tier >= 0x20000 &&
+            ActualWidth * ActualHeight * dpi.DpiScaleX * dpi.DpiScaleY <= 1_500_000)
+            cells.CacheMode ??= new BitmapCache();
+        else
+            cells.CacheMode = null;
+    }
 
     private Rect Cell(int index) => new(Left + index % 96 * Step, index / 96 * RowHeight + 1,
         Math.Max(1, Step - Math.Clamp(Step * .17, 1, 3)), RowHeight - (rows > 1 ? 4 : 2));
@@ -257,9 +309,13 @@ public sealed class HomeTracks : HomePlot
     protected override void OnRender(DrawingContext dc)
     {
         if (hit >= 0) Highlight(hit);
+        UpdateCache();
+        using var grid = cells.RenderOpen();
         if(report is null||Step<=0)return;
         dc.DrawRectangle(Brushes.Transparent,null,new Rect(RenderSize));
         var text=Resource("SecondaryInkBrush");var idle=Resource("DividerBrush");
+        Brush? futureIdle = null;
+        var accent = Resource("AccentBrush");
         var now=DateTime.Now;
         for(int i=0;i<rows;i++)
         {
@@ -275,22 +331,20 @@ public sealed class HomeTracks : HomePlot
                 int index=i*96+slot;
                 var segment=report.Tracks[index];
                 var rect=Cell(index);
-                if(current&&slot*15>now.TimeOfDay.TotalMinutes)dc.PushOpacity(.42);
                 var color=average||segment==null?idle:UsageChart.ColorFor(segment.Category);
-                dc.DrawRoundedRectangle(color,null,rect,2,2);
+                if (current && slot * 15 > now.TimeOfDay.TotalMinutes)
+                    color = color == idle ? (futureIdle ??= Translucent(idle, .42)) : Translucent(color, .42);
+                grid.DrawRoundedRectangle(color,null,rect,2,2);
                 if(average && mean[slot] > 0)
                 {
-                    dc.PushOpacity(Math.Min(1,mean[slot]/15));
-                    dc.DrawRoundedRectangle(Resource("AccentBrush"),null,rect,2,2);
-                    dc.Pop();
+                    grid.DrawRoundedRectangle(Translucent(accent, Math.Min(1,mean[slot]/15)),null,rect,2,2);
                 }
-                if(current&&slot*15>now.TimeOfDay.TotalMinutes)dc.Pop();
             }
             if(current&&rows==1)
             {
                 double x=Left+Step*now.TimeOfDay.TotalMinutes/15;
-                dc.DrawLine(new Pen(Resource("InkBrush"),1.5),new Point(x,-2),new Point(x,RowHeight+2));
-                dc.DrawEllipse(Resource("InkBrush"),null,new Point(x,-2),3.5,3.5);
+                grid.DrawLine(new Pen(Resource("InkBrush"),1.5),new Point(x,-2),new Point(x,RowHeight+2));
+                grid.DrawEllipse(Resource("InkBrush"),null,new Point(x,-2),3.5,3.5);
             }
         }
         for(int i=0;i<=4;i++)Label(dc,$"{6*i:00}:00",Left+Step*i*24,Height-16,text,i/4d);
