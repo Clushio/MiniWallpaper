@@ -5,6 +5,7 @@ namespace MiniWallpaper.Usage;
 internal readonly record struct UsageRange(
     DateOnly FirstDay, int Days, TimeZoneInfo Zone, DateTimeOffset? Through = null, DateTimeOffset? From = null)
 {
+    internal bool IncludeTracks { get; init; }
     internal const int WeekDays = 7;
     internal const int MonthDays = 30;
 
@@ -61,6 +62,8 @@ internal sealed record UsageReport(
     UsageRange Range, TimeSpan Total, IReadOnlyList<UsageColumn> Columns,
     IReadOnlyList<UsageRank> Rankings, IReadOnlyList<UsageDayRow> Days)
 {
+    internal sealed record Quarter(TimeSpan Duration, UsageCategory? Category);
+    internal Quarter?[] Tracks { get; init; } = [];
     internal IReadOnlyList<UsageHourRow> Hours { get; init; } = [];
     internal IReadOnlyList<UsageGroup> Categories => Rankings.GroupBy(row => row.Category)
         .Select(group => new UsageGroup(group.Key, TimeSpan.FromTicks(group.Sum(row => row.Duration.Ticks))))
@@ -103,6 +106,9 @@ internal sealed record UsageReport(
         var byDate = range.Days > 1;
         var showHours = range.Days <= UsageRange.WeekDays;
         var chart = Enumerable.Range(0, byDate ? range.Days : 24).Select(_ => new Dictionary<string, long>()).ToArray();
+        // Only the home range needs quarter-hour resolution. Use the same
+        // clipped, deduplicated spans and local offset boundaries as the charts.
+        var tracks = range.IncludeTracks ? new Dictionary<string, long>?[range.Days * 96] : [];
         var hourBuckets = new Dictionary<(int Day, int Hour), Dictionary<string, long>>();
         var categoryMap = categories.ToDictionary(category => category.Id);
         var byApp = new Dictionary<string, long>();
@@ -117,14 +123,31 @@ internal sealed record UsageReport(
                 continue;
 
             byApp[app.Key] = byApp.GetValueOrDefault(app.Key) + (to - from).Ticks;
+            var cursor = from;
             foreach (var slice in UsageTimeline.SplitByLocalHour(span with { StartUtc = from, EndUtc = to }, range.Zone))
             {
                 var dayIndex = slice.Day.DayNumber - range.FirstDay.DayNumber;
+                var startOfSlice = cursor;
+                cursor += slice.Duration;
                 if (dayIndex < 0 || dayIndex >= range.Days)
                     continue;
                 var slot = chart[byDate ? dayIndex : slice.Hour];
                 var category = app.CategoryId ?? "";
                 slot[category] = slot.GetValueOrDefault(category) + slice.Duration.Ticks;
+                if (tracks.Length != 0)
+                {
+                    const long step = TimeSpan.TicksPerMinute * 15;
+                    long time = TimeZoneInfo.ConvertTime(startOfSlice, range.Zone).TimeOfDay.Ticks;
+                    long limit = time + slice.Duration.Ticks;
+                    while (time < limit)
+                    {
+                        var index = dayIndex * 96 + (int)(time / step);
+                        var bucket = tracks[index] ??= new();
+                        var endOfSlot = Math.Min(limit, time - time % step + step);
+                        bucket[category] = bucket.GetValueOrDefault(category) + endOfSlot - time;
+                        time = endOfSlot;
+                    }
+                }
                 if (showHours)
                 {
                     var coordinate = (dayIndex, slice.Hour);
@@ -158,6 +181,8 @@ internal sealed record UsageReport(
         }).OrderBy(row => row.Date).ThenByDescending(row => row.Duration).ToArray();
         return new(range, TimeSpan.FromTicks(byApp.Values.Sum()), columns, rankings, days)
         {
+            Tracks = tracks.Select(slot => slot is null ? null : new Quarter(
+                TimeSpan.FromTicks(slot.Values.Sum()), FindCategory(slot.MaxBy(x => x.Value).Key))).ToArray(),
             Hours = showHours ? Enumerable.Range(0, range.Days).Select(day => new UsageHourRow(range.FirstDay.AddDays(day),
                 Enumerable.Range(0, 24).Select(hour => hourBuckets.TryGetValue((day, hour), out var groups)
                     ? GroupsByCategory(groups) : Array.Empty<UsageGroup>()).ToArray())).ToArray() : [],

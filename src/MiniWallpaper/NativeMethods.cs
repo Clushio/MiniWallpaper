@@ -80,6 +80,13 @@ internal static partial class NativeMethods
 {
     private const string PlayerDll = "MiniWallpaper.Native.dll";
 
+    [LibraryImport("kernel32.dll", EntryPoint = "K32EmptyWorkingSet")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool EmptyWorkingSet(nint process);
+
+    [LibraryImport("kernel32.dll")]
+    internal static partial nint GetCurrentProcess();
+
     [LibraryImport(PlayerDll, EntryPoint = "MW_ReadThumbnail", StringMarshalling = StringMarshalling.Utf16)]
     internal static unsafe partial int ReadThumbnail(string path, byte* pixels, int limit, out ThumbnailInfo info);
 

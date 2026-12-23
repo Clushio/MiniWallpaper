@@ -49,11 +49,17 @@ public partial class MainWindow
     private void ConfigureUsageUi()
     {
         usageUiReady = true;
+        Activated += (_,_) => UpdateHomeMotion();
+        Deactivated += (_,_) => UpdateHomeMotion();
         appPage = AppPage.Home;
         ConfigureHomePage();
         ConfigureDetailDrawer();
         usage.Changed += UsageStateChanged;
-        usageRefresh.Tick += (_, _) => RequestUsageRefresh();
+        usageRefresh.Tick += (_, _) =>
+        {
+            if (appPage != AppPage.Home || usage.IsSampling || homeData is null)
+                RequestUsageRefresh();
+        };
         overviewClock.Tick += (_, _) => RefreshOverviewClock();
         IsVisibleChanged += (_, _) => UpdateUsageRefresh();
         StateChanged += (_, _) => UpdateUsageRefresh();
@@ -122,11 +128,18 @@ public partial class MainWindow
         UpdateUsageRefresh();
     }
 
+    private void UpdateHomeMotion()
+    {
+        if (!usageUiReady || closed) return;
+        HomePage.ConfigureScene(settings,IsVisible && WindowState != WindowState.Minimized && appPage == AppPage.Home,IsActive);
+    }
+
     private void UpdateUsageRefresh()
     {
         if (!usageUiReady || closed)
             return;
         var visible = IsVisible && WindowState != WindowState.Minimized;
+        UpdateHomeMotion();
         if (visible && appPage is AppPage.Home or AppPage.Usage or AppPage.Todo)
         {
             RefreshOverviewClock();
@@ -137,6 +150,7 @@ public partial class MainWindow
 
         if (visible && appPage is AppPage.Home or AppPage.Usage or AppPage.Categories)
         {
+            if(appPage!=AppPage.Home) usageRefresh.Interval=TimeSpan.FromSeconds(5);
             usageRefresh.Start();
             RequestUsageRefresh();
         }
@@ -148,6 +162,7 @@ public partial class MainWindow
     {
         if (closed)
             return;
+        if (usage.Busy) { yearRevision++; annualAsOf=default; }
         var preference = usage.Preferences.Recording;
         var action = usage.Error is not null ? "重试记录" : usage.PrivacyMode ? "退出隐私模式" : preference switch
         {
@@ -219,6 +234,7 @@ public partial class MainWindow
     {
         if (!usageUiReady || closed || usageClosing || appPage is not (AppPage.Home or AppPage.Usage or AppPage.Categories))
             return;
+        if (!IsVisible || WindowState == WindowState.Minimized) return;
         if (usageReading)
         {
             refreshUsageAgain = true;

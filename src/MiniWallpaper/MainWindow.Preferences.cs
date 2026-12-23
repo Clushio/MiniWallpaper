@@ -34,7 +34,7 @@ public partial class MainWindow
         var workArea = SystemParameters.WorkArea;
         var popup = new PopupWindow("设置", this, Math.Min(650, workArea.Width - 24))
         {
-            Height = Math.Min(510, workArea.Height - 24),
+            Height = Math.Min(650, workArea.Height - 24),
             SizeToContent = SizeToContent.Manual,
             InitialFocus = SettingsRecordNav,
         };
@@ -47,6 +47,7 @@ public partial class MainWindow
             popup.Body.Content = null;
             PreferencesPanel.Visibility = Visibility.Collapsed;
             settingsWindow = null;
+            ScenePreview.Configure(false,false);
             var active = appPage switch
             {
                 AppPage.Home => HomePageNav,
@@ -57,6 +58,8 @@ public partial class MainWindow
             };
             active.IsChecked = true;
         };
+        popup.Activated += (_,_) => RefreshSkyPreview();
+        popup.Deactivated += (_,_) => ScenePreview.Configure(false,false);
         settingsWindow = popup;
         popup.Show();
         UpdateRenderingInfo();
@@ -71,6 +74,8 @@ public partial class MainWindow
         SettingsStartup.Visibility = section == "Startup" ? Visibility.Visible : Visibility.Collapsed;
         SettingsWallpaper.Visibility = section == "Wallpaper" ? Visibility.Visible : Visibility.Collapsed;
         SettingsTodo.Visibility = section == "Todo" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsHome.Visibility = section == "Home" ? Visibility.Visible : Visibility.Collapsed;
+        RefreshSkyPreview();
         SettingsScroll.ScrollToTop();
         if (section == "Data")
             RefreshBackups();
@@ -88,6 +93,12 @@ public partial class MainWindow
         ReducedDesktopRenderingCheckBox.IsChecked = settings.ReducedDesktopRendering;
         PauseInFullscreenCheckBox.IsChecked = settings.PauseInFullscreen;
         AppearanceChoice.SelectedValue = settings.Appearance;
+        SeasonChoice.SelectedIndex = (int)settings.HomeSeason;
+        SkyTimeChoice.SelectedIndex = (int)settings.HomeTime;
+        HomeParticlesSwitch.IsChecked = settings.HomeParticles;
+        HomeParallaxSwitch.IsChecked = settings.HomeParallax;
+        HomeGlowSwitch.IsChecked = settings.HomeGlow;
+        HomeRevealSwitch.IsChecked = settings.HomeReveal;
         AnimationModeChoice.SelectedValue = InterfaceMotion.Mode;
         UpdateAnimationModeStatus();
         OpenLibraryFolderButton.IsEnabled = ChooseLibraryButton.IsEnabled = libraryReady && !libraryBusy;
@@ -126,7 +137,13 @@ public partial class MainWindow
     {
         if (AnimationModeChoice.SelectedValue is not InterfaceMotionMode mode)
         {
-            AnimationModeChoice.SelectedValue = InterfaceMotion.Mode;
+            SeasonChoice.SelectedIndex = (int)settings.HomeSeason;
+        SkyTimeChoice.SelectedIndex = (int)settings.HomeTime;
+        HomeParticlesSwitch.IsChecked = settings.HomeParticles;
+        HomeParallaxSwitch.IsChecked = settings.HomeParallax;
+        HomeGlowSwitch.IsChecked = settings.HomeGlow;
+        HomeRevealSwitch.IsChecked = settings.HomeReveal;
+        AnimationModeChoice.SelectedValue = InterfaceMotion.Mode;
             return;
         }
         if (mode == InterfaceMotion.Mode)
@@ -145,13 +162,51 @@ public partial class MainWindow
         UpdateAnimationModeStatus();
     }
 
-    private void UpdateAnimationModeStatus() => AnimationModeStatus.Text = InterfaceMotion.Mode switch
+    private void HomeEffectChanged(object sender, RoutedEventArgs e)
     {
-        InterfaceMotionMode.On => "MiniWallpaper 单独播放动画。",
-        InterfaceMotionMode.Off => "图表和数值直接显示结果。",
-        _ when InterfaceMotion.Enabled => "跟随 Windows 播放动画。",
-        _ => "Windows 动画已关闭，图表和数值直接显示结果。",
-    };
+        ChangeSettings(settings with
+        {
+            HomeParticles = HomeParticlesSwitch.IsChecked == true,
+            HomeParallax = HomeParallaxSwitch.IsChecked == true,
+            HomeGlow = HomeGlowSwitch.IsChecked == true,
+            HomeReveal = HomeRevealSwitch.IsChecked == true
+        });
+        UpdateHomeMotion();
+        RefreshSkyPreview();
+    }
+
+    private void SkyChoiceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (settingsWindow == null || SeasonChoice.SelectedIndex < 0 || SkyTimeChoice.SelectedIndex < 0) return;
+        ChangeSettings(settings with { HomeTime=(SkyTime)SkyTimeChoice.SelectedIndex, HomeSeason=(SkySeason)SeasonChoice.SelectedIndex });
+        UpdateHomeMotion();
+        RefreshSkyPreview();
+    }
+
+    private void RefreshSkyPreview()
+    {
+        bool open = settingsWindow?.IsActive == true && SettingsHome.Visibility == Visibility.Visible;
+        ScenePreview.Configure(open, settings.HomeGlow, settings.HomeParticles);
+        if (!open) return;
+        var (time,season,label) = HomeSky.Resolve(DateTime.Now, settings);
+        ScenePreview.Show(time,season);
+        SceneLabel.Text = label;
+        HomeMotionNote.Text = InterfaceMotion.Enabled ? "首页离开前台时暂停持续动效。选择固定景色不会改变时钟和使用记录。" :
+            "界面动画已关闭，可在「常规与启动」中开启。";
+    }
+
+    private void UpdateAnimationModeStatus()
+    {
+        HomeParticlesSwitch.IsEnabled = HomeParallaxSwitch.IsEnabled = HomeGlowSwitch.IsEnabled = HomeRevealSwitch.IsEnabled = InterfaceMotion.Mode != InterfaceMotionMode.Off;
+        UpdateHomeMotion();
+        AnimationModeStatus.Text = InterfaceMotion.Mode switch
+        {
+            InterfaceMotionMode.On => "MiniWallpaper 单独播放动画。",
+            InterfaceMotionMode.Off => "图表和数值直接显示结果。",
+            _ when InterfaceMotion.Enabled => "跟随 Windows 播放动画。",
+            _ => "Windows 动画已关闭，图表和数值直接显示结果。",
+        };
+    }
 
     private void RemovalPreferenceChanged(object sender, RoutedEventArgs e) =>
         ChangeSettings(settings with { SkipRemovalConfirmation = ConfirmRemovalCheckBox.IsChecked != true });

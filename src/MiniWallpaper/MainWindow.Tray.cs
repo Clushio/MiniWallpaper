@@ -3,6 +3,7 @@ using System.IO;
 using System.Security;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace MiniWallpaper;
 
@@ -20,6 +21,40 @@ public partial class MainWindow
     private bool trayRecording;
     private bool exitRequested;
     private bool closed;
+    private readonly DispatcherTimer backgroundIdle = new(DispatcherPriority.ApplicationIdle)
+    {
+        Interval = TimeSpan.FromSeconds(12)
+    };
+    private long nextReclaim;
+
+    private void TrackBackgroundIdle()
+    {
+        backgroundIdle.Tick += ReclaimAfterIdle;
+        IsVisibleChanged += (_, _) => UpdateBackgroundIdle();
+        StateChanged += (_, _) => UpdateBackgroundIdle();
+    }
+
+    private void UpdateBackgroundIdle()
+    {
+        backgroundIdle.Stop();
+        if (!closed && !usageClosing && IsLoaded && (!IsVisible || WindowState == WindowState.Minimized))
+            backgroundIdle.Start();
+    }
+
+    private void ReclaimAfterIdle(object? sender, EventArgs e)
+    {
+        backgroundIdle.Stop();
+        if (closed || usageClosing || DesktopRequested || previewPlayer.IsOpen ||
+            Environment.TickCount64 < nextReclaim ||
+            Application.Current.Windows.OfType<Window>().Any(w => w.IsVisible && w.WindowState != WindowState.Minimized))
+            return;
+
+        // WPF retains renderer allocations after Hide. Let Windows page out idle
+        // UI code/data once per long absence. Never poll, force a GC or trim a
+        // playing desktop. Frequent restores should keep their working set warm.
+        nextReclaim = Environment.TickCount64 + 120_000;
+        NativeMethods.EmptyWorkingSet(NativeMethods.GetCurrentProcess());
+    }
 
     internal void Launch(bool background)
     {

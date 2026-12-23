@@ -59,6 +59,11 @@ public partial class MainWindow
         overdueCount = todo.Items.Count(item => item.IsOverdue(DateTime.Now));
         PruneReminders();
         TodoPage.Present(todo.Items, today, todoError, todo.Labels);
+        if (appPage == AppPage.Home && IsVisible && WindowState != WindowState.Minimized)
+        {
+            UpdateYearTasks();
+            HomePage.Year.InvalidateVisual();
+        }
         HomePage.TodayTasks.Present(todo.On(today).ToArray(),
             todo.Items.Count(item => !item.Completed && item.Draft.Date is null), overdueCount, todoError);
         if (currentUsageReport is { } report && report.Range == UsagePeriod)

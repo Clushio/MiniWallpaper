@@ -5,6 +5,9 @@ using MiniWallpaper.Usage;
 
 namespace MiniWallpaper;
 
+internal enum SkySeason { Automatic, Spring, Summer, Autumn, Winter, Classic }
+internal enum SkyTime { Automatic, Dawn, Day, Dusk, Night }
+
 internal enum AppearanceMode { Dark, Light, System }
 
 internal sealed record WallpaperSettings
@@ -20,7 +23,13 @@ internal sealed record WallpaperSettings
     public bool PauseInFullscreen { get; init; } = true;
     public AppearanceMode Appearance { get; init; }
     public bool ReduceAnimations { get; init; }
-    public bool ForceAnimations { get; init; }
+    public bool ForceAnimations { get; init; } = true;
+    public SkySeason HomeSeason { get; init; }
+    public SkyTime HomeTime { get; init; }
+    public bool HomeParticles { get; init; } = true;
+    public bool HomeParallax { get; init; } = true;
+    public bool HomeGlow { get; init; } = true;
+    public bool HomeReveal { get; init; } = true;
     public BackupOptions Backup { get; init; } = new();
     public TodoOptions Todo { get; init; } = new();
 }
@@ -43,6 +52,8 @@ internal sealed class SettingsStore(string path)
 
             return saved with
             {
+                HomeSeason = Enum.IsDefined(saved.HomeSeason) ? saved.HomeSeason : SkySeason.Automatic,
+                HomeTime = Enum.IsDefined(saved.HomeTime) ? saved.HomeTime : SkyTime.Automatic,
                 Appearance = Enum.IsDefined(saved.Appearance) ? saved.Appearance : AppearanceMode.Dark,
                 Volume = Math.Clamp(saved.Volume, 0, 100),
                 Backup = (saved.Backup ?? new()).Validated(),
