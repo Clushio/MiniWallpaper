@@ -80,6 +80,7 @@ public partial class HomeView
         visibleHome=active;
         parallax=settings.HomeParallax&&InterfaceMotion.Enabled;
         preferences=settings;
+        Year.SetActive(active);
         Year.Animate=settings.HomeReveal;
         if (!settings.HomeReveal || !InterfaceMotion.Enabled) Year.Stop();
         if (!parallax && Sky.Active) Sky.Move(0,0);
