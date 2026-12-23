@@ -6,21 +6,14 @@
 #endif
 
 [Setup]
-#ifdef HomePreview
-AppId={{40D853DE-EFA1-4F8B-B82D-AADAF8C5707A}
-AppName=MiniWallpaper Home Preview
-DefaultDirName={localappdata}\Programs\MiniWallpaper Home Preview
-DefaultGroupName=MiniWallpaper Home Preview
-#else
 AppId={{9F28257D-D321-46B9-9C6A-52EA7F073ABE}
 AppName=MiniWallpaper
-DefaultDirName={localappdata}\Programs\MiniWallpaper
-DefaultGroupName=MiniWallpaper
-#endif
 AppVersion={#AppVersion}
 AppPublisher=Clushio
 AppPublisherURL=https://github.com/Clushio/MiniWallpaper
 AppSupportURL=https://github.com/Clushio/MiniWallpaper/issues
+DefaultDirName={localappdata}\Programs\MiniWallpaper
+DefaultGroupName=MiniWallpaper
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 MinVersion=10.0.19045
@@ -44,24 +37,16 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Icons]
-#ifdef HomePreview
-Name: "{group}\MiniWallpaper Home Preview"; Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\MiniWallpaper Home Preview"; Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-#else
 Name: "{group}\MiniWallpaper"; Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"; AppUserModelID: "Clushio.MiniWallpaper"; AppUserModelToastActivatorCLSID: "C0DBB415-1EB3-4A70-A560-B21BB1E88757"
 Name: "{userdesktop}\MiniWallpaper"; Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-#endif
 
 [Run]
 Filename: "{app}\MiniWallpaper.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,MiniWallpaper}"; Flags: postinstall skipifsilent nowait unchecked
 
-#ifndef HomePreview
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{C0DBB415-1EB3-4A70-A560-B21BB1E88757}\LocalServer32"; ValueType: string; ValueName: ""; ValueData: """{app}\MiniWallpaper.exe"" --toast-activated"
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Clushio.MiniWallpaper"; ValueType: string; ValueName: "DisplayName"; ValueData: "MiniWallpaper"
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Clushio.MiniWallpaper"; ValueType: string; ValueName: "CustomActivator"; ValueData: "{{C0DBB415-1EB3-4A70-A560-B21BB1E88757}"
-
-#endif
 
 [Code]
 const
