@@ -16,7 +16,6 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
-        HomeScroll.WheelMoved += UpdateSticky;
         Year.Pick += PickDay;
         Tracks.Selected += (day,hour) => { if (hour.HasValue) Detail?.Invoke(day,hour); else PickDay(day); };
         Tracks.Expand += () => TrackActionClicked(this,new RoutedEventArgs());

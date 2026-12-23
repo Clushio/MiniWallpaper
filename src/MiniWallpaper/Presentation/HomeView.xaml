@@ -6,7 +6,7 @@
     <UserControl.Resources>
         <views:UsageCountText x:Key="CountedUsage" />
     </UserControl.Resources>
-    <views:HomeScrollViewer x:Name="HomeScroll" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
+    <ScrollViewer x:Name="HomeScroll" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled" ScrollChanged="HomeScrolled" SizeChanged="HomeSized">
         <StackPanel x:Name="HomeContent" Margin="24,12,24,24">
             <TextBlock Text="首页" Style="{StaticResource DashboardHeading}" Margin="0,0,0,10"/>
@@ -191,5 +191,5 @@
                 <views:HomeTodos x:Name="TodayTasks" Grid.Row="1" Grid.Column="1"/>
             </Grid>
         </StackPanel>
-    </views:HomeScrollViewer>
+    </ScrollViewer>
 </UserControl>

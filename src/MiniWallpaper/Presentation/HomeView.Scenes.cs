@@ -71,7 +71,7 @@ public partial class HomeView
     private void UpdateSticky()
     {
         // The layout offset excludes the sticky transform itself.
-        double offset = HomeScroll.DisplayedOffset - VisualTreeHelper.GetOffset(Toolbar).Y - HomeContent.Margin.Top;
+        double offset = HomeScroll.VerticalOffset - VisualTreeHelper.GetOffset(Toolbar).Y - HomeContent.Margin.Top;
         Stick.Y = Math.Max(0, offset);
         Sky.SetObscured(offset >= 0);
     }
@@ -86,7 +86,7 @@ public partial class HomeView
         if (!parallax && Sky.Active) Sky.Move(0,0);
         Sky.Configure(active, focused && settings.HomeGlow, focused && settings.HomeParticles);
         Tracks.SetActive(active);
-        if(!active){HomeScroll.StopWheel();Year.Stop();FinishMotion();return;}
+        if(!active){Year.Stop();FinishMotion();return;}
         UpdateClock(DateTime.Now);
     }
     internal void UpdateClock(DateTime now)
@@ -107,7 +107,7 @@ public partial class HomeView
 
     private void FollowPointer(object sender,MouseEventArgs e)
     {
-        if(HomeScroll.Moving||!visibleHome||!parallax||Environment.TickCount64-lastMove<40)return;
+        if(!visibleHome||!parallax||Environment.TickCount64-lastMove<40)return;
         lastMove=Environment.TickCount64;
         var p=e.GetPosition(Hero);
         Sky.Move(p.X*2/Hero.ActualWidth-1,p.Y*2/Hero.ActualHeight-1);
@@ -134,7 +134,6 @@ public partial class HomeView
         shownDays=days;
         StepDate.Visibility=HistoricalDay==null?Visibility.Collapsed:Visibility.Visible;
         Composition.ClearSelection();
-        HomeScroll.StopWheel();
         HomeScroll.ScrollToTop();
         RangeChanged?.Invoke();
     }
