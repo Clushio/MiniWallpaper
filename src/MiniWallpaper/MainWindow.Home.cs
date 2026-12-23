@@ -2,18 +2,25 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using MiniWallpaper.Usage;
+using MiniWallpaper.Presentation;
 
 namespace MiniWallpaper;
 
 public partial class MainWindow
 {
-    private DateOnly? distributionDate;
+    private HomeYear.Day[] annualDays = [];
+    private DateOnly annualAsOf;
+    private int annualYear;
+    private readonly HashSet<int> loadedMonths = [];
+    private int requestedMonth;
+    private bool readingYear;
+    private int yearRevision;
     private HomeData? homeData;
     private enum HomeTransition { None, FirstVisit, Return, Range }
     private HomeTransition homeTransition = HomeTransition.FirstVisit;
 
     private sealed record HomeData(UsageReport Current, UsageReport Previous, UsageReport Week, UsageReport PreviousWeek,
-        UsageReport Day, DateOnly Today);
+        DateOnly Today);
 
     private sealed record HomeRank(UsageRow Application, double Fraction, double RelativeTime)
     {
@@ -32,6 +39,8 @@ public partial class MainWindow
         };
         HomePage.RecordingRequested += () => ToggleUsage(HomePage, new RoutedEventArgs());
         HomePage.ReportRequested += ShowWeeklyReport;
+        HomePage.Detail += ShowDateDetail;
+        HomePage.Year.History += RequestHistory;
         HomePage.ApplicationsSection.AllRequested += ShowAllHomeApplications;
         HomePage.Trend.PointInvoked += index =>
         {
@@ -40,12 +49,7 @@ public partial class MainWindow
             if (range.Days == 1)
                 ShowDateDetail(range.FirstDay, index);
             else
-                ShowDateDetail(range.FirstDay.AddDays(index));
-        };
-        HomePage.Distribution.PointInvoked += hour =>
-        {
-            if (homeData is { } data)
-                ShowDateDetail(data.Day.Range.FirstDay, hour);
+                HomePage.PickDay(range.FirstDay.AddDays(index));
         };
         HomePage.Composition.GroupInvoked += group => OpenHomeCategory(group);
         HomePage.CategoryRequested += item =>
@@ -63,11 +67,10 @@ public partial class MainWindow
         };
         HomePage.DistributionStepped += direction =>
         {
-            var requested = (distributionDate ?? Today).AddDays(direction);
+            var requested = (HomePage.HistoricalDay ?? Today).AddDays(direction);
             if (requested < EarliestPeriod || requested > Today)
                 return;
-            distributionDate = requested == Today ? null : requested;
-            RequestUsageRefresh();
+            HomePage.PickDay(requested);
         };
     }
 
@@ -75,50 +78,136 @@ public partial class MainWindow
     {
         if (usage.Busy)
             return;
+        // The longer windows can span many thousands of rows. The clock still
+        // advances every minute and manual navigation always refreshes immediately.
+        usageRefresh.Interval = TimeSpan.FromSeconds(HomePage.Days == 1 ? 15 : 60);
+        int revision=yearRevision;
         var now = DateTimeOffset.UtcNow;
         var zone = TimeZoneInfo.Local;
         var selectedDays = HomePage.Days;
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-        var date = distributionDate ?? today;
-        var selected = UsageRange.Current(selectedDays, now, zone) with { Through = now };
+        var date = HomePage.HistoricalDay ?? today;
+        var selected = HomePage.HistoricalDay.HasValue ? new UsageRange(date, 1, zone) :
+            UsageRange.Current(selectedDays, now, zone) with { Through = now };
         var week = UsageRange.WeekToDate(now, zone);
-        var previousWeek = week.Previous(7);
-        week = week with { Days = 7 };
-        var ranges = await usage.ReadReportsAsync(selected, selected.Previous(), week, previousWeek, new(date, 1, zone));
-        if (closed || appPage != AppPage.Home || HomePage.Days != selectedDays || date != (distributionDate ?? Today))
+        var ranges = await usage.ReadReportsAsync(selected with { IncludeTracks = true }, selected.Previous(),
+            week, week.Previous(7));
+        if (closed || appPage != AppPage.Home || !IsVisible || WindowState == WindowState.Minimized ||
+            HomePage.Days != selectedDays || date != (HomePage.HistoricalDay ?? Today))
             return;
-        homeData = new(ranges[0], ranges[1], ranges[2], ranges[3], ranges[4], today);
+        if (revision!=yearRevision) return;
+        homeData = new(ranges[0], ranges[1], ranges[2], ranges[3], today);
+        if (annualYear != date.Year || annualAsOf != today)
+        {
+            annualAsOf = today;
+            annualYear = date.Year;
+            loadedMonths.Clear();
+            requestedMonth=0;
+            yearRevision++;
+            annualDays = Enumerable.Repeat(new HomeYear.Day(TimeSpan.Zero,null,0,0), DateTime.IsLeapYear(annualYear)?366:365).ToArray();
+        }
+        CollectYear(ranges[0]);
+        CollectYear(ranges[2]);
+        UpdateYearTasks();
         PresentHome(homeData);
+        if (HomePage.Year.RequiresHistory) RequestHistory(0);
+    }
+
+    private void UpdateYearTasks()
+    {
+        if (annualDays.Length==0) return;
+        var tasks = todo.Items.Where(i=>i.SkippedAt is null && i.Draft.Date?.Year==annualYear).ToLookup(i=>i.Draft.Date!.Value.DayOfYear);
+        for (int i=0;i<annualDays.Length;i++)
+        {
+            var entries=tasks[i+1];
+            var old=annualDays[i];
+            int count=entries.Count(), done=entries.Count(t=>t.Completed);
+            if(old.Tasks!=count||old.Done!=done) annualDays[i]=old with {Tasks=count,Done=done};
+        }
+    }
+
+    private void CollectYear(UsageReport data)
+    {
+        foreach(var group in data.Days.Where(d=>d.Date.Year==annualYear).GroupBy(d=>d.Date))
+        {
+            var main=group.GroupBy(d=>d.Category).MaxBy(g=>g.Sum(d=>d.Duration.Ticks));
+            int i=group.Key.DayOfYear-1;
+            annualDays[i]=annualDays[i] with {Total=TimeSpan.FromTicks(group.Sum(d=>d.Duration.Ticks)),Leading=main?.Key};
+        }
+    }
+
+    // Keep only day summaries. Page through history once, never load a year of
+    // raw activity into memory or repeat historical queries on the live timer.
+    private void RequestHistory(int month)
+    {
+        if (annualAsOf == default || loadedMonths.Contains(month)) return;
+        if (loadedMonths.Count==(annualYear==annualAsOf.Year?annualAsOf.Month:12)) return;
+        if (month!=0) requestedMonth=month;
+        if (!readingYear) LoadYearAsync();
+    }
+
+    private async void LoadYearAsync()
+    {
+        int revision=yearRevision;
+        readingYear=true;
+        try
+        {
+            int last=annualYear==annualAsOf.Year?annualAsOf.Month:12;
+            bool Active() => !closed && IsVisible && WindowState!=WindowState.Minimized && appPage==AppPage.Home && revision==yearRevision;
+            while (Active())
+            {
+                int month = requestedMonth;
+                requestedMonth=0;
+                if (month==0 || loadedMonths.Contains(month))
+                {
+                    if (!HomePage.Year.RequiresHistory) break;
+                    month=last;
+                    while (month>0 && loadedMonths.Contains(month)) month--;
+                    if (month==0) break;
+                }
+                var range=UsageRange.CalendarMonth(new DateOnly(annualYear,month,1),TimeZoneInfo.Local);
+                var data=await usage.ReadReportAsync(range);
+                if(!Active())return;
+                CollectYear(data);
+                loadedMonths.Add(month);
+                HomePage.Year.RedrawHistory();
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            }
+        }
+        catch(Exception ex) when(UsageService.IsStorageError(ex))
+        {
+            HomePage.ReadError.Text="暂时无法读取年度记录。";
+            HomePage.ReadError.Visibility=Visibility.Visible;
+        }
+        finally
+        {
+            readingYear=false;
+            if (revision!=yearRevision && HomePage.Year.RequiresHistory && !closed) RequestHistory(0);
+        }
     }
 
     private void PresentHome(HomeData data)
     {
         var report = data.Current;
         var previous = data.Previous;
-        var topDay = MostActiveDay(report);
         HomePage.ReadError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         HomePage.PeriodLabel.Text = RangeLabel(report.Range);
-        var isToday = report.Range.Days == 1;
+        var isDay = report.Range.Days == 1;
         var leading = report.Categories.FirstOrDefault();
         var category = leading is null ? "—" : leading.Category?.Name ?? "未分类";
-        var categoryShare = leading is null ? null : $"{category} {Percent(leading.Duration, report.Total)}";
-        var peakHour = isToday && report.Total > TimeSpan.Zero
-            ? report.Columns.Select((column, hour) => (column.Ticks, Hour: hour)).MaxBy(column => column.Ticks).Hour
-            : (int?)null;
-        HomePage.SetMetrics(report.Total, isToday ? null : Average(report.Total, report.Range.Days), report.Rankings.Count,
-            progress => Compare(report.Total, previous.Total, previous.Total > TimeSpan.Zero, progress: progress));
-        HomePage.FirstMetricLabel.Text = isToday ? "活跃应用" : "日均活跃";
-        HomePage.SecondMetricLabel.Text = isToday ? "主要分类" : "最活跃日";
-        HomePage.ThirdMetricLabel.Text = isToday ? "高峰时段" : "记录天数";
-        HomePage.PeakDay.Text = isToday ? category : topDay is { } best ? $"{best.Day:M/d}" : "—";
-        HomePage.PeakDay.ToolTip = isToday ? categoryShare : topDay is { } peak ? UsageChart.FormatDuration(peak.Total) : null;
-        HomePage.RecordedDays.Text = isToday ? peakHour is int hour ? $"{hour:00}–{hour + 1:00}" : "—"
-            : $"{report.Days.Select(row => row.Date).Distinct().Count()} 天";
-        HomePage.Insights.Text = categoryShare is null ? "这段时间暂无分类记录" : $"主要分类 · {categoryShare}";
-        HomePage.Insights.Visibility = isToday ? Visibility.Collapsed : Visibility.Visible;
-        HomePage.WeeklyTotal.Text = CompactDuration(data.Week.Total);
-        HomePage.WeeklyChange.Text = Compare(data.Week.Total, data.PreviousWeek.Total,
-            data.PreviousWeek.Total > TimeSpan.Zero, "上周同期");
+        HomePage.SetMetrics(report.Total, isDay ? null : Average(report.Total, report.Range.Days), report.Rankings.Count,
+            progress => Compare(report.Total, previous.Total, previous.Total > TimeSpan.Zero,
+                isDay ? (HomePage.HistoricalDay.HasValue?"前一天":"昨日同期") : $"前 {report.Range.Days} 天同期", progress));
+        HomePage.PeakDay.Text = category;
+        HomePage.PeakDay.ToolTip = leading is null ? null : $"{category} {Percent(leading.Duration,report.Total)}";
+        long[] hours=new long[24];
+        for (int i=0;i<report.Tracks.Length;i++) hours[i%96/4]+=report.Tracks[i]?.Duration.Ticks??0;
+        int hour=Array.IndexOf(hours,hours.Max());
+        HomePage.RecordedDays.Text = report.Total==TimeSpan.Zero?"—":$"{hour:00}:00–{hour+1:00}:00";
+        HomePage.WeeklyTotal.Text = "本周 "+CompactDuration(data.Week.Total);
+        HomePage.Report.ToolTip = WeeklyOverviewText(data);
+        HomePage.ShowYear(data.Today, HomePage.HistoricalDay??data.Today,annualDays);
+        HomePage.ShowTracks(report);
 
         HomePage.TrendScope.Text = report.Range.Days == 1 ? "按小时" : "按天";
         HomePage.Trend.SetReport(report);
@@ -136,13 +225,6 @@ public partial class MainWindow
         if (!applications.TopApplications.Items.Cast<HomeRank>().SequenceEqual(rows))
             applications.TopApplications.ItemsSource = rows;
         applications.ApplicationsEmpty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var day = data.Day;
-        HomePage.DistributionDate.Text = $"{day.Range.FirstDay:M 月 d 日}";
-        HomePage.NextDay.IsEnabled = day.Range.FirstDay < data.Today;
-        HomePage.Distribution.SetReport(day);
-        var work = TimeSpan.FromTicks(day.Columns.Skip(9).Take(9).Sum(column => column.Ticks));
-        var night = TimeSpan.FromTicks(day.Columns.Take(6).Concat(day.Columns.Skip(22)).Sum(column => column.Ticks));
-        HomePage.DistributionSummary.Text = $"09:00–18:00  {CompactDuration(work)}　　22:00–06:00  {CompactDuration(night)}";
         if (homeTransition == HomeTransition.Range)
             HomePage.PlayRangeChange();
         else if (homeTransition is HomeTransition.FirstVisit or HomeTransition.Return)
@@ -171,69 +253,91 @@ public partial class MainWindow
         });
     }
 
-    private async void ShowWeeklyReport()
+    private void ShowWeeklyReport() => OpenHomeWeek(UsageRange.Monday(Today));
+
+    private async void OpenHomeWeek(DateOnly start)
     {
-        if (homeData is not { } data)
-            return;
-        await PresentDrawerAsync("本周使用报告", () =>
+        var today = Today;
+        var monday = UsageRange.Monday(today);
+        if (start > monday || start.AddDays(6)<EarliestPeriod) return;
+        bool current = start == monday;
+        var range = new UsageRange(start, 7, TimeZoneInfo.Local, current ? DateTimeOffset.UtcNow : null);
+        await PresentDrawerAsync("使用周报", async () =>
         {
+            var reports = await usage.ReadReportsAsync(range, range.Previous(7));
+            var week = reports[0];
+            var previous = reports[1];
             var panel = new StackPanel();
-            panel.Children.Add(DrawerNumber(UsageChart.FormatDuration(data.Week.Total)));
-            panel.Children.Add(DrawerNote($"{data.Week.Range.FirstDay:M/d} 至 {data.Today:M/d}"));
-            panel.Children.Add(DrawerNote(WeeklyOverviewText(data)));
-            var currentAverage = Average(data.Week.Total, data.PreviousWeek.Range.Days);
-            var previousAverage = Average(data.PreviousWeek.Total, data.PreviousWeek.Range.Days);
-            AddValueRow(panel, "本周日均", CompactDuration(currentAverage));
-            if (data.PreviousWeek.Total > TimeSpan.Zero)
+            var nav = new DockPanel { Margin = new(0,0,0,15) };
+            void Arrow(string label, string hint, bool enabled, int offset, Dock side)
             {
-                AddValueRow(panel, "上周同期日均", CompactDuration(previousAverage));
-                panel.Children.Add(DrawerNote($"日均 {Compare(currentAverage, previousAverage, true)}"));
+                var button = DrawerButton(label, () => OpenHomeWeek(start.AddDays(offset)));
+                button.Margin = new Thickness();
+                button.IsEnabled = enabled;
+                button.ToolTip = hint;
+                DockPanel.SetDock(button,side);
+                nav.Children.Add(button);
             }
-            var highlight = WeeklyHighlightText(data);
-            if (highlight.Length > 0)
-                panel.Children.Add(DrawerNote(highlight));
-            AddSection(panel, "本周分类");
-            AddGroupRows(panel, data.Week.Categories, data.Week.Total, group => ShowCategoryDetail(group.Category, data.Week.Range));
-            AddSection(panel, "本周应用");
-            AddRankRows(panel, data.Week.Rankings, data.Week.Total, data.Week.Range);
-            panel.Children.Add(DrawerButton("在使用时间中查看本周", () => OpenUsageDetails(data.Today, 7)));
-            return Task.FromResult(panel);
+            Arrow("‹","上一周",start>EarliestPeriod,-7,Dock.Left);
+            Arrow("›","下一周",!current,7,Dock.Right);
+            var title = current ? "本周" : start == monday.AddDays(-7) ? "上周" : $"{start.Year} 年";
+            nav.Children.Add(new TextBlock { Text=$"{title}　{start:M/d} – {start.AddDays(6):M/d}",
+                HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center, FontWeight=FontWeights.SemiBold });
+            panel.Children.Add(nav);
+            var header = new StackPanel();
+            header.Children.Add(DrawerNote(current ? $"截至今天 {DateTime.Now:HH:mm} · 活跃使用时长" : "全周 · 活跃使用时长"));
+            header.Children.Add(DrawerNumber(UsageChart.FormatDuration(week.Total)));
+            header.Children.Add(DrawerNote(Compare(week.Total,previous.Total,previous.Total>TimeSpan.Zero,current ? "上周同期" : "前一周")));
+            panel.Children.Add(new Border { Background=(Brush)FindResource("SelectedBrush"),
+                CornerRadius=new(12), Padding=new(16,10,16,14), Child=header });
+            var dates=Enumerable.Range(0,7).Select(i=>start.AddDays(i)).Where(d=>d<=today && d>=EarliestPeriod).ToArray();
+            var tasks=dates.Select(d=>todo.On(d).ToArray()).ToArray();
+            var stats=new System.Windows.Controls.Primitives.UniformGrid { Columns=3,Margin=new(4,10,4,0) };
+            void Stat(string name,string value)
+            {
+                var item=new StackPanel();
+                item.Children.Add(DrawerNote(name));
+                item.Children.Add(new TextBlock { Text=value,FontSize=15,FontWeight=FontWeights.SemiBold,
+                    Margin=new(0,4,0,0),TextTrimming=TextTrimming.CharacterEllipsis });
+                stats.Children.Add(item);
+            }
+            Stat("日均时长", CompactDuration(Average(week.Total,dates.Length)));
+            Stat("主要分类",week.Total==TimeSpan.Zero?"—":week.Categories.FirstOrDefault()?.Category?.Name??"未分类");
+            Stat("待办完成",$"{tasks.Sum(row=>row.Count(t=>t.Completed))} / {tasks.Sum(row=>row.Length)}");
+            panel.Children.Add(stats);
+            void Drill(DateOnly date)
+            {
+                if(date>today||date<EarliestPeriod)return;
+                UsageDrawer.Dismiss();
+                HomePage.PickDay(date);
+            }
+            AddSection(panel,"每日使用");
+            var chart=NewDrawerChart();
+            chart.SetReport(week);
+            chart.PointInvoked+=i=>Drill(start.AddDays(i));
+            panel.Children.Add(chart);
+            AddSection(panel,"分类占比");
+            panel.Children.Add(DrawerComposition(week.Categories,week.Total,g=>ShowCategoryDetail(g.Category,range)));
+            AddGroupRows(panel,week.Categories,week.Total,g=>ShowCategoryDetail(g.Category,range));
+            AddSection(panel,"常用软件");
+            AddRankRows(panel,week.Rankings,week.Total,range);
+            AddSection(panel,"每日待办");
+            for(int i=0;i<dates.Length;i++)
+            {
+                var date=dates[i];
+                var button=DrawerButton($"{date.ToString("M/d ddd", ClockCulture)}　　　　{tasks[i].Count(t=>t.Completed)} / {tasks[i].Length} 已完成　›",()=>Drill(date));
+                button.HorizontalAlignment=HorizontalAlignment.Stretch;
+                button.Margin=new Thickness(0,4,0,0);
+                panel.Children.Add(button);
+            }
+            panel.Children.Add(DrawerButton("在使用时间中查看",()=>OpenUsageDetails(dates[^1],7)));
+            return panel;
         });
     }
 
     private static string WeeklyOverviewText(HomeData data) =>
         $"本周累计 {CompactDuration(data.Week.Total)}，{Compare(data.Week.Total, data.PreviousWeek.Total, data.PreviousWeek.Total > TimeSpan.Zero, "上周同期")}。"
         + $"日均 {CompactDuration(Average(data.Week.Total, data.PreviousWeek.Range.Days))}。";
-
-    private static string WeeklyHighlightText(HomeData data)
-    {
-        var highlights = new List<string>();
-        if (MostActiveDay(data.Week) is { } best)
-            highlights.Add($"{best.Day:M 月 d 日}最活跃（{CompactDuration(best.Total)}）");
-        if (data.Week.Rankings.FirstOrDefault() is { } top)
-            highlights.Add($"{top.App.Name} 用时最长");
-        if (data.PreviousWeek.Total > TimeSpan.Zero)
-        {
-            var priorCategories = data.PreviousWeek.Categories.ToLookup(item => item.Category?.Id);
-            var category = data.Week.Categories.Select(item => (Name: item.Category?.Name ?? "未分类",
-                Delta: item.Duration - (priorCategories[item.Category?.Id].FirstOrDefault()?.Duration ?? TimeSpan.Zero)))
-                .OrderByDescending(item => item.Delta).FirstOrDefault();
-            if (category.Delta > TimeSpan.Zero)
-                highlights.Add($"{category.Name}类增幅最大（+{CompactDuration(category.Delta)}）");
-            var app = data.Week.Rankings.Concat(data.PreviousWeek.Rankings).DistinctBy(row => row.App.Key)
-                .Select(row => (row.App.Name, Delta: RankTime(data.Week, row.App.Key) - RankTime(data.PreviousWeek, row.App.Key)))
-                .OrderByDescending(item => item.Delta.Duration()).FirstOrDefault();
-            if (app.Delta != TimeSpan.Zero)
-                highlights.Add($"{app.Name} 变化最大（{ShortChange(app.Delta, TimeSpan.Zero, true)}）");
-        }
-        return string.Join("。", highlights) + (highlights.Count > 0 ? "。" : "");
-    }
-
-    private static (DateOnly Day, TimeSpan Total)? MostActiveDay(UsageReport report)
-    {
-        var day = report.Days.GroupBy(row => row.Date).OrderByDescending(group => group.Sum(row => row.Duration.Ticks)).FirstOrDefault();
-        return day is null ? null : (day.Key, TimeSpan.FromTicks(day.Sum(row => row.Duration.Ticks)));
-    }
 
     private static TimeSpan Average(TimeSpan duration, int days) => TimeSpan.FromTicks(duration.Ticks / days);
 

@@ -833,6 +833,12 @@
                                 <TextBlock Text="常规与启动" />
                             </StackPanel>
                         </RadioButton>
+                    <RadioButton GroupName="SettingsNavigation" Tag="Home" Style="{StaticResource UsageNav}" Click="ChangeSettingsSection" AutomationProperties.Name="首页效果">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle Width="15" Height="15" Margin="0,0,7,0" Fill="{StaticResource SecondaryInkBrush}" OpacityMask="{StaticResource Glyph.Home}" />
+                                <TextBlock Text="首页效果" />
+                            </StackPanel>
+                        </RadioButton>
                     <RadioButton GroupName="SettingsNavigation" Tag="Wallpaper" Style="{StaticResource UsageNav}" Click="ChangeSettingsSection" AutomationProperties.Name="壁纸播放">
                             <StackPanel Orientation="Horizontal">
                                 <Rectangle Width="15" Height="15" Margin="0,0,7,0" Fill="{StaticResource SecondaryInkBrush}" OpacityMask="{StaticResource Glyph.Wallpaper}" />
@@ -1015,6 +1021,53 @@
                                 <TextBlock x:Name="AnimationModeStatus" Style="{StaticResource SettingsHint}" />
                             </StackPanel>
                         </DockPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="SettingsHome" Visibility="Collapsed">
+                        <TextBlock Text="首页效果" Style="{StaticResource SettingsHeading}"/>
+                        <Grid Height="128" Margin="0,10,0,8">
+                            <views:HomeSky x:Name="ScenePreview"/>
+                            <TextBlock x:Name="SceneLabel" HorizontalAlignment="Right" Margin="0,0,15,0" VerticalAlignment="Center" FontSize="16" Foreground="White"/>
+                        </Grid>
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <ComboBox x:Name="SeasonChoice" DockPanel.Dock="Right" Width="135" Style="{StaticResource UsageCombo}" SelectionChanged="SkyChoiceChanged" AutomationProperties.Name="四季景色">
+                                <ComboBoxItem Content="跟随日期"/><ComboBoxItem Content="春 · 花开"/><ComboBoxItem Content="夏 · 青湖"/>
+                                <ComboBoxItem Content="秋 · 枫林"/><ComboBoxItem Content="冬 · 积雪"/><ComboBoxItem Content="原版山水"/>
+                            </ComboBox>
+                            <TextBlock Text="四季景色" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <ComboBox x:Name="SkyTimeChoice" DockPanel.Dock="Right" Width="135" Style="{StaticResource UsageCombo}" SelectionChanged="SkyChoiceChanged" AutomationProperties.Name="昼夜光影">
+                                <ComboBoxItem Content="跟随时间"/><ComboBoxItem Content="清晨"/><ComboBoxItem Content="白昼"/>
+                                <ComboBoxItem Content="黄昏"/><ComboBoxItem Content="深夜"/>
+                            </ComboBox>
+                            <TextBlock Text="昼夜光影" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="HomeParticlesSwitch" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}" Click="HomeEffectChanged" AutomationProperties.Name="季节动效"/>
+                            <TextBlock Text="季节动效" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="HomeParallaxSwitch" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}" Click="HomeEffectChanged" AutomationProperties.Name="鼠标视差"/>
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="鼠标视差" Style="{StaticResource SettingsLabel}"/>
+                                <TextBlock Text="指针移动时轻微移动前景和远山。" Style="{StaticResource SettingsHint}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="HomeGlowSwitch" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}" Click="HomeEffectChanged" AutomationProperties.Name="光晕呼吸"/>
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="光晕呼吸" Style="{StaticResource SettingsLabel}"/>
+                                <TextBlock Text="首页在前台时，日月光晕缓慢变化。" Style="{StaticResource SettingsHint}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource SettingsRow}">
+                            <CheckBox x:Name="HomeRevealSwitch" DockPanel.Dock="Right" Style="{StaticResource SettingsSwitch}" Click="HomeEffectChanged" AutomationProperties.Name="点阵动效"/>
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="点阵动效" Style="{StaticResource SettingsLabel}"/>
+                                <TextBlock Text="进入首页和切换统计周期时依次点亮日期。" Style="{StaticResource SettingsHint}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock x:Name="HomeMotionNote" Style="{StaticResource SettingsHint}" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel x:Name="SettingsWallpaper" Visibility="Collapsed">
                         <TextBlock Text="壁纸播放" Style="{StaticResource SettingsHeading}" />

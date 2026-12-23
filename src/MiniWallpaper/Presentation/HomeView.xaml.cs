@@ -16,6 +16,9 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
+        Year.Pick += PickDay;
+        Tracks.Selected += (day,hour) => { if (hour.HasValue) Detail?.Invoke(day,hour); else PickDay(day); };
+        Tracks.Expand += () => TrackActionClicked(this,new RoutedEventArgs());
         Composition.FocusGroupChanged += group =>
         {
             focusedGroup = group;
@@ -39,7 +42,7 @@ public partial class HomeView : UserControl
     {
         if (!e.WidthChanged)
             return;
-        var stacked = e.NewSize.Width < 320;
+        var stacked = e.NewSize.Width < 284;
         Grid.SetColumnSpan(Ring, stacked ? 2 : 1);
         Grid.SetColumnSpan(CategoryLegend, stacked ? 2 : 1);
         Grid.SetColumn(CategoryLegend, stacked ? 0 : 1);
@@ -47,25 +50,12 @@ public partial class HomeView : UserControl
         CategoryLegend.Margin = stacked ? new Thickness(0, 4, 0, 0) : new Thickness(10, 0, 0, 0);
     }
 
-    private void ArrangeModules(object sender, SizeChangedEventArgs e)
-    {
-        if (!e.WidthChanged)
-            return;
-        var wide = e.NewSize.Width >= 740;
-        ModuleGutter.Width = new(wide ? 12 : 0);
-        TodoColumn.Width = wide ? new(1, GridUnitType.Star) : new(0);
-        Grid.SetColumn(TodayTasks, wide ? 2 : 0);
-        Grid.SetRow(TodayTasks, wide ? 0 : 1);
-        TodayTasks.Margin = wide ? new Thickness(0) : new Thickness(0, 12, 0, 0);
-    }
-
     private void SelectRange(object sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { Tag: string tag } || !int.TryParse(tag, out var days) || days == shownDays)
+        if (sender is not RadioButton { Tag: string tag } || !int.TryParse(tag, out var days) || (days == shownDays && HistoricalDay is null))
             return;
-        shownDays = days;
-        Composition.ClearSelection();
-        RangeChanged?.Invoke();
+        HistoricalDay=null;
+        ChangeRange(days);
     }
 
     internal void SetMetrics(TimeSpan duration, TimeSpan? dailyAverage, int appCount, Func<double, string> change)
@@ -85,7 +75,7 @@ public partial class HomeView : UserControl
         BeginAnimation(AnimationProgressProperty, InterfaceMotion.Reveal(0, firstVisit ? 950 : 780));
         AnimateSection(SummarySection, firstVisit ? 440 : 250, 0, firstVisit ? 8 : 4);
         AnimateSection(ChartsSection, firstVisit ? 440 : 250, firstVisit ? 55 : 20, firstVisit ? 8 : 4);
-        AnimateSection(ModulesSection, firstVisit ? 440 : 250, firstVisit ? 110 : 40, firstVisit ? 8 : 4);
+        if (!firstVisit) Year.Replay();
     }
 
     internal void PlayRangeChange()
@@ -95,14 +85,14 @@ public partial class HomeView : UserControl
             return;
         BeginAnimation(RangeRevealProperty, InterfaceMotion.Reveal(.35, 480));
         AnimateSection(SummarySection, 170, 0, 0);
-        AnimateSection(ModulesSection, 200, 0, 0);
+
     }
 
     internal void FinishMotion()
     {
         BeginAnimation(AnimationProgressProperty, null);
         BeginAnimation(RangeRevealProperty, null);
-        foreach (var section in new FrameworkElement[] { SummarySection, ChartsSection, ModulesSection })
+        foreach (var section in new FrameworkElement[] { SummarySection, ChartsSection })
         {
             section.BeginAnimation(OpacityProperty, null);
             section.RenderTransform = Transform.Identity;
@@ -121,7 +111,7 @@ public partial class HomeView : UserControl
     {
         var view = (HomeView)sender;
         view.UpdateChartReveal();
-        view.Distribution.Reveal = view.AnimationProgress;
+
         view.RenderMetrics();
     }
 
@@ -140,6 +130,9 @@ public partial class HomeView : UserControl
     {
         var progress = AnimationProgress;
         Total.Text = UsageChart.FormatDuration(UsageCountText.Scale(total, progress));
+        Metrics.Columns=average.HasValue?4:3;
+        Metrics.Children[0].Visibility=average.HasValue?Visibility.Visible:Visibility.Collapsed;
+        ActiveCount.Text=$"{(int)Math.Round(activeApps * progress)} 个";
         DailyAverage.Text = average is { } mean
             ? UsageChart.FormatCompactDuration(UsageCountText.Scale(mean, progress))
             : $"{(int)Math.Round(activeApps * progress)} 个";
