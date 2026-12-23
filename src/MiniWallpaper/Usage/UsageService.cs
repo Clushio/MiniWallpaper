@@ -335,8 +335,17 @@ internal sealed partial class UsageService
                 if (!originals.ContainsKey(original.Key))
                 {
                     originals.Add(original.Key, original);
-                    RebuildFamilies();
-                    key = ResolveKey(original);
+                    if (key == original.Key && !apps.ContainsKey(key))
+                    {
+                        // A new independent app does not invalidate the rest of the catalog.
+                        apps[key] = UsageAppIdentity.Normalize(original);
+                        reportKeys[key] = key;
+                    }
+                    else
+                    {
+                        RebuildFamilies();
+                        key = ResolveKey(original);
+                    }
                 }
                 if (source.ActualImagePath is { } actual)
                 {
@@ -346,7 +355,12 @@ internal sealed partial class UsageService
                         QueueRecognition(original.Key, actual, source.ForegroundProcess);
                     }
                     else if (UsageAppIdentity.KeyFor(original.Key) == key && source.ForegroundImagePath is { } path)
+                    {
                         AppUsed?.Invoke(key, path);
+                        // Weixin and versioned MobaXterm executables are also valid main
+                        // programs when matching a previously unknown helper.
+                        if (path == actual) QueueRecognition(key, actual, source.ForegroundProcess);
+                    }
                 }
             }
         }

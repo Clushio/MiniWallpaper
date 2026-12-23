@@ -51,7 +51,7 @@ internal sealed record AppProfile(string Key, string Image, string? Product, str
                 return null;
             return new(key, path, FileVersionInfo.GetVersionInfo(path).ProductName?.Trim(), ParentImage(pid, path));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or System.Security.SecurityException)
         { return null; }
     }
 
@@ -66,7 +66,7 @@ internal sealed record AppProfile(string Key, string Image, string? Product, str
 #pragma warning restore SYSLIB0057
             return certificate.GetCertHashString(HashAlgorithmName.SHA256);
         }
-        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
         { return null; }
     }
 

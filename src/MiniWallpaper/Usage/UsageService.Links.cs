@@ -9,7 +9,7 @@ internal sealed partial class UsageService
     private readonly Queue<(string Key, string Image, uint Pid)> inspections = new();
     private bool inspecting;
 
-    private string ResolveKey(UsageApp app)
+    internal string ResolveKey(UsageApp app)
     {
         if (reportKeys.TryGetValue(app.Key, out var key)) return key;
         var normalized = UsageAppIdentity.Normalize(app).Key;
@@ -39,13 +39,17 @@ internal sealed partial class UsageService
             originals[member.Key] = update(originals.GetValueOrDefault(member.Key) ?? member);
     }
 
-    private async void QueueRecognition(string key, string path, uint pid)
+    private void QueueRecognition(string key, string path, uint pid)
     {
         if (string.Equals(observed.GetValueOrDefault(key), path, StringComparison.OrdinalIgnoreCase)) return;
         if (observed.Count >= 256) observed.Clear();
         observed[key] = path;
         inspections.Enqueue((key, path, pid));
-        if (inspecting) return;
+        if (!inspecting) InspectQueuedApps();
+    }
+
+    private async void InspectQueuedApps()
+    {
         inspecting = true;
         try
         {
