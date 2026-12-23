@@ -9,7 +9,7 @@ namespace MiniWallpaper.Presentation;
 public partial class HomeView
 {
     internal event Action<DateOnly,int?>? Detail;
-    private bool expanded, parallax, visibleHome, glow, particles;
+    private bool expanded, parallax, visibleHome;
     private WallpaperSettings preferences = new();
     private UsageReport? current;
     private DateOnly today;
@@ -45,25 +45,45 @@ public partial class HomeView
 
     private void HomeScrolled(object sender,ScrollChangedEventArgs e)
     {
-        if(e.OriginalSource==HomeScroll)UpdateSticky();
+        if (e.OriginalSource != HomeScroll) return;
+        if (e.VerticalChange != 0)
+        {
+            Year.Scrolling();
+            Tracks.Scrolling();
+        }
+        UpdateSticky();
     }
+
+    private void CategoryWheel(object sender, MouseWheelEventArgs e)
+    {
+        // A nested ScrollViewer consumes the wheel even when it cannot move.
+        // Forward only the ticks that would cross the legend's boundary.
+        var legend = (ScrollViewer)sender;
+        if (e.Delta == 0 || (e.Delta > 0 ? legend.VerticalOffset > 0 : legend.VerticalOffset < legend.ScrollableHeight))
+            return;
+        e.Handled = true;
+        HomeScroll.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+        {
+            RoutedEvent = Mouse.MouseWheelEvent
+        });
+    }
+
     private void UpdateSticky()
     {
-        double offset=HomeScroll.VerticalOffset-Toolbar.TranslatePoint(new Point(),HomeContent).Y-HomeContent.Margin.Top+Stick.Y;
-        Stick.Y=Math.Max(0,offset);
-        Sky.Configure(visibleHome,glow&&offset<0,particles&&offset<0);
+        // The layout offset excludes the sticky transform itself.
+        double offset = HomeScroll.VerticalOffset - VisualTreeHelper.GetOffset(Toolbar).Y - HomeContent.Margin.Top;
+        Stick.Y = Math.Max(0, offset);
+        Sky.SetObscured(offset >= 0);
     }
     internal void ConfigureScene(WallpaperSettings settings,bool active,bool focused)
     {
         visibleHome=active;
-        glow=focused&&settings.HomeGlow;
         parallax=settings.HomeParallax&&InterfaceMotion.Enabled;
         preferences=settings;
-        particles=focused&&settings.HomeParticles;
         Year.Animate=settings.HomeReveal;
         if (!settings.HomeReveal || !InterfaceMotion.Enabled) Year.Stop();
         if (!parallax && Sky.Active) Sky.Move(0,0);
-        Sky.Configure(active,glow&&Stick.Y==0,particles&&Stick.Y==0);
+        Sky.Configure(active, focused && settings.HomeGlow, focused && settings.HomeParticles);
         if(!active){Year.Stop();FinishMotion();return;}
         UpdateClock(DateTime.Now);
     }

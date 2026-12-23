@@ -154,7 +154,8 @@
                                 </StackPanel>
                             </Grid>
                             <Grid x:Name="CategoryLegend" Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
-                              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="178">
+                              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="178"
+                                            PreviewMouseWheel="CategoryWheel">
                                 <ItemsControl x:Name="CategoryRows">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

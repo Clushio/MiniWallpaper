@@ -10,6 +10,15 @@ namespace MiniWallpaper.Presentation;
 
 public abstract class HomePlot : FrameworkElement
 {
+    private long resumeHover;
+    internal void Scrolling()
+    {
+        resumeHover = Environment.TickCount64 + 120;
+        if (!tip.IsOpen) return;
+        tip.IsOpen = false;
+        Hover(null);
+    }
+
     protected readonly ToolTip tip = new() { Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse, IsHitTestVisible = false };
     protected HomePlot()
     {
@@ -17,9 +26,10 @@ public abstract class HomePlot : FrameworkElement
         Cursor = Cursors.Hand;
         IsVisibleChanged += (_,_) => tip.IsOpen = false;
         MouseLeave += (_,_) => { tip.IsOpen=false; Hover(null); };
-        PreviewMouseWheel += (_,_) => tip.IsOpen=false;
         MouseMove += (_,e) =>
         {
+            // Scrolling under a stationary pointer can synthesize mouse moves.
+            if (Environment.TickCount64 < resumeHover) return;
             var s=Hover(e.GetPosition(this));
             tip.Content=s;
             tip.IsOpen=s is not null;
@@ -144,6 +154,29 @@ public sealed class HomeYear : HomePlot
 
 public sealed class HomeTracks : HomePlot
 {
+    // Pointer movement should only redraw the selection outline, never the
+    // underlying 30 x 96 cells, labels and totals.
+    private readonly DrawingVisual highlight = new();
+    public HomeTracks() => AddVisualChild(highlight);
+    protected override int VisualChildrenCount => 1;
+    protected override Visual GetVisualChild(int index) =>
+        index == 0 ? highlight : throw new ArgumentOutOfRangeException(nameof(index));
+
+    private Rect Cell(int index) => new(Left + index % 96 * Step, index / 96 * RowHeight + 1,
+        Math.Max(1, Step - Math.Clamp(Step * .17, 1, 3)), RowHeight - (rows > 1 ? 4 : 2));
+
+    private void Highlight(int index)
+    {
+        hit = index;
+        using var dc = highlight.RenderOpen();
+        if (index < 0 || index >= rows * 96 || report is null || Step <= 0) return;
+        var now = DateTime.Now;
+        bool future = !average && report.Range.FirstDay.AddDays(index / 96) == DateOnly.FromDateTime(now)
+            && index % 96 * 15 > now.TimeOfDay.TotalMinutes;
+        if (future) dc.PushOpacity(.42);
+        dc.DrawRoundedRectangle(null, new Pen(Resource("InkBrush"), 1), Cell(index), 2, 2);
+        if (future) dc.Pop();
+    }
     private UsageReport? report;
     private bool average;
     private int rows;
@@ -157,6 +190,12 @@ public sealed class HomeTracks : HomePlot
     private string[] totals=[];
     internal void Set(UsageReport data,bool expanded)
     {
+        if (report?.Range.FirstDay != data.Range.FirstDay || report.Range.Days != data.Range.Days
+            || average != (data.Range.Days == 30 && !expanded))
+        {
+            tip.IsOpen = false;
+            Highlight(-1);
+        }
         report=data;
         average=data.Range.Days==30&&!expanded;
         rows=average?1:data.Range.Days;
@@ -178,13 +217,13 @@ public sealed class HomeTracks : HomePlot
     }
     private int At(Point p)
     {
-        if(Step<=0||p.Y>=rows*RowHeight)return -1;
+        if(Step<=0||p.Y<0||p.Y>=rows*RowHeight)return -1;
         return (int)(p.Y/RowHeight)*96+Math.Clamp((int)((p.X-Left)/Step),0,95);
     }
     protected override string? Hover(Point? p)
     {
         int slot=p is Point point?At(point):-1;
-        if(hit!=slot){hit=slot;InvalidateVisual();}
+        if(hit!=slot) Highlight(slot);
         if(slot<0||report is null)return null;
         var k=slot%96;
         var time=$"{k/4:00}:{k%4*15:00} – {(k+1)/4:00}:{(k+1)%4*15:00}";
@@ -211,12 +250,13 @@ public sealed class HomeTracks : HomePlot
         }
         if(e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
         {
-            hit=Math.Clamp(Math.Max(0,hit)+(e.Key switch {Key.Left=>-1,Key.Right=>1,Key.Up=>-96,_=>96}),0,Math.Max(0,rows*96-1));
-            InvalidateVisual();e.Handled=true;
+            Highlight(Math.Clamp(Math.Max(0,hit)+(e.Key switch {Key.Left=>-1,Key.Right=>1,Key.Up=>-96,_=>96}),0,Math.Max(0,rows*96-1)));
+            e.Handled=true;
         }
     }
     protected override void OnRender(DrawingContext dc)
     {
+        if (hit >= 0) Highlight(hit);
         if(report is null||Step<=0)return;
         dc.DrawRectangle(Brushes.Transparent,null,new Rect(RenderSize));
         var text=Resource("SecondaryInkBrush");var idle=Resource("DividerBrush");
@@ -234,17 +274,16 @@ public sealed class HomeTracks : HomePlot
             {
                 int index=i*96+slot;
                 var segment=report.Tracks[index];
-                var rect=new Rect(Left+slot*Step,i*RowHeight+1,Math.Max(1,Step-Math.Clamp(Step*.17,1,3)),RowHeight-(rows>1?4:2));
+                var rect=Cell(index);
                 if(current&&slot*15>now.TimeOfDay.TotalMinutes)dc.PushOpacity(.42);
                 var color=average||segment==null?idle:UsageChart.ColorFor(segment.Category);
                 dc.DrawRoundedRectangle(color,null,rect,2,2);
-                if(average)
+                if(average && mean[slot] > 0)
                 {
                     dc.PushOpacity(Math.Min(1,mean[slot]/15));
                     dc.DrawRoundedRectangle(Resource("AccentBrush"),null,rect,2,2);
                     dc.Pop();
                 }
-                if(index==hit)dc.DrawRoundedRectangle(null,new Pen(Resource("InkBrush"),1),rect,2,2);
                 if(current&&slot*15>now.TimeOfDay.TotalMinutes)dc.Pop();
             }
             if(current&&rows==1)

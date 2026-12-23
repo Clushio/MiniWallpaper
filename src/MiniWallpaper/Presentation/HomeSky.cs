@@ -51,6 +51,16 @@ public sealed partial class HomeSky : Grid
     }
 
     internal bool Active { get; private set; }
+    private bool obscured;
+    internal void SetObscured(bool value)
+    {
+        if (obscured == value) return;
+        obscured = value;
+        // Retain particle shapes as the banner crosses the top edge. Deactivation
+        // still releases them, along with all six scene layers.
+        ScheduleFrames();
+    }
+
     private bool glow;
     internal void Configure(bool active, bool breathe, bool particles = false)
     {
@@ -66,7 +76,11 @@ public sealed partial class HomeSky : Grid
         {
             resize.Stop();
             minute = -1;
-            foreach (var image in layers) image.Source = null;
+            foreach (var image in layers)
+            {
+                image.Source = null;
+                image.CacheMode = null;
+            }
         }
     }
 
@@ -86,7 +100,7 @@ public sealed partial class HomeSky : Grid
 
     private void ScheduleFrames()
     {
-        if (!Active || !InterfaceMotion.Enabled || (!moving && weather.Children.Count == 0 && !Sliding))
+        if (!Active || obscured || !InterfaceMotion.Enabled || (!moving && weather.Children.Count == 0 && !Sliding))
         {
             frames.Stop();
             return;
@@ -154,6 +168,16 @@ public sealed partial class HomeSky : Grid
     {
         if (!Active || minute < 0 || ActualWidth < 2 || ActualHeight < 2) return;
         double w = ActualWidth+18, h = ActualHeight+18, t = minute/60d, lake = h*.747;
+        // Scrolling, snow and parallax move the landscape without changing its
+        // geometry. Cache only the three dense layers, at native resolution.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        bool cacheLandscape = RenderCapability.Tier >= 0x20000 &&
+            w * h * dpi.DpiScaleX * dpi.DpiScaleY <= 1_000_000;
+        for (int i = 2; i <= 4; i++)
+        {
+            if (cacheLandscape) layers[i].CacheMode ??= new BitmapCache();
+            else layers[i].CacheMode = null;
+        }
         var bounds = new Rect(0,0,w,h);
         var r = new Random(423);
         double Next() => r.NextDouble();
