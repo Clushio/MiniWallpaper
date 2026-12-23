@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 
 namespace MiniWallpaper.Usage;
 
-internal sealed class UsageService
+internal sealed partial class UsageService
 {
     private static readonly TimeSpan SaveInterval = TimeSpan.FromSeconds(30);
     private readonly UsageStore store;
@@ -70,16 +70,9 @@ internal sealed class UsageService
         var catalog = await store.LoadAsync();
         Preferences = catalog.Preferences;
         categories.AddRange(catalog.Categories);
-        foreach (var family in UsageAppIdentity.Group(catalog.Apps))
-        {
-            var key = family.App.Key;
-            apps[key] = family.App;
-            if (family.Aliases.Length == 0)
-                continue;
-            appAliases[key] = family.Aliases;
-            foreach (var alias in family.Aliases)
-                reportKeys[alias.Key] = key;
-        }
+        foreach (var app in catalog.Apps) originals[app.Key] = app;
+        foreach (var link in catalog.Links) links[link.Source] = link;
+        RebuildFamilies();
         locked = WindowsUsageSource.IsSessionLocked();
         initialized = true;
     }
@@ -139,8 +132,10 @@ internal sealed class UsageService
     {
         sampler.Stop();
         Interrupt();
+        app = apps.GetValueOrDefault(ResolveKey(app)) ?? app;
         await store.SaveAppExclusionAsync(StoredFamily(app), excluded);
-        apps[app.Key] = (apps.GetValueOrDefault(app.Key) ?? app) with { Excluded = excluded };
+        UpdateOriginals(app, item => item with { Excluded = excluded });
+        RebuildFamilies();
     });
 
     internal Task SaveCategoryAsync(UsageCategory category) => ChangeAsync(async () =>
@@ -155,26 +150,26 @@ internal sealed class UsageService
 
     internal Task DeleteCategoryAsync(string id) => ChangeAsync(async () =>
     {
-        var affected = apps.Values.Where(app => app.CategoryId == id).ToArray();
-        var aliases = affected.SelectMany(app => appAliases.GetValueOrDefault(app.Key) ?? [])
-            .Select(app => app.Key).ToArray();
-        await store.DeleteCategoryAsync(id, aliases);
+        await store.DeleteCategoryAsync(id);
         categories.RemoveAll(category => category.Id == id);
-        foreach (var app in affected)
-            apps[app.Key] = (apps.GetValueOrDefault(app.Key) ?? app) with { CategoryId = null };
+        foreach (var original in originals.Values.Where(a => a.CategoryId == id).ToArray())
+            originals[original.Key] = original with { CategoryId = null };
+        RebuildFamilies();
     });
 
     internal Task AssignCategoryAsync(UsageApp[] selected, string? categoryId) => ChangeAsync(async () =>
     {
         await store.AssignCategoryAsync(selected.SelectMany(StoredFamily).ToArray(), categoryId);
         foreach (var app in selected)
-            apps[app.Key] = (apps.GetValueOrDefault(app.Key) ?? app) with { CategoryId = categoryId };
+            UpdateOriginals(app, item => item with { CategoryId = categoryId });
+        RebuildFamilies();
     });
 
     internal Task SetAppIdleAsync(UsageApp app, int? idleMinutes) => ChangeAsync(async () =>
     {
         await store.SaveAppIdleAsync(StoredFamily(app), idleMinutes);
-        apps[app.Key] = (apps.GetValueOrDefault(app.Key) ?? app) with { IdleMinutes = idleMinutes };
+        UpdateOriginals(app, item => item with { IdleMinutes = idleMinutes });
+        RebuildFamilies();
     });
 
     private UsageApp[] StoredFamily(UsageApp app) => appAliases.TryGetValue(app.Key, out var aliases) ? [app, .. aliases] : [app];
@@ -258,7 +253,7 @@ internal sealed class UsageService
     {
         if (app.Excluded)
             return null;
-        var live = pending.Concat(timeline.Spans).Where(span => span.Application == app.Key)
+        var live = pending.Concat(timeline.Spans).Where(span => reportKeys.GetValueOrDefault(span.Application, span.Application) == app.Key)
             .Select(span => (DateTimeOffset?)span.EndUtc).Max();
         var saved = await store.ReadLastActiveAsync(StoredFamily(app).Select(item => item.Key).ToArray()).ConfigureAwait(false);
         return live is null || saved > live ? saved : live;
@@ -326,21 +321,36 @@ internal sealed class UsageService
             Changed?.Invoke();
         }
 
-        var app = source.ReadForeground();
-        if (app is not null && apps.TryGetValue(app.Key, out var known))
-            app = source.ForegroundImagePath is { } image
-                && !string.Equals(app.Name, Path.GetFileNameWithoutExtension(image), StringComparison.OrdinalIgnoreCase)
-                ? known with { Name = app.Name } : known;
-        if (app?.Excluded == true)
-            app = null;
-        var idleLimit = TimeSpan.FromMinutes(app?.IdleMinutes ?? Preferences.IdleMinutes);
-        if (app is not null && input.Idle < idleLimit)
+        var original = source.ReadForeground();
+        string? sampleKey = null;
+        var idleLimit = TimeSpan.FromMinutes(Preferences.IdleMinutes);
+        if (original is not null)
         {
-            apps[app.Key] = app;
-            if (source.ForegroundImagePath is { } path)
-                AppUsed?.Invoke(app.Key, path);
+            string key = ResolveKey(original);
+            var app = apps.GetValueOrDefault(key);
+            idleLimit = TimeSpan.FromMinutes(app?.IdleMinutes ?? Preferences.IdleMinutes);
+            if (app?.Excluded != true && input.Idle < idleLimit)
+            {
+                sampleKey = original.Key;
+                if (!originals.ContainsKey(original.Key))
+                {
+                    originals.Add(original.Key, original);
+                    RebuildFamilies();
+                    key = ResolveKey(original);
+                }
+                if (source.ActualImagePath is { } actual)
+                {
+                    if (key == original.Key)
+                    {
+                        AppUsed?.Invoke(key, actual);
+                        QueueRecognition(original.Key, actual, source.ForegroundProcess);
+                    }
+                    else if (UsageAppIdentity.KeyFor(original.Key) == key && source.ForegroundImagePath is { } path)
+                        AppUsed?.Invoke(key, path);
+                }
+            }
         }
-        timeline.Observe(instant, app?.Key, input.Idle, idleLimit);
+        timeline.Observe(instant, sampleKey, input.Idle, idleLimit);
     }
 
     private void Interrupt() => timeline.Interrupt(Now());
@@ -361,7 +371,7 @@ internal sealed class UsageService
     private async Task WriteBatchAsync()
     {
         var batch = pending.ToArray();
-        var includedApps = batch.Select(span => span.Application).Distinct().Select(key => apps[key]).ToArray();
+        var includedApps = batch.Select(span => span.Application).Distinct().Select(key => originals[key]).ToArray();
         await store.SaveUsageAsync(batch, includedApps);
         pending.RemoveRange(0, batch.Length);
     }

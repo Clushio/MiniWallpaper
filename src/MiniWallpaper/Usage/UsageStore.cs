@@ -18,7 +18,7 @@ internal sealed record UsagePreferences(RecordingPreference Recording = Recordin
     bool HotkeyEnabled = false, UsageRecordingWindow? Schedule = null);
 internal sealed record UsageCategory(string Id, string Name, int ColorIndex);
 internal sealed record UsageApp(string Key, string Name, string? CategoryId = null, int? IdleMinutes = null, bool Excluded = false);
-internal sealed record UsageCatalog(UsagePreferences Preferences, IReadOnlyList<UsageCategory> Categories, IReadOnlyList<UsageApp> Apps);
+internal sealed record UsageCatalog(UsagePreferences Preferences, IReadOnlyList<UsageCategory> Categories, IReadOnlyList<UsageApp> Apps, IReadOnlyList<AppLink> Links);
 
 internal sealed partial class UsageStore(string path)
 {
@@ -38,7 +38,7 @@ internal sealed partial class UsageStore(string path)
     internal Task<UsageCatalog> LoadAsync() => RunAsync(() =>
     {
         if (!File.Exists(path))
-            return new UsageCatalog(new(), InitialCategories, []);
+            return new UsageCatalog(new(), InitialCategories, [], []);
 
         using var connection = Open();
         var categories = new List<UsageCategory>();
@@ -59,7 +59,7 @@ internal sealed partial class UsageStore(string path)
         using var values = settings.ExecuteReader();
         var preferences = values.Read() ? new UsagePreferences((RecordingPreference)values.GetInt32(0), values.GetInt32(1),
             values.GetBoolean(2), values.IsDBNull(3) || values.IsDBNull(4) ? null : new(values.GetInt32(3), values.GetInt32(4))) : new();
-        return new UsageCatalog(preferences, categories, apps);
+        return new UsageCatalog(preferences, categories, apps, ReadLinks(connection));
     });
 
     internal Task SavePreferencesAsync(UsagePreferences settings) => WriteAsync(connection =>

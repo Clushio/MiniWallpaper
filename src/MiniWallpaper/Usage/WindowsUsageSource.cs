@@ -18,6 +18,8 @@ internal sealed class WindowsUsageSource
     private UsageApp? lastApp;
     private readonly Dictionary<string, string?> descriptions = new(StringComparer.OrdinalIgnoreCase);
 
+    internal uint ForegroundProcess => lastProcess;
+    internal string? ActualImagePath { get; private set; }
     internal string? ForegroundImagePath { get; private set; }
 
     internal static WindowsInput? ReadInput()
@@ -98,14 +100,15 @@ internal sealed class WindowsUsageSource
             or "shellexperiencehost" or "lockapp" or "logonui" or "textinputhost")
             return null;
 
-        var app = UsageAppIdentity.Normalize(new("exe:" + key, executable));
+        var rawKey = "exe:" + key;
+        var app = new UsageApp(rawKey, UsageAppIdentity.FriendlyName(rawKey) ?? executable);
         var idLength = 0;
-        if (UsageAppIdentity.MainExecutables(app.Key).Count == 0
+        if (UsageAppIdentity.MainExecutables(UsageAppIdentity.KeyFor(rawKey)).Count == 0
             && GetApplicationUserModelId(process, ref idLength, null) == InsufficientBuffer && idLength is > 0 and <= 512)
         {
             var appId = new StringBuilder(idLength);
             if (GetApplicationUserModelId(process, ref idLength, appId) == 0)
-                app = UsageAppIdentity.Normalize(app with { Key = "package:" + appId.ToString().ToLowerInvariant() });
+                app = app with { Key = "package:" + appId.ToString().ToLowerInvariant() };
         }
         if (app.Name == executable)
         {
@@ -118,14 +121,16 @@ internal sealed class WindowsUsageSource
             if (description is not null)
                 app = app with { Name = description };
         }
-        imagePath = PreferredImagePath(actualPath, app.Key, executable);
+        ActualImagePath = actualPath;
+        imagePath = PreferredImagePath(actualPath, UsageAppIdentity.Normalize(app).Key, executable);
         return app;
     }
 
     internal static UsageApp ApplicationFromImage(string path)
     {
         var name = Path.GetFileNameWithoutExtension(path);
-        var app = UsageAppIdentity.Normalize(new("exe:" + name.ToLowerInvariant(), name));
+        var key = "exe:" + name.ToLowerInvariant();
+        var app = new UsageApp(key, UsageAppIdentity.FriendlyName(key) ?? name);
         return app.Name != name ? app : app with { Name = ReadDescription(path, name) ?? name };
     }
 

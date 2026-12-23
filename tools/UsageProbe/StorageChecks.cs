@@ -179,6 +179,47 @@ internal static class StorageChecks
             && UsageAppIdentity.KeyFor("exe:7zg") == "exe:7zfm"
             && UsageAppIdentity.KeyFor("exe:wpspdf") != UsageAppIdentity.KeyFor("exe:wps"),
             "known families and friendly names leave similarly named independent apps separate");
+
+        var main = new AppProfile("exe:draw", @"C:\Apps\Draw\Draw.exe", "Draw", null);
+        var child = new AppProfile("exe:drawhelper", @"C:\Apps\Draw\bin\DrawHelper.exe", "Draw", main.Image);
+        Program.Check(child.Match(main, _ => "same") == LinkKind.Automatic
+            && child.Match(main, _ => null) == LinkKind.Suggestion
+            && child.Match(main, image => image) == LinkKind.Suggestion
+            && (child with { Parent = null }).Match(main, _ => "same") == LinkKind.Suggestion,
+            "only strong product, path, helper, parent and signer evidence enables automatic grouping");
+        Program.Check((child with { Key = "package:draw_123!viewer" }).Match(
+            main with { Key = "package:draw_123!draw" }, _ => null) == LinkKind.Automatic,
+            "dedicated helpers in the same installed package can match without a signer");
+        Program.Check((child with { Image = @"C:\Apps\Draw2\DrawHelper.exe" }).Match(main, _ => "same") == null
+            && (child with { Image = @"C:\Apps\Draw\chrome.exe" }).Match(main, _ => "same") == null
+            && (child with { Image = @"C:\Apps\Draw\Player.exe", Product = "Player" }).Match(main, _ => "same") == null,
+            "prefix collisions, browsers and independent products are never merged by launch or publisher alone");
+        if (OperatingSystem.IsWindows() && Environment.ProcessPath is string image)
+            Program.Check(AppProfile.Read("exe:test", image, (uint)Environment.ProcessId)?.Image == image,
+                "foreground metadata lookup tolerates inaccessible parents");
+        var link = new AppLink(helper.Key, helper.Key, LinkKind.Separate);
+        await store.SaveLinkAsync(link, helper, helper);
+        var restored = await store.LoadAsync();
+        var independent = UsageAppIdentity.Group(restored.Apps, restored.Links.ToDictionary(l => l.Source)).ToArray();
+        UsageReport WithLinks(UsageAppIdentity.AppFamily[] groups)
+        {
+            var map = groups.SelectMany(g => g.Aliases.Prepend(g.App).Select(a => (a.Key, Root:g.App.Key)))
+                .ToDictionary(a => a.Key, a => a.Root);
+            return UsageReport.Build(range, spans, [], groups.ToDictionary(g => g.App.Key, g => g.App), catalog.Categories, map);
+        }
+        Program.Check(restored.Links.Single() == link && WithLinks(independent).Rankings.Single(r => r.App.Key == helper.Key)
+            .Duration == TimeSpan.FromMinutes(5), "explicit separation persists and overrides a built-in alias");
+        var manual = new AppLink(helper.Key, work.Key, LinkKind.Manual);
+        await store.SaveLinkAsync(manual, helper, work);
+        var saved = await store.LoadAsync();
+        var merged = WithLinks(UsageAppIdentity.Group(saved.Apps, saved.Links.ToDictionary(l => l.Source)).ToArray());
+        Program.Check(merged.Total == visible.Total && merged.Days.Count == 2 &&
+            merged.Rankings.Single(r => r.App.Key == work.Key).Duration == TimeSpan.FromMinutes(10)
+            && (await store.ReadSpansAsync(range)).SequenceEqual(spans),
+            "manual regrouping changes historical ranking and export without rewriting time spans");
+        var suggestion = new AppLink(work.Key, weixin.Key, LinkKind.Suggestion);
+        Program.Check(UsageAppIdentity.Group(saved.Apps, new Dictionary<string, AppLink> { [work.Key] = suggestion })
+            .Any(f => f.App.Key == work.Key), "unconfirmed suggestions do not change reports");
     }
 
     private static async Task VerifyUpgradeAsync(string file)

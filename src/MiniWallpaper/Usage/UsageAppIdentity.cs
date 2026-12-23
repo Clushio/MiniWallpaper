@@ -62,18 +62,40 @@ internal static class UsageAppIdentity
         _ => null,
     };
 
-    internal static IEnumerable<AppFamily> Group(IEnumerable<UsageApp> apps) =>
-        apps.GroupBy(app => Normalize(app).Key, StringComparer.Ordinal).Select(group =>
+    internal static IEnumerable<AppFamily> Group(IEnumerable<UsageApp> apps,
+        IReadOnlyDictionary<string, AppLink>? links = null)
+    {
+        var raw = apps.ToDictionary(app => app.Key, StringComparer.Ordinal);
+        string Root(UsageApp app)
+        {
+            var key = app.Key;
+            // Follow explicit decisions before built-ins. A detached child stays detached.
+            for (int i = 0; i <= raw.Count; i++)
+            {
+                var next = links != null && links.TryGetValue(key, out var link) && link.Kind != LinkKind.Suggestion
+                    ? link.Target : Normalize(raw[key]).Key;
+                if (key == next) return key;
+                if (!raw.ContainsKey(next)) return next == Normalize(raw[key]).Key ? next : key;
+                key = next;
+            }
+            return app.Key; // A malformed cycle must never hide records.
+        }
+        foreach (var group in raw.Values.GroupBy(Root, StringComparer.Ordinal))
         {
             var ordered = group.OrderBy(app => PreferenceRank(app.Key, group.Key)).ThenBy(app => app.Key, StringComparer.Ordinal).ToArray();
-            var app = Normalize(ordered[0]) with
+            var first = ordered[0];
+            var defaults = ordered.Where(a => a.Key == group.Key || Normalize(a).Key == group.Key).ToArray();
+            var app = first with
             {
-                CategoryId = ordered.FirstOrDefault(item => item.CategoryId is not null)?.CategoryId,
-                IdleMinutes = ordered.FirstOrDefault(item => item.IdleMinutes is not null)?.IdleMinutes,
+                Key = group.Key,
+                Name = FriendlyName(group.Key) ?? first.Name,
+                CategoryId = defaults.FirstOrDefault(item => item.CategoryId is not null)?.CategoryId,
+                IdleMinutes = defaults.FirstOrDefault(item => item.IdleMinutes is not null)?.IdleMinutes,
                 Excluded = ordered.Any(item => item.Excluded),
             };
-            return new AppFamily(app, ordered.Where(item => item.Key != app.Key).ToArray());
-        });
+            yield return new AppFamily(app, ordered.Where(item => item.Key != app.Key).ToArray());
+        }
+    }
 
     private static int PreferenceRank(string original, string canonical) => original == canonical ? 0
         : original == "exe:weixin" || original.StartsWith("exe:mobaxterm_", StringComparison.Ordinal) ? 1 : 2;
