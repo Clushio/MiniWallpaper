@@ -74,7 +74,7 @@ public sealed class HomeYear : HomePlot
     {
         all=full;
         var pulse = new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(full?1100:510)) { FillBehavior=FillBehavior.Stop };
-        Timeline.SetDesiredFrameRate(pulse,24);
+
         BeginAnimation(ProgressProperty, Animate && InterfaceMotion.Enabled ? pulse : null);
     }
     internal void Mode(int index){mode=index;InvalidateVisual();if(RequiresHistory)History?.Invoke(0);}

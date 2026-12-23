@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
 namespace MiniWallpaper.Presentation;
@@ -40,14 +39,12 @@ public sealed partial class HomeSky
         Update(time);
     }
 
-    // One small set of retained shapes, no frame handler, no background timer.
+    private sealed record Particle(TranslateTransform Transform, double Initial, double Speed, double Base, double Drift);
+    private readonly List<Particle> particles = [];
+
     private void ResetWeather()
     {
-        foreach(Path item in weather.Children)
-        {
-            item.RenderTransform.BeginAnimation(TranslateTransform.XProperty,null);
-            item.RenderTransform.BeginAnimation(TranslateTransform.YProperty,null);
-        }
+        particles.Clear();
         weather.Children.Clear();
         if(!animateWeather||minute<0||ActualHeight<1||season is SkySeason.Classic or SkySeason.Automatic)return;
         var rng=new Random(247);
@@ -75,24 +72,21 @@ public sealed partial class HomeSky
                 RenderTransform=shift,Opacity=.3+rng.NextDouble()*.56 };
             Canvas.SetLeft(shape,x);
             weather.Children.Add(shape);
-            void Cycle(DependencyProperty property,double from,double to,double seconds,bool reverse)
-            {
-                var animation=new DoubleAnimation(from,to,TimeSpan.FromSeconds(seconds))
-                {
-                    RepeatBehavior=RepeatBehavior.Forever,AutoReverse=reverse,
-                    BeginTime=TimeSpan.FromSeconds(-rng.NextDouble()*seconds),
-                    EasingFunction=reverse?new SineEase { EasingMode=EasingMode.EaseInOut }:null
-                };
-                Timeline.SetDesiredFrameRate(animation,12);
-                shift.BeginAnimation(property,animation);
-            }
-            Cycle(TranslateTransform.XProperty,-6,6+rng.NextDouble()*14,2+rng.NextDouble()*3,true);
-            if(summer)
-            {
-                var y=ActualHeight*(.65+rng.NextDouble()*.29);
-                Cycle(TranslateTransform.YProperty,y,y-12,2+rng.NextDouble()*3,true);
-            }
-            else Cycle(TranslateTransform.YProperty,-12,ActualHeight+12,9+rng.NextDouble()*11,false);
+            particles.Add(new Particle(shift, rng.NextDouble(), 1/(9+rng.NextDouble()*11),
+                summer ? ActualHeight*(.65+rng.NextDouble()*.29) : 0, 6+rng.NextDouble()*13));
+        }
+        StepWeather(Environment.TickCount64/1000d);
+    }
+
+    private void StepWeather(double time)
+    {
+        foreach (var p in particles)
+        {
+            double phase = (time*p.Speed+p.Initial)%1;
+            p.Transform.X = Math.Sin(phase*Math.Tau*2)*p.Drift;
+            p.Transform.Y = season==SkySeason.Summer
+                ? p.Base+Math.Sin(phase*Math.Tau*3)*6
+                : phase*(ActualHeight+24)-12;
         }
     }
 }

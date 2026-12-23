@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace MiniWallpaper.Presentation;
 
@@ -11,6 +11,10 @@ public sealed partial class HomeSky : Grid
     private readonly Image[] layers = new Image[6];
     private int minute = -1;
     private bool moving;
+    // A single stoppable source for all sustained effects. Removing an infinite
+    // WPF animation from a visual alone can leave its clock ticking until GC.
+    private readonly DispatcherTimer frames = new(DispatcherPriority.Background);
+    private double xNow, yNow, xGoal, yGoal;
     private readonly System.Windows.Threading.DispatcherTimer resize = new(System.Windows.Threading.DispatcherPriority.Background)
     {
         Interval = TimeSpan.FromMilliseconds(125)
@@ -19,6 +23,7 @@ public sealed partial class HomeSky : Grid
     public HomeSky()
     {
         IsHitTestVisible = false;
+        frames.Tick += (_,_) => StepMotion();
         for (int i = 0; i < layers.Length; i++)
         {
             var image = new Image { Stretch = Stretch.Fill, Margin = new(-9), RenderTransform = new TranslateTransform() };
@@ -67,33 +72,60 @@ public sealed partial class HomeSky : Grid
 
     private void SetMotion()
     {
-        bool active = Active && glow && InterfaceMotion.Enabled;
-        if (active == moving) return;
-        moving = active;
-        var breathing = new DoubleAnimation(1, .68, TimeSpan.FromSeconds(5.5))
+        moving = Active && glow && InterfaceMotion.Enabled;
+        if (!moving) layers[1].Opacity = 1;
+        if (!Active || !InterfaceMotion.Enabled)
         {
-            AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-        };
-        Timeline.SetDesiredFrameRate(breathing, 10);
-        layers[1].BeginAnimation(OpacityProperty, active ? breathing : null);
-        if (!moving) Move(0, 0);
+            xNow = yNow = xGoal = yGoal = 0;
+            PlaceLayers();
+        }
+        ScheduleFrames();
+    }
+
+    private bool Sliding => Math.Abs(xGoal-xNow)+Math.Abs(yGoal-yNow) > .003;
+
+    private void ScheduleFrames()
+    {
+        if (!Active || !InterfaceMotion.Enabled || (!moving && weather.Children.Count == 0 && !Sliding))
+        {
+            frames.Stop();
+            return;
+        }
+        var interval = TimeSpan.FromMilliseconds(Sliding ? 40 : weather.Children.Count > 0 ? 100 : 180);
+        if (frames.Interval != interval) frames.Interval = interval;
+        if (!frames.IsEnabled) frames.Start();
+    }
+
+    private void StepMotion()
+    {
+        double time = Environment.TickCount64 / 1000d;
+        if (moving) layers[1].Opacity = .84 + .16*Math.Cos(time*Math.Tau/11);
+        if (weather.Children.Count > 0) StepWeather(time);
+        if (Sliding)
+        {
+            xNow += (xGoal-xNow)*.36;
+            yNow += (yGoal-yNow)*.36;
+            if (!Sliding) { xNow=xGoal; yNow=yGoal; }
+            PlaceLayers();
+        }
+        ScheduleFrames();
     }
 
     internal void Move(double x, double y)
     {
-        if (!Active && (x!=0 || y!=0)) return;
+        if (!Active || !InterfaceMotion.Enabled) return;
+        xGoal = x; yGoal = y;
+        ScheduleFrames();
+    }
+
+    private void PlaceLayers()
+    {
         for (int i = 1; i <= 4; i++)
         {
             var transform = (TranslateTransform)layers[i].RenderTransform;
             double size = i switch { 1 => 4, 2 => 3, 3 => 5, _ => 8 };
-            void Shift(DependencyProperty property, double target)
-            {
-                transform.BeginAnimation(property, Active && InterfaceMotion.Enabled ? new DoubleAnimation(target, TimeSpan.FromMilliseconds(310))
-                { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } } : null);
-            }
-            Shift(TranslateTransform.XProperty, size * x);
-            Shift(TranslateTransform.YProperty, size * y);
+            transform.X = size*xNow;
+            transform.Y = size*yNow;
         }
     }
 
@@ -300,6 +332,7 @@ public sealed partial class HomeSky : Grid
             dc.DrawGeometry(forest,null,trees);
         });
         ResetWeather();
+        ScheduleFrames();
         Draw(5,dc =>
         {
             var veil=new LinearGradientBrush { StartPoint=new(0,0),EndPoint=new(1,0) };
