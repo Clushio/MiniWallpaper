@@ -204,7 +204,9 @@ public sealed partial class HomeSky : Grid
                 paint(dc);
             }
             group.Freeze();
-            layers[index].Source=new DrawingImage(group);
+            var image = new DrawingImage(group);
+            image.Freeze();
+            layers[index].Source = image;
         }
         void Glow(DrawingContext dc, double size, Color c,double alpha) =>
             dc.DrawEllipse(new RadialGradientBrush(Fade(c,alpha),Fade(c,0)),null,center,size,size);
@@ -279,10 +281,16 @@ public sealed partial class HomeSky : Grid
                 Wash(Land(Mix(mid,dark,.79),0x297f86,0x65a079,0xac5040,0x527898),Land(Mix(mid,dark,.56),0x55aba3,0x9ccb86,0xe59946,0x91b2d0)));
             dc.DrawRectangle(Wash(Lit(Mix(mid,horizon,.53),0xb3eff4),Lit(Mix(top,mid,.46),0x56c5e9),Lit(dark,0x2389bc)),null,new Rect(0,lake,w,h-lake));
             var glints=new Random(15);
+            // The reflection palette has only two colors and byte alpha. Share
+            // equal brushes within this scene without caching old time/season data.
+            var reflections = new Dictionary<Color, Brush>();
             for(int j=0;j<550;j++)
             {
                 double f=glints.NextDouble(),x=j<450?glints.NextDouble()*w:center.X+(glints.NextDouble()-.5)*w*.055;
-                dc.DrawRectangle(Ink(Fade(j%3==0?dark:sun,glints.NextDouble()*(1-f)*(j<450?.17:.8))),null,
+                var color = Fade(j%3==0?dark:sun,glints.NextDouble()*(1-f)*(j<450?.17:.8));
+                if (!reflections.TryGetValue(color, out var reflection))
+                    reflections[color] = reflection = Ink(color);
+                dc.DrawRectangle(reflection,null,
                     new Rect(x,lake+f*(h-lake),glints.NextDouble()*w*(j<450?.021:.011),.8));
             }
             if(night<.7)for(int j=0;j<5;j++)

@@ -19,8 +19,9 @@ public partial class MainWindow
     private enum HomeTransition { None, FirstVisit, Return, Range }
     private HomeTransition homeTransition = HomeTransition.FirstVisit;
 
-    private sealed record HomeData(UsageReport Current, UsageReport Previous, UsageReport Week, UsageReport PreviousWeek,
-        DateOnly Today);
+    // The card and its tooltips only use totals from the three comparison reports.
+    private sealed record HomeData(UsageReport Current, TimeSpan Previous, TimeSpan Week, TimeSpan PreviousWeek,
+        int WeekDays, DateOnly Today);
 
     private sealed record HomeRank(UsageRow Application, double Fraction, double RelativeTime)
     {
@@ -96,7 +97,6 @@ public partial class MainWindow
             HomePage.Days != selectedDays || date != (HomePage.HistoricalDay ?? Today))
             return;
         if (revision!=yearRevision) return;
-        homeData = new(ranges[0], ranges[1], ranges[2], ranges[3], today);
         if (annualYear != date.Year || annualAsOf != today)
         {
             annualAsOf = today;
@@ -108,6 +108,10 @@ public partial class MainWindow
         }
         CollectYear(ranges[0]);
         CollectYear(ranges[2]);
+        // Year aggregation is complete. Keep the chart, tracks and app ranking, not
+        // the per-app daily rows or hourly breakdowns used by other pages.
+        homeData = new(ranges[0] with { Days = [], Hours = [] }, ranges[1].Total,
+            ranges[2].Total, ranges[3].Total, week.Days, today);
         UpdateYearTasks();
         PresentHome(homeData);
         if (HomePage.Year.RequiresHistory) RequestHistory(0);
@@ -193,10 +197,11 @@ public partial class MainWindow
         HomePage.ReadError.Visibility = usage.Error is null ? Visibility.Collapsed : Visibility.Visible;
         HomePage.PeriodLabel.Text = RangeLabel(report.Range);
         var isDay = report.Range.Days == 1;
-        var leading = report.Categories.FirstOrDefault();
+        var groups = report.Categories;
+        var leading = groups.FirstOrDefault();
         var category = leading is null ? "—" : leading.Category?.Name ?? "未分类";
         HomePage.SetMetrics(report.Total, isDay ? null : Average(report.Total, report.Range.Days), report.Rankings.Count,
-            progress => Compare(report.Total, previous.Total, previous.Total > TimeSpan.Zero,
+            progress => Compare(report.Total, previous, previous > TimeSpan.Zero,
                 isDay ? (HomePage.HistoricalDay.HasValue?"前一天":"昨日同期") : $"前 {report.Range.Days} 天同期", progress));
         HomePage.PeakDay.Text = category;
         HomePage.PeakDay.ToolTip = leading is null ? null : $"{category} {Percent(leading.Duration,report.Total)}";
@@ -204,14 +209,13 @@ public partial class MainWindow
         for (int i=0;i<report.Tracks.Length;i++) hours[i%96/4]+=report.Tracks[i]?.Duration.Ticks??0;
         int hour=Array.IndexOf(hours,hours.Max());
         HomePage.RecordedDays.Text = report.Total==TimeSpan.Zero?"—":$"{hour:00}:00–{hour+1:00}:00";
-        HomePage.WeeklyTotal.Text = "本周 "+CompactDuration(data.Week.Total);
+        HomePage.WeeklyTotal.Text = "本周 "+CompactDuration(data.Week);
         HomePage.Report.ToolTip = WeeklyOverviewText(data);
         HomePage.ShowYear(data.Today, HomePage.HistoricalDay??data.Today,annualDays);
         HomePage.ShowTracks(report);
 
         HomePage.TrendScope.Text = report.Range.Days == 1 ? "按小时" : "按天";
         HomePage.Trend.SetReport(report);
-        var groups = report.Categories;
         HomePage.Composition.SetGroups(groups);
         var categoryRows = groups.Select(group => new CategorySummaryRow(group, report.Total.Ticks)).ToArray();
         if (!HomePage.CategoryRows.Items.Cast<CategorySummaryRow>().SequenceEqual(categoryRows))
@@ -336,8 +340,8 @@ public partial class MainWindow
     }
 
     private static string WeeklyOverviewText(HomeData data) =>
-        $"本周累计 {CompactDuration(data.Week.Total)}，{Compare(data.Week.Total, data.PreviousWeek.Total, data.PreviousWeek.Total > TimeSpan.Zero, "上周同期")}。"
-        + $"日均 {CompactDuration(Average(data.Week.Total, data.PreviousWeek.Range.Days))}。";
+        $"本周累计 {CompactDuration(data.Week)}，{Compare(data.Week, data.PreviousWeek, data.PreviousWeek > TimeSpan.Zero, "上周同期")}。"
+        + $"日均 {CompactDuration(Average(data.Week, data.WeekDays))}。";
 
     private static TimeSpan Average(TimeSpan duration, int days) => TimeSpan.FromTicks(duration.Ticks / days);
 

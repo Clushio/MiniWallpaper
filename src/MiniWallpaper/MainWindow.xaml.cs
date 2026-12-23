@@ -58,6 +58,7 @@ public partial class MainWindow : Window
             settings = settings with { ManagedWallpaperId = wallpaperId, VideoPath = library.VideoPath(wallpaperId) };
         InitializeComponent();
         ConfigureUsageUi();
+        TrackBackgroundIdle();
         ConfigureBackups();
         ConfigureTodoPage();
         ConfigureReminders();
@@ -143,6 +144,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
+        backgroundIdle.Stop();
         backupTimer.Stop();
         usageRefresh.Stop();
         overviewClock.Stop();
