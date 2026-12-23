@@ -315,6 +315,8 @@ public partial class MainWindow
             })
             .OrderByDescending(row => row.Duration).ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         UsageCatalogStatus.Text = usage.Error ?? "";
+        var pendingLinks = usage.Suggestions.Count();
+        ManageAppLinks.Content = pendingLinks == 0 ? "应用归并" : $"应用归并 · {pendingLinks}";
         FilterUsageCatalog();
     }
 

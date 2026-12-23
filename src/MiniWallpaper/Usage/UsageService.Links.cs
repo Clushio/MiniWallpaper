@@ -66,6 +66,23 @@ internal sealed partial class UsageService
         finally { inspecting = false; }
     }
 
+    internal IEnumerable<(UsageApp Source, UsageApp Target)> Suggestions =>
+        links.Values.Where(link => link.Kind == LinkKind.Suggestion &&
+            apps.GetValueOrDefault(link.Source)?.Excluded == false && apps.GetValueOrDefault(link.Target)?.Excluded == false)
+            .Select(link => (apps[link.Source], apps[link.Target]));
+
+    internal IEnumerable<(UsageApp Main, UsageApp[] Members)> Families =>
+        appAliases.Select(pair => (apps[pair.Key], pair.Value));
+
+    internal string LinkLabel(string key) => links.GetValueOrDefault(key)?.Kind switch
+    {
+        LinkKind.Manual => "手动归并",
+        LinkKind.Automatic => "自动识别",
+        _ => "内置规则",
+    };
+
+    internal bool HasLink(AppLink link) => links.GetValueOrDefault(link.Source) == link;
+
     internal Task SetLinkAsync(AppLink link)
     {
         var sourceApp = originals.GetValueOrDefault(link.Source) ?? apps.GetValueOrDefault(link.Source);
