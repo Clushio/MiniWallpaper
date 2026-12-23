@@ -71,7 +71,7 @@ public partial class HomeView
     private void UpdateSticky()
     {
         // The layout offset excludes the sticky transform itself.
-        double offset = HomeScroll.VerticalOffset - VisualTreeHelper.GetOffset(Toolbar).Y - HomeContent.Margin.Top;
+        double offset = HomeScroll.DisplayedOffset - VisualTreeHelper.GetOffset(Toolbar).Y - HomeContent.Margin.Top;
         Stick.Y = Math.Max(0, offset);
         Sky.SetObscured(offset >= 0);
     }
@@ -106,7 +106,7 @@ public partial class HomeView
 
     private void FollowPointer(object sender,MouseEventArgs e)
     {
-        if(!visibleHome||!parallax||Environment.TickCount64-lastMove<40)return;
+        if(HomeScroll.Moving||!visibleHome||!parallax||Environment.TickCount64-lastMove<40)return;
         lastMove=Environment.TickCount64;
         var p=e.GetPosition(Hero);
         Sky.Move(p.X*2/Hero.ActualWidth-1,p.Y*2/Hero.ActualHeight-1);
