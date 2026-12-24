@@ -85,7 +85,7 @@ public partial class MainWindow
             return;
         var selected = WindowsUsageSource.ApplicationFromImage(picker.FileName);
         await usage.SetAppExclusionAsync(usage.Apps.FirstOrDefault(app => app.Key == selected.Key) ?? selected, true);
-        PrivacyApps.SelectedValue = selected.Key;
+        PrivacyApps.SelectedValue = usage.ResolveKey(selected);
     }
 
     private async void ChangeTemporaryPrivacy(object sender, RoutedEventArgs e) =>

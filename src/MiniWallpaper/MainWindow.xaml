@@ -697,6 +697,8 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="ApplyUsageSuggestions" Style="{StaticResource AccentButton}" Visibility="Collapsed"
                             ToolTip="将常用应用归到建议的类别" Margin="0,0,8,0" Click="ApplySuggestedCategories" />
+                    <Button x:Name="ManageAppLinks" Style="{StaticResource FlatButton}" Content="应用归并"
+                            Margin="0,0,8,0" Click="OpenAppLinks" ToolTip="管理子应用和归并建议" />
                     <Button Style="{StaticResource FlatButton}" Content="管理分类" Click="ToggleCategoryManagement" />
                 </StackPanel>
                 <StackPanel>

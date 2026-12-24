@@ -97,6 +97,27 @@ public sealed class HomeYear : HomePlot
         if(change)Replay(reset);
     }
     private bool all;
+    private bool activeView;
+
+    internal void SetActive(bool active)
+    {
+        activeView = active;
+        UpdateCache();
+    }
+
+    private void UpdateCache()
+    {
+        // Reuse the stationary dots when the banner moves. Don't rasterize each
+        // frame of the reveal, keep large surfaces, or hold a cache off-page.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        if (activeView && RenderCapability.Tier >= 0x20000 && (double)GetValue(ProgressProperty) >= 1 &&
+            ActualWidth > 0 && ActualHeight > 0 &&
+            ActualWidth * ActualHeight * dpi.DpiScaleX * dpi.DpiScaleY <= 240_000)
+            CacheMode ??= new BitmapCache { SnapsToDevicePixels = true };
+        else if (CacheMode != null)
+            CacheMode = null;
+    }
+
     internal bool Animate { get; set; } = true;
     internal void Stop() => BeginAnimation(ProgressProperty,null);
     internal void Replay(bool full=true)
@@ -144,6 +165,7 @@ public sealed class HomeYear : HomePlot
     }
     protected override void OnRender(DrawingContext dc)
     {
+        UpdateCache();
         if(columns==0||ActualHeight<=19)return;
         dc.DrawRectangle(Brushes.Transparent,null,new Rect(RenderSize));
         double dx=ActualWidth/columns,dy=(ActualHeight-19)/7,r=Math.Min(dx,dy)*.31;

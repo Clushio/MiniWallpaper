@@ -80,12 +80,13 @@ public partial class HomeView
         visibleHome=active;
         parallax=settings.HomeParallax&&InterfaceMotion.Enabled;
         preferences=settings;
+        Year.SetActive(active);
         Year.Animate=settings.HomeReveal;
         if (!settings.HomeReveal || !InterfaceMotion.Enabled) Year.Stop();
         if (!parallax && Sky.Active) Sky.Move(0,0);
         Sky.Configure(active, focused && settings.HomeGlow, focused && settings.HomeParticles);
         Tracks.SetActive(active);
-        if(!active){HomeScroll.StopWheel();Year.Stop();FinishMotion();return;}
+        if(!active){Year.Stop();FinishMotion();return;}
         UpdateClock(DateTime.Now);
     }
     internal void UpdateClock(DateTime now)
@@ -133,7 +134,6 @@ public partial class HomeView
         shownDays=days;
         StepDate.Visibility=HistoricalDay==null?Visibility.Collapsed:Visibility.Visible;
         Composition.ClearSelection();
-        HomeScroll.StopWheel();
         HomeScroll.ScrollToTop();
         RangeChanged?.Invoke();
     }

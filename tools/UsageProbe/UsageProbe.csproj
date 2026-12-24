@@ -12,6 +12,7 @@
     <Compile Include="../../src/MiniWallpaper/Todo/*.cs" Link="Todo/%(Filename)%(Extension)" />
     <Compile Include="../../src/MiniWallpaper/Usage/DataExport.cs" Link="DataExport.cs" />
     <Compile Include="../../src/MiniWallpaper/Usage/UsageReport.cs" Link="UsageReport.cs" />
+    <Compile Include="../../src/MiniWallpaper/Usage/AppRecognition.cs" Link="AppRecognition.cs" />
     <Compile Include="../../src/MiniWallpaper/Usage/UsageAppIdentity.cs" Link="UsageAppIdentity.cs" />
     <Compile Include="../../src/MiniWallpaper/Presentation/UsageCategorySuggestions.cs" Link="UsageCategorySuggestions.cs" />
     <Compile Include="../../src/MiniWallpaper/Usage/UsageTimeline.cs" Link="UsageTimeline.cs" />
